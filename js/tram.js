@@ -12,7 +12,7 @@ export async function loadTram(id) {
   return { scene: (await cache.get(id)).scene, layout: layouts[id] };
 }
 
-const ROAD_LIGHT = Object.freeze({ cab: 480, outside: 90 });
+const ROAD_LIGHT = Object.freeze({ cab: 480, outside: 90, snowDim: 0.88 });
 const PAINT = new Set(['white', 'orange', 'blue', 'yellow', 'black']);
 const GLOW = { inner: 0.42, floor: 0.12, seat: 0.3, pole: 0.35 };
 
@@ -202,8 +202,8 @@ export class TramView {
 
   setLever(value) { if (this.lever) this.lever.rotation.x = -value * 0.5; }
 
-  // Dışarıdan bakınca yola vuran ışık kameraya yansıyıp patlar; bu yüzden orada ve karşı tramvayda kısılır.
-  aimLight() { this.spot.intensity = this.headOn ? this.lamps * (this.inCab ? ROAD_LIGHT.cab : ROAD_LIGHT.outside) : 0; }
+  // Dışarıdan bakınca yola vuran ışık kameraya yansıyıp patlar; bu yüzden orada ve karşı tramvayda kısılır. Beyaz kar da ışığı geri verir.
+  aimLight() { this.spot.intensity = this.headOn ? this.lamps * (this.inCab ? ROAD_LIGHT.cab : ROAD_LIGHT.outside) * (1 - this.uniforms.uSnow.value * ROAD_LIGHT.snowDim) : 0; }
 
   setCabView(on) {
     this.inCab = on;
