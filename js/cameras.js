@@ -32,6 +32,17 @@ export class CameraRig {
     this.camera.fov = fov; this.camera.near = near; this.camera.updateProjectionMatrix();
   }
 
+  // Çarpma sarsıntısı; hareketi azaltmak isteyende hafif kalır
+  jolt(speed) { this.shock = Math.min(1, speed / 9) * (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.15 : 1); this.shockTime = 0; }
+
+  tremble(dt) {
+    if (!(this.shock > 0.01)) return;
+    this.shockTime += dt;
+    this.shock *= Math.exp(-3.2 * dt);
+    this.camera.rotation.x += Math.sin(this.shockTime * 47) * this.shock * 0.05;
+    this.camera.rotation.z += Math.sin(this.shockTime * 38 + 1) * this.shock * 0.035;
+  }
+
   menu(runner, dt) {
     this.menuTime += dt;
     const c = runner.path.at(runner.trip.motion.s - 5);

@@ -6,7 +6,6 @@ const PASSENGER_T = 0.075;
 const JERK = 1.3; // m/s³, kumandanın yumuşatması
 const JERK_EMERGENCY = 8;
 
-
 // Tutunma sınırı (m/s²). İstek sınırı aşınca tekerlek kayar ve etkisi düşer; kolu geri almak tutunmayı geri getirir.
 export const GRIP = Object.freeze({
   dry: { drive: Infinity, brake: Infinity, emergency: 1 },
@@ -23,10 +22,12 @@ export function resistance(v, curvature) {
   return rolling + curve;
 }
 
+export const massOf = ({ vehicle, passengers }) => vehicle.massT + passengers * PASSENGER_T; // ton
+
 function demand({ vehicle, lever, v, passengers, tractionLocked }) {
   if (lever < 0) return lever * vehicle.brake;
   if (lever === 0 || tractionLocked || v * 3.6 >= vehicle.vmax) return 0;
-  const mass = (vehicle.massT + passengers * PASSENGER_T) * ROTATING;
+  const mass = massOf({ vehicle, passengers }) * ROTATING;
   const byPower = (vehicle.powerKw * EFFICIENCY) / (mass * Math.max(v, 1));
   return lever * Math.min(vehicle.accel, byPower);
 }

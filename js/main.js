@@ -87,7 +87,8 @@ function onEvent(e) {
   const messages = {
     moving: () => hud.toast(t('moving'), 'warn'), offPlatform: () => hud.toast(t('offPlatform'), 'warn'), busy: () => hud.toast(t('busy'), 'warn'),
     arrived: () => hud.toast(t('arrived', { e: Math.abs(e.error).toFixed(1) }), 'good'), missed: () => { hud.toast(t('missed', { s: e.stop }), 'bad'); audio.alert(); },
-    signal: () => { hud.toast(t('signal'), 'bad'); audio.alert(); }, harsh: () => hud.toast(t('harsh'), 'bad'), slip: () => hud.toast(t('slip'), 'warn'), finished: finish,
+    signal: () => { hud.toast(t('signal'), 'bad'); audio.alert(); }, harsh: () => hud.toast(t('harsh'), 'bad'), slip: () => hud.toast(t('slip'), 'warn'),
+    crash: () => { hud.toast(t('crash'), 'bad'); audio.crash(e.speed); rig.jolt(e.speed); }, finished: finish,
   };
   messages[e.type]?.();
 }
@@ -155,6 +156,9 @@ function drive(dt) {
   state.screenClock = (state.screenClock ?? 0) + dt;
   if (rig.mode === 'cab' && state.screenClock > 0.09) { state.screenClock = 0; drawScreens(session.player.view.screens, s, VEHICLES[session.options.vehicle].dash); }
   if (s.doorsWanted !== state.wasWanted) { audio.doors(s.doorsWanted); state.wasWanted = s.doorsWanted; }
+  const isClose = Boolean(s.tram?.isClose);
+  if (isClose && !state.isClose && !session.auto) { hud.toast(t('tramAhead'), 'warn'); audio.alert(); }
+  state.isClose = isClose;
   if (!s.doorsOpen && !state.hinted) { state.hinted = true; hud.toast(t('hintClosed'), 'hint'); }
   // Durak anonsu: kalkıştan sonra ve yaklaşırken bir kez
   const target = trip.stops[trip.next];
@@ -173,7 +177,7 @@ function surroundings({ player, oncoming }) {
   const distance = (p) => Math.hypot(p.x - here.x, p.z - here.z);
   const [near, far] = BUSY_RANGE;
   const centre = distance(world.centre);
-  const other = oncoming.view.group.visible && oncoming.trip.motion.v > 2 ? distance(oncoming.path.at(oncoming.trip.motion.s)) : Infinity;
+  const other = oncoming.trip.motion.v > 2 ? distance(oncoming.path.at(oncoming.trip.motion.s)) : Infinity;
   return { busy: Math.max(0, Math.min(1, (far - centre) / (far - near))), oncoming: other };
 }
 
@@ -198,7 +202,7 @@ function frame(dt) {
   if (!runner) return;
   if (state.mode === 'drive') { drive(dt); watchSpeed(dt); } else audio.update({ v: 0, effort: 0, curvature: 0, rain: 0, active: false });
   const inCab = Boolean(state.session) && rig.mode === 'cab';
-  if (state.session) rig.update(runner, dt); else rig.menu(runner, dt);
+  if (state.session) { rig.update(runner, dt); rig.tremble(dt); } else rig.menu(runner, dt);
   runner.view.setCabView(inCab);
   const running = state.session ? [state.session.player, state.session.oncoming] : [runner];
   if (state.mode !== 'pause') running.forEach((r) => r.view.windscreen.update(dt, r === runner || isNear(r)));
@@ -206,7 +210,8 @@ function frame(dt) {
   const { trip, path } = runner;
   const c = path.at(trip.motion.s - 8);
   const trams = state.session ? [...state.session.player.claimed(), ...state.session.oncoming.claimed()] : [];
-  world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, runners: running });
+  const hits = world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, runners: running, isLive: state.mode === 'drive' });
+  if (state.mode === 'drive') state.session.strikeAll(hits);
   world.reflect(camera, inCab ? runner.view.frontMeshes : []);
   post.render(state.clock);
 }

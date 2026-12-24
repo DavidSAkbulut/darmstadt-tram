@@ -14,22 +14,34 @@ def lines(g):
     return [g] if g.geom_type == "LineString" else [x for x in getattr(g, "geoms", []) if x.geom_type == "LineString"]
 
 
+def switch(part, path):
+    """Hattın sonunu güzergâha teğet bağlar: makas dili, ucun ilerisinde ana raya yatar. part'ın sonu güzergâha değer."""
+    at = lambda g, d: (lambda p: (p.x, p.y))(g.interpolate(max(0, min(g.length, d))))
+    unit = lambda p, q: (lambda n: ((q[0] - p[0]) / n, (q[1] - p[1]) / n))(math.dist(p, q) or 1)
+    inner = min(12, part.length / 2); start = at(part, part.length - inner); out = unit(at(part, part.length - inner - 1), at(part, part.length - inner + 1))
+    tip = path.project(Point(part.coords[-1])); lead = unit(at(part, part.length - 2), at(part, part.length)); rail = unit(at(path, tip - 1), at(path, tip + 1))
+    dot = lead[0] * rail[0] + lead[1] * rail[1]; way = 1 if dot >= 0 else -1
+    ahead = 4 + 10 * math.sqrt(max(0, 1 - dot * dot)); end = at(path, tip + way * ahead); into = unit(at(path, tip + way * (ahead - 1)), at(path, tip + way * (ahead + 1)))
+    k = math.dist(start, end); n = max(8, round(k)); curve = []
+    for i in range(n + 1):
+        t = i / n; h = (2 * t**3 - 3 * t**2 + 1, t**3 - 2 * t**2 + t, 3 * t**2 - 2 * t**3, t**3 - t**2)
+        curve.append(tuple(h[0] * start[j] + h[1] * k * out[j] + h[2] * end[j] + h[3] * k * into[j] for j in (0, 1)))
+    return list(substring(part, 0, part.length - inner).coords)[:-1] + curve
+
+
 def rails_on_route(raw, route):
-    """Tramvay yumuşatılmış çizgide gider; raylar da aynı çizgiden çizilir, ayrılan hatlar ona bağlanır."""
+    """Tramvay yumuşatılmış çizgide gider; raylar da aynı çizgiden çizilir, ayrılan hatlar ona teğet bağlanır."""
     path = LineString(route); wide = path.buffer(NEAR); out = [route]
     for pts in raw:
         for part in lines(LineString(pts).difference(wide)):
             if part.length < 3: continue
-            p = list(part.coords)
-            for end in (0, -1):
-                tip = p[end]; near = path.interpolate(path.project(Point(tip)))
-                dx, dz = near.x - tip[0], near.y - tip[1]
-                if math.hypot(dx, dz) > NEAR + .4: continue
-                q = []
-                for x, z in p:
-                    k = max(0, 1 - math.dist((x, z), tip) / 14); q.append((x + dx * k * k, z + dz * k * k))
-                p = q
-            out.append(p)
+            p = list(part.coords); touches = [path.distance(Point(p[e])) <= NEAR + .4 for e in (0, -1)]
+            middle = part.length / 2
+            # iki ucu da bağlanan kısa makas ortasından ikiye ayrılıp birleştirilir
+            head = list(substring(part, 0, middle).coords); tail = list(substring(part, middle, part.length).coords)
+            if touches[0]: head = switch(LineString(p[::-1]), path)[::-1]; head = list(substring(LineString(head), 0, LineString(head).project(Point(tail[0]))).coords)
+            if touches[1]: tail = switch(LineString(p), path); tail = list(substring(LineString(tail), LineString(tail).project(Point(head[-1])), LineString(tail).length).coords)
+            out.append(head + tail[1:])
     return out
 
 

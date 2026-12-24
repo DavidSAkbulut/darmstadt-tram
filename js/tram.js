@@ -127,7 +127,8 @@ export class TramView {
     return beam;
   }
 
-  setDestination(text) {
+  setDestination(name) {
+    const text = name.toLocaleUpperCase('de');
     const led = this.id === 'ST15' ? '#fff4dc' : '#ffa62b';
     const draw = (w, h) => textTexture(w, h, (c) => {
       c.fillStyle = '#060606'; c.fillRect(0, 0, w, h); c.fillStyle = led; c.font = `600 ${h * 0.68}px ${FONT}`; c.textBaseline = 'middle';
@@ -207,6 +208,7 @@ export class TramView {
   setDoors(t) {
     const e = t * t * (3 - 2 * t);
     this.doors.forEach((x) => {
+      if (x.d.driver) return; // sürücü kapısı durakta açılmaz
       const dir = x.k === 'f' ? -1 : 1;
       if (x.pivot) { x.pivot.rotation.y = dir * e * 1.5; return; }
       const width = x.d.w > 1 ? x.d.w / 2 : x.d.w;

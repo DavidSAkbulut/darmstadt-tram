@@ -70,14 +70,15 @@ export class World {
     return { lamps: time.lamps, weather, fog: this.scene.fog.color, fogDensity: this.scene.fog.density, bloom: time };
   }
 
-  update(clock, dt, { focus, camera, trams, runners }) {
+  update(clock, dt, { focus, camera, trams, runners, isLive }) {
     this.ground.uTime.value = clock;
     this.sky.follow(focus, camera.position);
     this.props.lamps.update(focus);
     this.drops.update(clock, camera.position);
-    this.traffic.update(dt, trams, camera.position);
+    const hits = this.traffic.update(dt, trams, camera.position, isLive ? runners.map((r) => r.body()) : []);
     this.people.update(dt, camera, runners);
     this.props.trees.update(camera.position);
+    return hits;
   }
 
   reflect(camera, hidden) {

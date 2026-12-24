@@ -73,6 +73,7 @@ meter { width: 100%; height: .5rem; }
 .ahead p { display: grid; justify-items: center; gap: .2rem; font-size: .9rem; font-variant-numeric: tabular-nums; }
 #change-limit { display: grid; place-content: center; width: 3rem; height: 3rem; background: #f4d21f; color: #111; border: 3px solid #111; font-size: 1.5rem; text-shadow: none; }
 #signal i { width: 3rem; height: 3rem; background: #08090b; border: 1px solid var(--line); display: grid; place-content: center; }
+#tram-ahead svg { width: 3rem; height: 3rem; padding: .4rem; background: #08090b; border: 1px solid var(--line); fill: none; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; } #tram-ahead[data-close=true] svg { background: #f4d21f; stroke: #111; }
 #signal i::after { content: ""; width: 2rem; height: .4rem; background: #fff; } #signal[data-aspect=F1] i::after { rotate: 90deg; }
 #toasts { position: absolute; top: 9rem; left: 50%; translate: -50% 0; display: grid; gap: .4rem; justify-items: center; width: min(34rem, calc(100vw - 2rem)); }
 #toasts p { background: var(--panel); padding: .5rem .9rem; border-radius: var(--r); text-align: center; text-shadow: none; } #toasts [data-kind=good] { background: #12492f; } #toasts [data-kind=bad] { background: #7c1c14; } #toasts [data-kind=warn] { background: #5b430a; }

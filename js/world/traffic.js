@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Path } from '../sim/path.js';
 import { heightAt, linkLanes } from '../sim/lanes.js';
+import { strikeCars, wreckPoints } from '../sim/collision.js';
 import { buildNodes, isDemanded, placeCars, stepCars, stepNode } from '../sim/traffic.js';
 import { hash } from './geo.js';
 import { instanced } from './models.js';
 import { RoadLights } from './roadlights.js';
 
 const CAR_COLORS = [0xb8bcc0, 0x1d2126, 0x6d747b, 0xe8e8e4, 0x243a63, 0x7d1f1f, 0x41504a, 0x9a8f7d];
-const BUS_COLORS = [0xffffff, 0xe9ecef, 0xf2efe6];
+const BUS_COLORS = [0xf5a000]; // Darmstadt'ın sarı otobüsleri
 const KINDS = 5; // araba modelleri; otobüsler bunlardan sonra gelir
 const BUSES = 2;
 const kindOf = (car, i) => (car.isBus ? KINDS + (car.li % BUSES) : i % KINDS);
@@ -23,6 +24,7 @@ export class Traffic {
     this.lanes = linkLanes(map.lanes.map((l) => ({ path: new Path(l.p), x: l.x, y: l.y ?? null })));
     this.nodes = buildNodes(map.nodes, this.lanes);
     this.cars = placeCars(this.lanes, density, hash);
+    this.wrecks = [];
     this.lights = new RoadLights(this.lanes, this.nodes);
     this.group.add(this.lights.group);
     const skin = (map) => ({ paint: new THREE.MeshStandardMaterial({ map, roughness: 0.32, metalness: 0.25 }), rest: new THREE.MeshStandardMaterial({ map, roughness: 0.3 }) });
@@ -47,11 +49,15 @@ export class Traffic {
   setLamps(level) { this.headMat.emissiveIntensity = 0.6 + level * 9; this.tailMat.emissiveIntensity = 0.4 + level * 3; this.lights.setLamps(level); }
 
   // claimed: tramvayların kapladığı ve birazdan geçeceği noktalar [{x, z}]
-  update(dt, claimed, eye) {
+  // bodies: tramvay gövdeleri; geriye araçlara vuruşlar döner
+  update(dt, claimed, eye, bodies) {
     this.nodes = this.nodes.map((n) => stepNode(n, isDemanded(n, claimed), dt));
-    this.cars = stepCars(this.cars, this.lanes, this.nodes, dt);
+    const { cars, hits } = strikeCars(stepCars(this.cars, this.lanes, this.nodes, dt), bodies);
+    this.cars = cars;
+    this.wrecks = wreckPoints(cars);
     this.lights.update(this.nodes);
     this.draw(eye);
+    return hits;
   }
 
   draw(eye) {

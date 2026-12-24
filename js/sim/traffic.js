@@ -1,4 +1,5 @@
 // Araç trafiğinin kuralları: kavşak ışıkları ve şerit takibi. Durum değişmezdir, çizim js/world/traffic.js'tedir.
+import { stepWreck } from './collision.js';
 import { heightAt } from './lanes.js';
 
 const GREEN = 13;
@@ -13,12 +14,15 @@ const HARD = 3.4; // sarıda durulabilecek en sert fren
 const LOOK = 60;
 const MERGE = 32; // birleşmeden bu kadar önce sıra belirlenir, metre
 const SPACE = 1.6; // duran araçlar arası boşluk, metre
+const WRECK_SIDE = 2.6; // metre
 const CROSSING = 9; // tramvay bu kadar yaklaşacaksa kavşak kapanır, metre
 
 // Tramvayın gövdesi ve birazdan geçeceği yer; kavşaklar bu noktalara göre kapanır.
+export const claimedReach = ({ over, doors, doorsWanted, motion: { v } }) => (over ? 0 : doors > 0 || doorsWanted ? 8 : v < 0.5 ? 45 : 28 + v * 8);
+
 export function claimedPoints(path, trip) {
-  const { s, v } = trip.motion;
-  const ahead = trip.over ? 0 : trip.doors > 0 || trip.doorsWanted ? 8 : v < 0.5 ? 45 : 28 + v * 8;
+  const { s } = trip.motion;
+  const ahead = claimedReach(trip);
   const from = Math.max(0, s - trip.vehicle.length);
   const to = Math.min(path.length, s + ahead);
   const n = Math.max(1, Math.ceil((to - from) / 6));
@@ -86,6 +90,16 @@ function leadOf(car, index, cars) {
   return lead;
 }
 
+// Yola savrulmuş araç, hangi şeritten gelmiş olursa olsun arkasındakini durdurur
+function gapToWrecks(car, wrecks) {
+  return wrecks.reduce((gap, o) => {
+    const [x, z] = [o.x - car.x, o.z - car.z];
+    const along = x * car.dx + z * car.dz;
+    if (o === car || along <= 0 || along > LOOK || Math.abs(o.y - car.y) > 2 || Math.abs(x * car.dz - z * car.dx) > WRECK_SIDE) return gap;
+    return Math.min(gap, along - car.half - o.half - SPACE);
+  }, Infinity);
+}
+
 // Öndeki engele kalan boşluk: aynı şeritteki ve birleşen şeritteki araç, kırmızı ışık, dolu kavşak
 function gapAhead(car, index, cars, lane, nodes) {
   const front = car.s + car.half;
@@ -122,7 +136,9 @@ export function placeCars(lanes, density, random) {
 }
 
 export function stepCars(cars, lanes, nodes, dt) {
+  const wrecks = cars.filter((c) => c.wreck);
   return cars.map((car, i) => {
+    if (car.wreck) return stepWreck(car, dt);
     const lane = lanes[car.li];
     // Yolun sonuna varan araç, şeridin başı boşalınca yeniden yola çıkar.
     if (car.isGone) {
@@ -130,7 +146,7 @@ export function stepCars(cars, lanes, nodes, dt) {
       const isFree = !cars.some((o) => !o.isGone && isOverlapping(o, fresh, 11));
       return isFree && !cars.some((o, j) => j < i && o.isGone) ? fresh : car;
     }
-    const gap = gapAhead(car, i, cars, lane, nodes);
+    const gap = Math.min(gapAhead(car, i, cars, lane, nodes), gapToWrecks(car, wrecks));
     const goal = Math.min(car.top, Math.sqrt(Math.max(0, 2 * BRAKE * (gap - 0.4))));
     const v = Math.max(0, car.v + Math.max(-6 * dt, Math.min(1.8 * dt, goal - car.v)));
     const s = car.s + v * dt;

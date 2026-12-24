@@ -124,6 +124,18 @@ export class Audio {
     return o;
   }
 
+  // Çarpma: gürültü darbesi ve pes bir gövde sesi
+  crash(speed) {
+    if (!this.master) return;
+    const t = this.ctx.currentTime; const level = Math.min(0.6, 0.12 + speed * 0.05); const length = 0.7;
+    const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * length, this.ctx.sampleRate);
+    buffer.getChannelData(0).forEach((_, i, data) => { data[i] = (Math.random() * 2 - 1) * Math.exp((-7 * i) / data.length); });
+    const source = this.ctx.createBufferSource(); const filter = this.ctx.createBiquadFilter(); const gain = this.ctx.createGain();
+    source.buffer = buffer; filter.type = 'lowpass'; filter.frequency.value = 1500; gain.gain.setValueAtTime(level, t);
+    source.connect(filter).connect(gain).connect(this.master); source.start(t);
+    this.tone(62, 0, 0.5, level);
+  }
+
   bell() {
     if (this.play('bell', 0.5)) { this.play('bell', 0.42, { rate: 1.01, delay: 0.3 }); return; }
     [0, 0.17].forEach((s) => [1180, 2370, 3560, 4890].forEach((f, i) => this.tone(f, s, 0.75 - i * 0.12, 0.17 / (i + 1))));

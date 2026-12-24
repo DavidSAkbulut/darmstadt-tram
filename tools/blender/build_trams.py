@@ -27,6 +27,7 @@ def kit(sp): return tina if sp["lights"] == "slit" else classic
 
 def wall_at(sp, x):
     """Kabin bölmesi çaprazdır: sağda ön kapının önünde biter, solda sürücü koltuğuna yer bırakır."""
+    if sp.get("driver_door"): return sp["doors"][0][0] + sp["doors"][0][1] / 2 + .06  # ön kapı kabine açılır
     right = sp["doors"][0][0] - sp["doors"][0][1] / 2 - .05
     return right + (1.12 - x) / 2.24 * sp["cab_slant"]
 
@@ -213,7 +214,7 @@ def passage(M, sp, g):
     M.quad([(-x - .04, -e, f + .012), (x + .04, -e, f + .012), (x + .04, e, f + .012), (-x - .04, e, f + .012)], "floor")
 
 
-def door_leaf(sp, y0, y1, single):
+def door_leaf(sp, y0, y1, single, is_driver=False):
     """Kapı kanadı: boya çerçeve + cam. y burundan uzaklık."""
     M = Mesh(); z0, z1 = sp["door_z"]; x = HALF + 0.012; L = sp["livery"]; fr = 0.075
     def slab(a, b, c, d, mat, dx=0): M.box((x - 0.02 + dx, -(a + b) / 2, (c + d) / 2), (0.035, b - a, d - c), mat)
@@ -221,7 +222,8 @@ def door_leaf(sp, y0, y1, single):
     # siyah fitil: kanadı gövdeden ayıran ince çerçeve
     for s in (y0 + .012, y1 - .012): slab(s - .012, s + .012, z0, z1, "rubber", .004)
     split = [(z0, sp["skirt"], frame or L["skirt"]), (sp["skirt"], sp["belt"], frame or L["body"]), (sp["belt"], z1, frame or L["window"])]
-    glass0 = sp.get("door_glass", z0 + 0.14)
+    glass0 = 1.25 if is_driver else sp.get("door_glass", z0 + 0.14)
+    if is_driver: M.box((x + .02, -(y1 - .14), 1.12), (.03, .13, .03), "metal")  # kapı kolu
     for s in ((y0, y0 + fr), (y1 - fr, y1)):
         for a, b, m in split: slab(*s, a, b, m)
     for a, b, m in split:
@@ -246,20 +248,22 @@ def front_details(sp, root):
     ob = M.build("details_front", root)
     at, tilt, *size = own.destination(nose)
     plane("dest_front", root, at, *(size or (1.35, .26)), Matrix.Rotation(math.pi, 3, "Z") @ tilt, "dest")
-    if sp.get("number"): number(sp, nose, root)
+    if sp.get("lettering"): lettering(sp, nose, root)
     return ob
 
 
-def number(sp, nose, root):
-    text, x, z = sp["number"]
-    curve = bpy.data.curves.new("number", "FONT"); curve.body, curve.size, curve.align_x = text, .17, "CENTER"
+def lettering(sp, nose, root):
+    """Ön camın altındaki araç adı: eğik, kalın, lacivert"""
+    text, x, z = sp["lettering"]
+    curve = bpy.data.curves.new("lettering", "FONT"); curve.body, curve.size, curve.align_x = text, .17, "CENTER"
+    curve.shear, curve.offset, curve.space_character = .28, .006, 1.08
     curve.resolution_u = 2
-    ob = bpy.data.objects.new("number", curve); bpy.context.collection.objects.link(ob)
+    ob = bpy.data.objects.new("lettering", curve); bpy.context.collection.objects.link(ob)
     mesh = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob)
-    mesh.materials.clear(); mesh.materials.append(material("black"))
+    mesh.materials.clear(); mesh.materials.append(material("blue"))
     lay = mesh.uv_layers.new(name="UVMap") if not mesh.uv_layers else mesh.uv_layers[0]
     for l in lay.data: l.uv = (.1, .1)
-    done = bpy.data.objects.new("number", mesh); bpy.context.collection.objects.link(done); done.parent = root
+    done = bpy.data.objects.new("lettering", mesh); bpy.context.collection.objects.link(done); done.parent = root
     done.location = nose.point(x, z, .012); done.rotation_euler = (math.pi / 2, 0, math.pi)
 
 
@@ -360,8 +364,8 @@ def build(name):
             if not f <= c <= r: continue
             halves = [(c - w / 2, c), (c, c + w / 2)] if w > 1 else [(c - w / 2, c + w / 2)]
             for hi, (a, b) in enumerate(halves):
-                door_leaf(sp, a, b, w < 1).build(f"door{di}_{'f' if hi == 0 else 'r'}", root)
-            layout["doors"].append(dict(module=i, y=c, w=w))
+                door_leaf(sp, a, b, w < 1, di == 0 and sp.get("driver_door", False)).build(f"door{di}_{'f' if hi == 0 else 'r'}", root)
+            layout["doors"].append(dict(module=i, y=c, w=w, **({"driver": True} if di == 0 and sp.get("driver_door") else {})))
         for bi, y in enumerate(sp["bogies"]):
             if f - .4 <= y <= r and not (name == "ST12" and f > y): bogie(f"bogie{bi}", -y, root, sp["floor"] < .6)
         if f <= sp["panto"] <= r: pantograph(sp, -sp["panto"], root)

@@ -7,12 +7,16 @@ export const DOOR_TIME = 2.2;
 export const DOOR_WARNING = 1.8; // kapılar kapanmadan önceki uyarı sesi, saniye
 export const STOP_TOLERANCE = 6;
 const SLIP_NOTICE = 12; // kayma uyarısı en sık bu kadar saniyede bir
+const CRASH_SPEED = 0.6; // m/s; bundan yavaş değme kaza sayılmaz
+const CRASH_HOLD = 4; // saniye; kazadan sonra araç durduğu yerde bekler
+const CRASH_COST = 20; // puan
 const ELEVATION = { Hauptbahnhof: 129, 'Berliner Allee': 134, 'Rhein-/Neckarstraße': 139, Luisenplatz: 145, Schloss: 148 };
 const CRUISE = 6.4; // m/s, tarifenin ortalama hızı
 const DWELL = 22;
 
-export function buildTrip({ route, vehicle, limits, random = Math.random, surface = 'dry' }) {
-  const used = route.stops;
+// from: seferin başladığı durak
+export function buildTrip({ route, vehicle, limits, random = Math.random, surface = 'dry', from = 0 }) {
+  const used = route.stops.slice(from);
   if (used.length < 2) throw new Error('Seferde en az iki durak olmalı');
   const targets = used.map((x) => ({ name: x.name, target: (x.b ?? x.s + 14) - 1.5 }));
   let clock = 25;
@@ -33,7 +37,7 @@ export function buildTrip({ route, vehicle, limits, random = Math.random, surfac
     motion: initialMotion(targets[0].target),
     signals: buildSignals(route.crossings.filter(([a]) => a > targets[0].target + 5)),
     time: 0, next: 0, passengers: 0, doors: 0, doorsWanted: false, warning: 0, boardTimer: 0,
-    over: false, events: [], stats: { overspeed: 0, harsh: 0, signals: 0, missed: 0, emergency: 0, maxKmh: 0 }, harshCool: 0, slipCool: 0,
+    over: false, events: [], stats: { overspeed: 0, harsh: 0, signals: 0, missed: 0, emergency: 0, crashes: 0, maxKmh: 0 }, harshCool: 0, slipCool: 0, crashHold: 0,
   };
 }
 
@@ -64,11 +68,11 @@ export function toggleDoors(trip) {
 
 const withEvent = (trip, type, data = {}) => ({ ...trip, events: [...trip.events, { type, ...data }] });
 
-export function stepTrip(trip, { lever, emergency }, path, dt, random = Math.random) {
+export function stepTrip(trip, { lever, emergency, isHeld = false }, path, dt, random = Math.random) {
   if (trip.over) return trip.events.length ? { ...trip, events: [] } : trip;
   const base = { ...trip, events: [], time: trip.time + dt };
-  return [stepDoors, stepBoarding, move, checkSignals, checkStops, score]
-    .reduce((t, f) => f(t, { lever, emergency, path, dt, random }), base);
+  return [stepDoors, stepBoarding, wait, move, checkSignals, checkStops, score]
+    .reduce((t, f) => f(t, { lever, emergency: emergency || t.crashHold > 0, isHeld, path, dt, random }), base);
 }
 
 function stepDoors(t, { dt }) {
@@ -92,13 +96,28 @@ function stepBoarding(t, { dt }) {
   return { ...t, boardTimer: 0, passengers, stops: t.stops.map((x, i) => (i === t.next ? { ...x, ...patch } : x)) };
 }
 
+// Öndeki tramvay yüzünden beklenen süre tarifeye eklenir
+function wait(t, { isHeld, dt }) {
+  return isHeld ? { ...t, stops: t.stops.map((x) => (x.served ? x : { ...x, due: x.due + dt })) } : t;
+}
+
+// Çarpma: hız bir anda değişir, sertse zorunlu fren devreye girer. Çarpılan değil, çarpan puan kaybeder.
+export function strikeTrip(trip, v, closing, isFault = true) {
+  const struck = { ...trip, motion: { ...trip.motion, v } };
+  if (closing < CRASH_SPEED) return struck;
+  const isNew = trip.crashHold <= 0;
+  const next = { ...struck, crashHold: CRASH_HOLD, stats: { ...trip.stats, crashes: trip.stats.crashes + (isNew && isFault ? 1 : 0) } };
+  return isNew ? withEvent(next, 'crash', { speed: closing }) : next;
+}
+
 function move(t, { lever, emergency, path, dt }) {
   const env = { grade: gradeAt(t.elevation, t.motion.s - t.vehicle.length / 2), curvature: path.curvature(t.motion.s - 8), passengers: t.passengers, surface: t.surface };
   const locked = t.doors > 0 || t.doorsWanted;
   const motion = stepMotion(t.motion, { vehicle: t.vehicle, lever: locked ? Math.min(lever, -0.3) : lever, emergency, tractionLocked: locked }, env, dt);
   if (motion.s >= path.length - 2) return withEvent({ ...t, motion: { ...motion, v: 0, a: 0 }, over: true }, 'finished');
   const isNew = motion.isSlipping && t.slipCool <= 0;
-  const next = { ...t, motion, slipCool: isNew ? SLIP_NOTICE : Math.max(0, t.slipCool - dt) };
+  const crashHold = motion.v < 0.02 ? Math.max(0, t.crashHold - dt) : t.crashHold;
+  const next = { ...t, motion, crashHold, slipCool: isNew ? SLIP_NOTICE : Math.max(0, t.slipCool - dt) };
   return isNew ? withEvent(next, 'slip') : next;
 }
 
@@ -129,7 +148,7 @@ function checkStops(t) {
 function score(t, { emergency, dt }) {
   const kmh = t.motion.v * 3.6;
   const limit = limitFor(t.limits, t.motion.s, t.vehicle.length);
-  const isHarsh = t.motion.v > 0.6 && t.motion.a < -1.75;
+  const isHarsh = t.crashHold <= 0 && t.motion.v > 0.6 && t.motion.a < -1.75;
   const harshNow = isHarsh && t.harshCool <= 0;
   const stats = {
     ...t.stats,
@@ -155,6 +174,7 @@ export function rateTrip(trip) {
     comfort: 15 * clamp(1 - (trip.stats.harsh + trip.stats.emergency) / 5),
     signals: 15 * clamp(1 - trip.stats.signals / 2),
   };
-  const sum = Object.values(parts).reduce((a, b) => a + b, 0);
-  return { total: Math.round(sum), stars: sum >= 90 ? 5 : sum >= 75 ? 4 : sum >= 58 ? 3 : sum >= 38 ? 2 : 1, parts };
+  const penalty = CRASH_COST * trip.stats.crashes;
+  const sum = Math.max(0, Object.values(parts).reduce((a, b) => a + b, 0) - penalty);
+  return { total: Math.round(sum), stars: sum >= 90 ? 5 : sum >= 75 ? 4 : sum >= 58 ? 3 : sum >= 38 ? 2 : 1, parts, penalty };
 }

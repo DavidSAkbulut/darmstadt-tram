@@ -13,7 +13,7 @@ SPECS = {
         windows=[(3.0, 4.55), (4.65, 6.15), (7.8, 9.6), (10.95, 12.75), (14.35, 16.15), (17.45, 19.3), (21.0, 22.55), (22.65, 24.15)],
         # sol yanda kapı yoktur: kabin camı, dört, üç ve dört eşit pencere
         blind_windows=[(0.85, 2.2), (3.1, 4.7), (4.8, 6.4), (6.5, 8.1), (8.2, 9.75), (11.0, 12.55), (12.65, 14.35), (14.45, 16.1), (17.35, 18.9), (19.0, 20.6), (20.7, 22.3), (22.4, 24.0), (24.7, 26.0)],
-        glass=(1.58, 2.52), door_z=(0.42, 2.64), belt=1.5, cove=2.78, band_top=2.61, skirt=0.78, cab_slant=.5, door_glass=1.5, number=("9121", .1, 1.02),
+        glass=(1.58, 2.52), door_z=(0.42, 2.64), belt=1.5, cove=2.78, band_top=2.61, skirt=0.78, cab_slant=.5, door_glass=1.5, lettering=("BURSA", .02, 1.03),
         lights="square", panto=7.6, eye=(0.0, 1.22, 2.28), desk=1.6, dash="analog"),
     "ST13": dict(
         length=27.831, height=3.5, floor=0.36, livery=CLASSIC, seat=(0.035, 0.13, 0.42), seat_shell=(0.013, 0.022, 0.06),
@@ -35,7 +35,7 @@ SPECS = {
         glass=(1.05, 2.5), door_z=(0.28, 2.6), belt=0.98, cove=2.9, skirt=0.42, cab_slant=.6, sign_z=2.69,
         # siyah kuşaklar: (baş, son, alt, üst); camlar ve kapılar bunların içinde kalır
         bands=[(1.85, 2.78, .68, 2.88), (3.0, 11.7, .88, 2.88), (12.92, 16.28, .88, 2.88), (17.5, 26.4, .88, 2.88), (27.6, 30.9, .88, 2.88), (32.1, 41.2, .88, 2.88), (41.28, 42.38, .68, 2.88)],
-        lights="slit", panto=4.4, eye=(0.0, 1.66, 1.92), desk=1.12, dash="screens"),
+        lights="slit", panto=4.4, driver_door=True, eye=(0.0, 1.66, 1.92), desk=1.12, dash="screens"),
 }
 COLORS = {
     "white": ((0.86, 0.86, 0.83), 0.35, 0), "orange": ((0.78, 0.115, 0.02), 0.35, 0), "blue": ((0.012, 0.04, 0.36), 0.35, 0),

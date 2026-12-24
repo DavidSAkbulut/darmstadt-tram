@@ -9,7 +9,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 source, sheet = sys.argv[sys.argv.index("--") + 1:][:2]
-CELL, COLS, ROWS, HEIGHTS = 512, 3, 2, (1.7, 1.72, 1.8, 1.82, 1.66, 1.78)
+CELL, COLS, ROWS, HEIGHTS = 1024, 3, 2, (1.7, 1.72, 1.8, 1.82, 1.66, 1.78)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=source)
 people = {}

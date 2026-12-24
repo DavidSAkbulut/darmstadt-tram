@@ -1188,12 +1188,13 @@
   ],
   "length": 43.95,
   "floor": 0.3,
-  "cabEnd": 2.45,
+  "cabEnd": 2.76,
   "doors": [
    {
     "module": 0,
     "y": 2.3,
-    "w": 0.8
+    "w": 0.8,
+    "driver": true
    },
    {
     "module": 0,

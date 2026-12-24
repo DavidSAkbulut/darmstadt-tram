@@ -11,7 +11,8 @@ const STANDING = 6;
 const FRAMES = 6;
 const CYCLE = 1.45; // bir tam yürüyüş döngüsünde alınan yol, metre
 const SEAT_TOP = 0.46;
-const DRIVER = 1; // sürücü için kullanılan kişi
+const DRIVER = 1; // sürücü: açık mavi gömlekli kişi
+const HAIR = 0.45; // saç tellerinin saydamlık eşiği
 const DRIVER_SEAT = [0.73, 0.16]; // koltuk, göz noktasının bu kadar altında ve arkasında
 const LIMIT = Object.freeze({ walk: 60, sit: 44, stand: 30 });
 const TINTS = [0xffffff, 0xd9dde6, 0xe6d8cc, 0xc9d2c6, 0xf1e4e4, 0xb9bfcc];
@@ -50,19 +51,6 @@ class Pool {
   }
 }
 
-// Sürücü üniforması: boyundan aşağısı lacivert
-function uniform(source, geometry) {
-  geometry.computeBoundingBox();
-  const neck = (geometry.boundingBox.max.y - 0.25).toFixed(3);
-  const material = source.clone();
-  material.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTall = position.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTall;')
-      .replace('#include <map_fragment>', `#include <map_fragment>\nfloat cloth = step(vTall, ${neck}); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018,0.032,0.075) + diffuseColor.rgb*0.10, cloth);`);
-  };
-  return material;
-}
-
 const shuffled = (list, seed) => list.map((x, i) => [hash(i * 3.1 + seed), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
 
 // Araç içindeki yerler: karışık sırayla dolan koltuklar ve kapı yanındaki ayakta yerler
@@ -84,9 +72,9 @@ export class People {
     this.isOnDeck = deckTest(map.platforms);
     this.walkers = map.walkers.map((w, i) => ({ w, speed: 1 + hash(i) * 0.6, phase: hash(i * 7) * 200, len: Math.hypot(w[2] - w[0], w[3] - w[1]) }));
     const people = models.people.meshes;
-    const { map: skin } = people.person0.material;
-    const cloth = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.9 });
-    this.inside = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.9, emissiveMap: skin, emissive: 0xfff1d8, emissiveIntensity: 0 });
+    const skin = models.people.maps.people;
+    const cloth = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.8, alphaTest: HAIR, side: THREE.DoubleSide });
+    this.inside = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.8, alphaTest: HAIR, side: THREE.DoubleSide, emissiveMap: skin, emissive: 0xfff1d8, emissiveIntensity: 0 });
     const scan = new THREE.MeshStandardMaterial({ map: models.waiting.maps.waiting, roughness: 0.85 });
     const range = (n) => Array.from({ length: n }, (_, i) => i);
     range(STANDING).forEach((i) => models.waiting.meshes[`waiting${i}`].geometry.rotateY(Math.PI));
@@ -95,7 +83,7 @@ export class People {
       sit: range(LOOKS).map((i) => new Pool(people[`sit${i}`], this.inside, LIMIT.sit, this.group, false)),
       stand: range(STANDING).map((i) => new Pool(models.waiting.meshes[`waiting${i}`], scan, LIMIT.stand, this.group, true)),
     };
-    this.driver = new Pool(people[`sit${DRIVER}`], uniform(this.inside, people[`sit${DRIVER}`].geometry), 4, this.group, false);
+    this.driver = new Pool(people[`sit${DRIVER}`], this.inside, 4, this.group, false);
     this.tints = TINTS.map((c) => new THREE.Color(c));
     this.bystanders = map.routes.round.stops.flatMap((stop, k) => this.waitersFor(stop, k, paths.round));
     this.places = new Map();
@@ -160,7 +148,7 @@ export class People {
       index: trip.next, dt, isOpen: trip.doors > 0 || trip.doorsWanted,
       stop: stop && { ...stop, from: a ?? stop.target - 28, to: b ?? stop.target + 1.5 },
       front: trip.motion.s, isClosing: trip.doors > 0 && !trip.doorsWanted,
-      doors: view.layout.doors.map((d) => trip.motion.s - d.y),
+      doors: view.layout.doors.filter((d) => !d.driver).map((d) => trip.motion.s - d.y),
     });
     const { floor } = view.layout;
     this.crowd.people.forEach((c) => {

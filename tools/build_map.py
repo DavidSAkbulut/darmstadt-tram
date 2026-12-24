@@ -219,7 +219,7 @@ R = unary_union(road)
 route_pts = paths["round"]
 track_raw = [smooth(line(w), 2.0) if LineString(line(w)).length > 6 else line(w) for w in trams if not under(w) and LineString(line(w)).intersects(zone)]
 track_all = st_.rails_on_route(track_raw, route_pts)
-tb = unary_union([LineString(t).buffer(1.55, 3, cap_style=2) for t in track_all]).intersection(zone)
+tb = unary_union([LineString(t).buffer(1.55, 3, cap_style=2) for t in track_all]).buffer(1.2).buffer(-1.2).intersection(zone)  # yan yana iki hattın arası da parkedir
 ramps = unary_union(st_.ramp_polygons())
 marks = unary_union(marks).difference(tb.buffer(1)).intersection(zone)
 layers, used = {}, unary_union([tb, ramps])

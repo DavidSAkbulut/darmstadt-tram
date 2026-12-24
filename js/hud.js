@@ -46,6 +46,9 @@ export class Hud {
     const signal = $('signal');
     signal.hidden = !s.signal;
     if (s.signal) { signal.dataset.aspect = s.signal.aspect; text($('signal-distance'), `${Math.max(0, Math.round(s.signal.distance / 5) * 5)} m`); }
+    const tram = $('tram-ahead');
+    tram.hidden = !s.tram;
+    if (s.tram) { tram.dataset.close = String(s.tram.isClose); text($('tram-distance'), `${Math.max(0, Math.round(s.tram.distance / 5) * 5)} m`); }
     $('btn-doors').setAttribute('aria-pressed', String(s.doorsOpen));
     $('btn-lights').setAttribute('aria-pressed', String(s.headlights));
     $('btn-wiper').setAttribute('aria-pressed', String(s.wiper));
@@ -61,6 +64,14 @@ export class Hud {
     setTimeout(() => el.remove(), kind === 'hint' ? 9000 : 4500);
   }
 
+  penaltyRow(points) {
+    const row = document.createElement('li');
+    const label = document.createElement('span'); label.textContent = t('crashes');
+    const num = document.createElement('b'); num.textContent = `−${points}`;
+    row.append(label, document.createElement('span'), num);
+    return row;
+  }
+
   result(trip) {
     const r = rateTrip(trip);
     $('result-total').textContent = String(r.total);
@@ -74,7 +85,7 @@ export class Hud {
       const num = document.createElement('b'); num.textContent = `${Math.round(v)} / ${max[k]}`;
       row.append(label, meter, num);
       return row;
-    }));
+    }), ...(r.penalty ? [this.penaltyRow(r.penalty)] : []));
     return r;
   }
 }

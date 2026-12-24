@@ -13,6 +13,7 @@ Drive line 2 from Darmstadt Hauptbahnhof to the Schloss, in the browser. No inst
 - Day, blue hour or night; clear, fog, rain or snow. Wet and snowy rails lengthen the braking distance.
 - Tram signals, speed boards, passengers, traffic, a timetable and a score out of 100.
 - An autopilot if you would rather watch.
+- A second tram on the line: wait behind it. Hitting it or a car follows the laws of momentum and costs 20 points.
 
 ## Controls
 
@@ -75,8 +76,8 @@ Track, stops, buildings and trees come from OpenStreetMap, heights from Open-Met
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). `data/map.json` is a derived database under the same licence.
 - Elevation: [Open-Meteo](https://open-meteo.com/), CC BY 4.0.
 - [three.js](https://threejs.org/), MIT.
+- Walking and seated people, driver: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), Copyright (c) 2020 Microsoft, [MIT](models/people.LICENSE.txt), reduced and posed for this game.
 - Models from Sketchfab, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced in detail, recoloured or posed for this game:
-  - Walking and seated people: [Low Detail Animated Crowd](https://sketchfab.com/3d-models/low-detail-animated-crowd-4fe76fdec12d456f9b0db06b45cc53d6) by Shahriar Shahrabi
   - Waiting people: [WIP - Lowpoly People - 2](https://sketchfab.com/3d-models/wip-lowpoly-people-2-4cf6f452719c4363bab5faddbc221391) by Loïc Norgeot
   - Trees: [Trees (low-Poly, 4k Tris / Tree)](https://sketchfab.com/3d-models/trees-low-poly-4k-tris-tree-6fad6d1b2d7e4b2187ea6e6a721606ff) by Sereib
   - Ash trees: [Low Poly Tree Scene Free](https://sketchfab.com/3d-models/low-poly-tree-scene-free-89daa5e21f0d4f08a59dba0d566e88bd) by Nicholas-3D
