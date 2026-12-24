@@ -180,7 +180,13 @@ def interior(sp, front, rear, first, last):
         for dx in (0.38, 0.86):
             M.box((sx * dx + sx * 0.02, -y, f + 0.42), (0.43, 0.42, 0.08), "seat")
             M.box((sx * dx + sx * 0.02, -y - 0.2, f + 0.75), (0.42, 0.07, 0.62), "seat")
+            M.box((sx * dx + sx * 0.02, -y - 0.25, f + 0.73), (0.45, 0.03, 0.7), "seat_shell"); M.box((sx * dx + sx * 0.02, -y - .01, f + 0.365), (0.45, 0.46, 0.03), "seat_shell")
             M.box((sx * dx + sx * 0.02, -y, f + 0.2), (0.1, 0.25, 0.4), "dark")
+    # alçak tabanda tekerlek kutuları, koltukların altında
+    for y in sp["bogies"] if f < .6 else ():
+        p, q = max(a, y - 1.24), min(b, y + 1.24)
+        if front <= y <= rear and q > p:
+            for s in (-1, 1): M.box((s * .71, -(p + q) / 2, (f + .665) / 2), (.8, q - p, .665 - f), "dark")
     rod = "metal" if sp["lights"] == "slit" else "pole"
     for c, w in doors:
         if first and c == sp["doors"][0][0]: continue  # kabin bölmesinin yanındaki kapıda direk yok
@@ -310,13 +316,15 @@ def cab(sp, root):
 def nose_end(nose): return tina.LENGTH if isinstance(nose, tina.Nose) else nose.arc
 
 
-def bogie(name, y, parent):
+def bogie(name, y, parent, is_low):
     M = Mesh()
     for s in (-1, 1):
         M.box((s * 0.68, 0, 0.36), (0.12, 2.0, 0.2), "dark")
         for a in (-0.85, 0.85): M.tube((s * 0.45, a, 0.325), (s * 0.57, a, 0.325), 0.325, "metal", 20)
-    for a in (-0.85, 0.85): M.tube((-0.5, a, 0.325), (0.5, a, 0.325), 0.06, "metal", 8)
-    M.box((0, 0, 0.36), (1.3, 0.5, 0.16), "dark")
+    if is_low: M.box((0, 0, 0.18), (1.3, 0.5, 0.12), "dark")  # alçak tabanın altında kalır; tekerlekler ayrı ayrı döner
+    else:
+        for a in (-0.85, 0.85): M.tube((-0.5, a, 0.325), (0.5, a, 0.325), 0.06, "metal", 8)
+        M.box((0, 0, 0.36), (1.3, 0.5, 0.16), "dark")
     ob = M.build(name, parent); ob.location = (0, y, 0)
 
 
@@ -333,7 +341,7 @@ def pantograph(sp, y, parent):
 
 def build(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    sp = {**SPECS[name], "kind": name}; material("seat", (sp["seat"], 0.9, 0))
+    sp = {**SPECS[name], "kind": name}; material("seat", (sp["seat"], 0.9, 0)); material("seat_shell", (sp["seat_shell"], 0.6, 0))
     layout = dict(modules=[], bogies=sp["bogies"], eye=[sp["eye"][0], sp["eye"][2], sp["eye"][1]], length=sp["length"], floor=sp["floor"], cabEnd=round(wall_at(sp, -1.12), 2), doors=[], seats=seat_places(sp))
     for i, (f, r) in enumerate(sp["modules"]):
         first, last = i == 0, i == len(sp["modules"]) - 1
@@ -355,7 +363,7 @@ def build(name):
                 door_leaf(sp, a, b, w < 1).build(f"door{di}_{'f' if hi == 0 else 'r'}", root)
             layout["doors"].append(dict(module=i, y=c, w=w))
         for bi, y in enumerate(sp["bogies"]):
-            if f - .4 <= y <= r and not (name == "ST12" and f > y): bogie(f"bogie{bi}", -y, root)
+            if f - .4 <= y <= r and not (name == "ST12" and f > y): bogie(f"bogie{bi}", -y, root, sp["floor"] < .6)
         if f <= sp["panto"] <= r: pantograph(sp, -sp["panto"], root)
         if first: front_details(sp, root); cab(sp, root)
         for sx in (-1, 1):

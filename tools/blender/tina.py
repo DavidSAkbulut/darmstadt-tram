@@ -141,9 +141,7 @@ def rear_lights(M, nose):
 
 
 def front_extras(M, nose):
-    """Silecek ve kameralı aynalar."""
-    M.tube(nose.point(-.1, 1.13, .03), nose.point(.42, 1.62, .035), .011, "black", 6)
-    M.tube(nose.point(.16, 1.42, .03), nose.point(.62, 1.86, .025), .014, "black", 6)
+    """Kameralı aynalar; silecek oyunda çizilir."""
     for s in (-1, 1):
         c = nose.point(s * 1.1, 2.94, .07)
         M.box(c, (.13, .24, .09), "black")

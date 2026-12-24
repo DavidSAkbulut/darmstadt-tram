@@ -67,7 +67,7 @@ export class World {
     this.traffic.setLamps(time.lamps);
     this.people.setLamps(time.lamps);
     this.drops.apply(weather, this.scene.fog.color);
-    return { lamps: time.lamps, weather, fogDensity: this.scene.fog.density, bloom: time };
+    return { lamps: time.lamps, weather, fog: this.scene.fog.color, fogDensity: this.scene.fog.density, bloom: time };
   }
 
   update(clock, dt, { focus, camera, trams, runners }) {

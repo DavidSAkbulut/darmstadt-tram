@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FONT, textTexture } from './world/text.js';
 import { worn } from './world/worn.js';
+import { upholstery } from './world/seats.js';
+import { Windscreen } from './world/windscreen.js';
 
 const loader = new GLTFLoader();
 const cache = new Map();
@@ -15,7 +17,7 @@ export async function loadTram(id) {
 
 const ROAD_LIGHT = Object.freeze({ cab: 480, outside: 90, snowDim: 0.88 });
 const PAINT = new Set(['white', 'orange', 'blue', 'yellow', 'black']);
-const GLOW = { inner: 0.42, floor: 0.12, seat: 0.3, pole: 0.35 };
+const GLOW = { inner: 0.42, floor: 0.12, seat: 0.3, seat_shell: 0.3, pole: 0.35 };
 const DOUBLE = new Set(['inner', 'bellow_in', 'rubber']);
 
 // Adım 2-4: düz renk + kir dokusu + ıslaklığa göre parlaklık
@@ -36,8 +38,9 @@ function paint(source, uniforms) {
   return m;
 }
 
-function convert(source, uniforms, textures) {
+function convert(source, uniforms, textures, id) {
   const { name } = source;
+  if (name === 'seat' || name === 'seat_shell') return upholstery(source, id === 'ST15');
   if (PAINT.has(name)) return paint(source, uniforms);
   if (name === 'glass') return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.04, transparent: true, opacity: 0.56, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
   if (name === 'glass_front') return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.03, transparent: true, opacity: 0.36, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
@@ -58,7 +61,7 @@ export class TramView {
     this.group.traverse((o) => {
       if (!o.isMesh) return;
       const { name } = o.material;
-      this.materials[name] ??= convert(o.material, this.uniforms, textures);
+      this.materials[name] ??= convert(o.material, this.uniforms, textures, id);
       o.material = this.materials[name];
       const see = name.startsWith('glass');
       o.castShadow = !see; o.receiveShadow = !see;
@@ -75,7 +78,7 @@ export class TramView {
     this.modules[0].node.add(this.eye);
     this.seat = new THREE.Object3D();
     const cabin = this.modules[Math.min(2, this.modules.length - 1)];
-    this.seat.position.set(0.5, layout.eye[1] - 0.35, -(cabin.rear - cabin.front) / 2 + 2.6);
+    this.seat.position.set(0.5, layout.floor + 1.3, -(cabin.rear - cabin.front) / 2 + 2.6);
     cabin.node.add(this.seat);
     this.spot = new THREE.SpotLight(0xfff0d6, 0, 75, 0.42, 0.75, 1.3);
     this.spot.position.set(0, 1.3, -this.modules[0].mid - 0.4);
@@ -85,6 +88,7 @@ export class TramView {
     this.cabLight.position.set(0.35, layout.eye[1] + 0.32, this.eye.position.z + 0.15);
     this.modules[0].node.add(this.cabLight);
     this.beam = this.makeBeam();
+    this.windscreen = new Windscreen(this.group, this.modules[0].node);
     this.setDestination(destination);
     this.screens = [0, 1, 2].map((i) => this.makeScreen(`screen${i}`));
     this.lamps = 0;
@@ -155,7 +159,8 @@ export class TramView {
     return { ctx: canvas.getContext('2d'), texture };
   }
 
-  setConditions({ lamps, weather, fogDensity }) {
+  setConditions({ lamps, weather, fogDensity, fog }) {
+    this.windscreen.setConditions({ weather, fog, lamps });
     this.lamps = lamps;
     this.uniforms.uWet.value = weather.wet;
     this.uniforms.uSnow.value = weather.snow;
@@ -224,6 +229,7 @@ export class TramView {
 
   dispose() {
     this.group.removeFromParent();
+    this.windscreen.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     Object.values(this.materials).forEach((m) => { if (['dest', 'dest_side', 'screen0', 'screen1', 'screen2'].includes(m.name)) m.map?.dispose(); m.dispose(); });

@@ -165,10 +165,7 @@ def rear_lights(M, nose):
 
 
 def front_extras(M, nose):
-    """Silecek ve aynalar."""
-    z0 = nose.shape["z"][3 if nose.kind == "ST12" else 6 if nose.kind == "ST13" else 5] + .02
-    # park konumunda, camın alt kenarında yatar
-    M.tube(nose.point(.42, z0 - .02, .03), nose.point(-.1, z0 + .07, .03), .011, "black", 6); M.tube(nose.point(-.55, z0 + .03, .025), nose.point(.34, z0 + .1, .025), .013, "black", 6)
+    """Aynalar; silecek oyunda çizilir (js/world/windscreen.js)."""
     for s in (-1, 1):
         if nose.kind == "ST12":
             a = nose.point(s * 1.12, 2.5); b = a + Vector((s * .24, .1, -.06))

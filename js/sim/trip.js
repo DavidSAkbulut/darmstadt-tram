@@ -6,11 +6,12 @@ import { buildSignals, passSignals, stepSignals } from './signals.js';
 export const DOOR_TIME = 2.2;
 export const DOOR_WARNING = 1.8; // kapılar kapanmadan önceki uyarı sesi, saniye
 export const STOP_TOLERANCE = 6;
+const SLIP_NOTICE = 12; // kayma uyarısı en sık bu kadar saniyede bir
 const ELEVATION = { Hauptbahnhof: 129, 'Berliner Allee': 134, 'Rhein-/Neckarstraße': 139, Luisenplatz: 145, Schloss: 148 };
 const CRUISE = 6.4; // m/s, tarifenin ortalama hızı
 const DWELL = 22;
 
-export function buildTrip({ route, vehicle, limits, random = Math.random, wet = false }) {
+export function buildTrip({ route, vehicle, limits, random = Math.random, surface = 'dry' }) {
   const used = route.stops;
   if (used.length < 2) throw new Error('Seferde en az iki durak olmalı');
   const targets = used.map((x) => ({ name: x.name, target: (x.b ?? x.s + 14) - 1.5 }));
@@ -28,11 +29,11 @@ export function buildTrip({ route, vehicle, limits, random = Math.random, wet = 
     };
   });
   return {
-    vehicle, limits, wet, stops, elevation: elevationProfile(route.stops),
+    vehicle, limits, surface, stops, elevation: elevationProfile(route.stops),
     motion: initialMotion(targets[0].target),
     signals: buildSignals(route.crossings.filter(([a]) => a > targets[0].target + 5)),
     time: 0, next: 0, passengers: 0, doors: 0, doorsWanted: false, warning: 0, boardTimer: 0,
-    over: false, events: [], stats: { overspeed: 0, harsh: 0, signals: 0, missed: 0, emergency: 0, maxKmh: 0 }, harshCool: 0,
+    over: false, events: [], stats: { overspeed: 0, harsh: 0, signals: 0, missed: 0, emergency: 0, maxKmh: 0 }, harshCool: 0, slipCool: 0,
   };
 }
 
@@ -92,11 +93,13 @@ function stepBoarding(t, { dt }) {
 }
 
 function move(t, { lever, emergency, path, dt }) {
-  const env = { grade: gradeAt(t.elevation, t.motion.s - t.vehicle.length / 2), curvature: path.curvature(t.motion.s - 8), passengers: t.passengers, wet: t.wet };
+  const env = { grade: gradeAt(t.elevation, t.motion.s - t.vehicle.length / 2), curvature: path.curvature(t.motion.s - 8), passengers: t.passengers, surface: t.surface };
   const locked = t.doors > 0 || t.doorsWanted;
   const motion = stepMotion(t.motion, { vehicle: t.vehicle, lever: locked ? Math.min(lever, -0.3) : lever, emergency, tractionLocked: locked }, env, dt);
   if (motion.s >= path.length - 2) return withEvent({ ...t, motion: { ...motion, v: 0, a: 0 }, over: true }, 'finished');
-  return { ...t, motion };
+  const isNew = motion.isSlipping && t.slipCool <= 0;
+  const next = { ...t, motion, slipCool: isNew ? SLIP_NOTICE : Math.max(0, t.slipCool - dt) };
+  return isNew ? withEvent(next, 'slip') : next;
 }
 
 function checkSignals(t, { dt, random }) {

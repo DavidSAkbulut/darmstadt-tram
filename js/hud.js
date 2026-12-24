@@ -36,7 +36,7 @@ export class Hud {
     const l = s.emergency ? -1 : s.lever;
     $('lever-knob').style.transform = `translateY(${-l * 50}%)`;
     $('lever').setAttribute('aria-valuenow', String(Math.round(l * 100)));
-    text($('lever-label'), s.emergency ? t('emergency') : Math.abs(l) < 0.05 ? t('coast') : `${t(l > 0 ? 'power' : 'brake')} ${Math.round(Math.abs(l) * 100)}`);
+    text($('lever-label'), s.isSlipping ? t('slipping') : s.emergency ? t('emergency') : Math.abs(l) < 0.05 ? t('coast') : `${t(l > 0 ? 'power' : 'brake')} ${Math.round(Math.abs(l) * 100)}`);
     $('lever').dataset.state = s.emergency ? 'emergency' : l > 0.05 ? 'power' : l < -0.05 ? 'brake' : 'coast';
     $('tram-dot').style.left = `${s.at * 100}%`;
     [...this.line.children].forEach((li, i) => { li.dataset.state = s.progress[i].missed ? 'missed' : s.progress[i].served ? 'served' : 'ahead'; });
@@ -48,6 +48,7 @@ export class Hud {
     if (s.signal) { signal.dataset.aspect = s.signal.aspect; text($('signal-distance'), `${Math.max(0, Math.round(s.signal.distance / 5) * 5)} m`); }
     $('btn-doors').setAttribute('aria-pressed', String(s.doorsOpen));
     $('btn-lights').setAttribute('aria-pressed', String(s.headlights));
+    $('btn-wiper').setAttribute('aria-pressed', String(s.wiper));
   }
 
   toast(message, kind = 'info') {

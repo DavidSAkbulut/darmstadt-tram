@@ -3,6 +3,7 @@ import { FONT, textTexture } from './text.js';
 import { Parts } from './parts.js';
 
 const BASE = 0.25; // peron yüksekliği
+const LABEL = Object.freeze({ size: [0.4, 0.15], y: 2.12, z: 0.08 }); // direkteki ad levhası, metre
 const TINTS = [0x62b81e, 0x1b8fc4, 0xa8c81c]; // Hauptbahnhof'taki renkli cam kutular
 const glass = (color, opacity) => new THREE.MeshStandardMaterial({ color, roughness: 0.06, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
 const std = (color, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -86,40 +87,37 @@ function openRoof(parts, m, [ring, height]) {
   ring.forEach(([x, z]) => { if (last && Math.hypot(x - last[0], z - last[1]) < 3.5) return; last = [x, z]; parts.tube(m.post, 0.07, height - 0.1, x, 0, z); });
 }
 
-const discTexture = () => textTexture(128, 128, (c) => {
-  c.fillStyle = '#f7c915'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.lineWidth = 9; c.strokeStyle = '#0a7a3c'; c.beginPath(); c.arc(64, 64, 55, 0, 7); c.stroke();
-  c.fillStyle = '#0a7a3c'; c.font = `700 88px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', 64, 68);
+// Durak direğinin beyaz alanındaki ad levhası
+const nameTexture = (name) => textTexture(512, 192, (c, w, h) => {
+  c.fillStyle = '#e8e8e8'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle';
+  c.fillStyle = '#1e283a'; c.font = `700 70px ${FONT}`; c.fillText(name, 14, 58, w - 28);
+  c.fillStyle = '#e8a412'; c.fillRect(14, 112, 74, 62); c.fillStyle = '#1e283a'; c.font = `700 54px ${FONT}`; c.textAlign = 'center'; c.fillText('2', 51, 145);
+  c.textAlign = 'left'; c.font = `500 34px ${FONT}`; c.fillText('Straßenbahn', 106, 145);
 });
 
-// Koyu mavi bilgi direği: H işareti, durak adı ve hat
-const pillarTexture = (name) => textTexture(192, 640, (c, w, h) => {
-  c.fillStyle = '#101d3c'; c.fillRect(0, 0, w, h);
-  c.fillStyle = '#f7c915'; c.beginPath(); c.arc(96, 104, 66, 0, 7); c.fill(); c.lineWidth = 9; c.strokeStyle = '#0a7a3c'; c.beginPath(); c.arc(96, 104, 58, 0, 7); c.stroke();
-  c.fillStyle = '#0a7a3c'; c.font = `700 90px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', 96, 109);
-  c.fillStyle = '#fff'; c.font = `600 30px ${FONT}`; c.fillText(name, 96, 204, w - 20);
-  c.fillStyle = '#e8a412'; c.fillRect(66, 232, 60, 44); c.fillStyle = '#101d3c'; c.font = `700 36px ${FONT}`; c.fillText('2', 96, 256);
-  c.fillStyle = '#dfe3ea'; c.fillRect(24, 306, 144, 250); c.fillStyle = '#5b6472'; for (let i = 0; i < 13; i++) c.fillRect(34, 320 + i * 18, 60 + ((i * 37) % 60), 5);
-});
+const lit = (map, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.4, side });
 
-function pillar(stop, path, glow) {
-  const map = pillarTexture(stop.name);
-  const face = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.2, roughness: 0.4 });
-  const side = std(0x101d3c, 0.4);
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.78, 2.6, 0.2).translate(0, 1.3, 0), [side, side, side, side, face, face]);
-  mesh.castShadow = true;
-  glow.push(face);
-  return place(mesh, path, stop.b - 6.5, 3.35, BASE);
+// İki yüzlü direk; ad levhası iki yüzde de okunur
+function stele(stop, path, models, face, glow) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(models.stop.meshes.stele.geometry, face);
+  body.castShadow = true;
+  g.add(body);
+  const label = lit(nameTexture(stop.name));
+  for (const turn of [0, Math.PI]) {
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(...LABEL.size).translate(0, LABEL.y, LABEL.z), label);
+    plate.rotation.y = turn;
+    g.add(plate);
+  }
+  glow.push(label);
+  return place(g, path, stop.b - 6.5, 3.35, BASE);
 }
 
-const sign = (map, path, stop, glow) => {
-  const g = new THREE.Group();
-  const face = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.3 });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 28), face);
-  disc.position.y = 3.34;
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3, 8).translate(0, 1.5, 0), std(0x3a4146, 0.4, 0.6)), disc);
-  glow.push(face);
-  return place(g, path, stop.b - 1.5, 2.35, BASE);
-};
+function flag(stop, path, models, face) {
+  const mesh = new THREE.Mesh(models.stop.meshes.flag.geometry, face);
+  mesh.castShadow = true;
+  return place(mesh, path, stop.b - 1.5, 2.35, BASE);
+}
 
 const beside = (path, s, off, y = 0) => {
   const p = path.at(s);
@@ -140,7 +138,8 @@ export function buildStops(map, path, models) {
   map.roofs.forEach((r) => openRoof(parts, m, r));
   lanterns(parts, m, map);
   m.tints.forEach((t) => t.emissive.copy(t.color));
-  const disc = discTexture();
+  const face = lit(models.stop.maps.stop, THREE.DoubleSide);
+  glow.push(face);
   map.routes.round.stops.forEach((stop, i, all) => {
     if (stop.a === undefined) return;
     // Tur, kalkış peronunda biter; aynı peron iki kez döşenmez
@@ -150,7 +149,7 @@ export function buildStops(map, path, models) {
     const hasShelter = [...map.shelters.map(([x, z]) => [x, z]), ...map.roofs.map(([ring]) => ring[0])].some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 26);
     const at = path.at(middle);
     if (!hasShelter) shelter(parts, m, models, [p.x, p.z, at.dz, -at.dx, 7, 1.8]);
-    group.add(pillar(stop, path, glow), sign(disc, path, stop, glow));
+    group.add(stele(stop, path, models, face, glow), flag(stop, path, models, face));
   });
   group.add(parts.build());
   return { group, setLamps(level) { glow.forEach((f) => { f.emissiveIntensity = 0.12 + level * 0.75; }); m.light.emissiveIntensity = level * 5; m.warm.emissiveIntensity = level * 4; m.tints.forEach((t) => { t.emissiveIntensity = 0.18 + level * 0.75; }); } };

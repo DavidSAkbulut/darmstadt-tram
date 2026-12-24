@@ -20,13 +20,13 @@ export function signOf(trip, direction) {
 
 // Hattaki bir tramvay: kurallar (trip) + görüntü (view)
 export class Runner {
-  static async create(world, id, direction, wet) {
+  static async create(world, id, direction, surface) {
     const view = new TramView(await loadTram(id), id, world.textures, terminal(direction));
-    return new Runner(world, id, direction, wet, view);
+    return new Runner(world, id, direction, surface, view);
   }
 
-  constructor(world, id, direction, wet, view) {
-    Object.assign(this, { world, id, direction, wet, view });
+  constructor(world, id, direction, surface, view) {
+    Object.assign(this, { world, id, direction, surface, view });
     this.path = world.paths[direction];
     this.route = world.map.routes[direction];
     this.limits = buildLimits(this.path, zonesFor(this.route));
@@ -35,7 +35,7 @@ export class Runner {
   }
 
   reset() {
-    this.trip = buildTrip({ route: this.route, vehicle: VEHICLES[this.id], limits: this.limits, wet: this.wet });
+    this.trip = buildTrip({ route: this.route, vehicle: VEHICLES[this.id], limits: this.limits, surface: this.surface });
     this.pose();
   }
 
@@ -55,12 +55,12 @@ export class Runner {
 
 export class Session {
   static async create(world, options) {
-    const wet = world.weather.wet > 0.6 || world.weather.snow > 0;
+    const surface = world.weather.snow > 0 ? 'snow' : world.weather.rain > 0 ? 'rain' : 'dry';
     const other = options.direction === 'back' ? 'out' : 'back';
     const pool = VEHICLE_IDS.filter((v) => v !== options.vehicle);
     const [player, oncoming] = await Promise.all([
-      Runner.create(world, options.vehicle, options.direction, wet),
-      Runner.create(world, pool[Math.floor(Math.random() * pool.length)], other, wet),
+      Runner.create(world, options.vehicle, options.direction, surface),
+      Runner.create(world, pool[Math.floor(Math.random() * pool.length)], other, surface),
     ]);
     return new Session(world, options, player, oncoming);
   }
@@ -149,7 +149,7 @@ export class Session {
       signal: signal && signal.s - s < 190 ? { aspect: signal.aspect, distance: signal.s - s } : null,
       progress: trip.stops.map((x) => ({ name: x.name, at: (x.target - trip.stops[0].target) / (trip.stops.at(-1).target - trip.stops[0].target), served: x.served, missed: x.missed })),
       at: Math.max(0, Math.min(1, (s - trip.stops[0].target) / (trip.stops.at(-1).target - trip.stops[0].target))),
-      curvature: path.curvature(s - 8), effort: trip.motion.effort, v,
+      curvature: path.curvature(s - 8), effort: trip.motion.effort, v, isSlipping: trip.motion.isSlipping, wiper: this.player.view.windscreen.isOn,
     };
   }
 

@@ -7,7 +7,7 @@ ST14_WINDOWS = [(3.0, 4.75), (4.9, 6.35), (6.5, 7.95), (11.1, 12.9), (14.9, 16.8
 
 SPECS = {
     "ST12": dict(
-        length=27.085, height=3.3, floor=0.88, livery=CLASSIC, seat=(0.55, 0.22, 0.12),
+        length=27.085, height=3.3, floor=0.88, livery=CLASSIC, seat=(0.035, 0.13, 0.42), seat_shell=(0.013, 0.022, 0.06),
         modules=[(0, 10.05), (10.65, 16.45), (17.05, 27.085)], bogies=[3.9, 10.35, 16.75, 23.2],
         doors=[(2.15, 1.3), (6.95, 1.3), (13.55, 1.3), (20.15, 1.3), (24.95, 1.3)],
         windows=[(3.0, 4.55), (4.65, 6.15), (7.8, 9.6), (10.95, 12.75), (14.35, 16.15), (17.45, 19.3), (21.0, 22.55), (22.65, 24.15)],
@@ -16,19 +16,19 @@ SPECS = {
         glass=(1.58, 2.52), door_z=(0.42, 2.64), belt=1.5, cove=2.78, band_top=2.61, skirt=0.78, cab_slant=.5, door_glass=1.5, number=("9121", .1, 1.02),
         lights="square", panto=7.6, eye=(0.0, 1.22, 2.28), desk=1.6, dash="analog"),
     "ST13": dict(
-        length=27.831, height=3.5, floor=0.36, livery=CLASSIC, seat=(0.62, 0.16, 0.34),
+        length=27.831, height=3.5, floor=0.36, livery=CLASSIC, seat=(0.035, 0.13, 0.42), seat_shell=(0.013, 0.022, 0.06),
         modules=[(0, 10.2), (10.75, 17.08), (17.63, 27.831)], bogies=[4.6, 12.0, 15.85, 23.2],
         doors=[(2.3, 0.8), (8.85, 1.3), (13.9, 1.3), (18.98, 1.3), (25.55, 0.8)], windows=ST14_WINDOWS,
         glass=(1.35, 2.45), door_z=(0.3, 2.5), belt=1.2, cove=2.92, skirt=0.6, band_top=2.72, cab_slant=.6, number=("9868", -.62, .9),
         lights="wide", panto=13.9, eye=(0.0, 1.62, 1.98), desk=1.3, dash="mixed"),
     "ST14": dict(
-        length=27.831, height=3.5, floor=0.36, livery=CLASSIC, seat=(0.13, 0.24, 0.5),
+        length=27.831, height=3.5, floor=0.36, livery=CLASSIC, seat=(0.035, 0.13, 0.42), seat_shell=(0.013, 0.022, 0.06),
         modules=[(0, 10.2), (10.75, 17.08), (17.63, 27.831)], bogies=[4.6, 12.0, 15.85, 23.2],
         doors=[(2.3, 0.8), (8.85, 1.3), (13.9, 1.3), (18.98, 1.3), (25.55, 0.8)], windows=ST14_WINDOWS,
         glass=(1.3, 2.45), door_z=(0.3, 2.5), belt=1.2, cove=2.88, skirt=0.52, band_top=2.68, cab_slant=.6,
         lights="round", panto=13.9, eye=(0.0, 1.62, 1.98), desk=1.26, dash="mixed"),
     "ST15": dict(
-        length=43.95, height=3.6, floor=0.3, livery=dict(body="yellow", window="yellow", skirt="yellow", roof="yellow", cove="yellow"), seat=(0.12, 0.13, 0.15),
+        length=43.95, height=3.6, floor=0.3, livery=dict(body="yellow", window="yellow", skirt="yellow", roof="yellow", cove="yellow"), seat=(0.5, 0.27, 0.115), seat_shell=(0.44, 0.23, 0.095),
         modules=[(0, 11.95), (12.8, 16.45), (17.25, 26.65), (27.45, 31.05), (31.85, 43.95)], bogies=[4.6, 11.0, 19.5, 25.2, 33.1, 39.6],
         doors=[(2.3, 0.8), (7.4, 1.3), (14.4, 1.3), (22.0, 1.3), (28.9, 1.3), (36.7, 1.3), (41.75, 0.8)],
         windows=[(3.1, 6.45), (8.35, 11.6), (13.0, 13.55), (15.4, 16.2), (17.6, 21.0), (23.0, 26.3), (27.7, 28.0), (29.8, 30.8), (32.2, 35.7), (37.7, 41.1)],

@@ -24,6 +24,7 @@ Drive line 2 from Darmstadt Hauptbahnhof to the Schloss, in the browser. No inst
 | B | Bell |
 | C | Camera: cab, outside, seat, street |
 | H | Lights |
+| V | Wipers |
 | O | Autopilot |
 | P | Pause |
 | M | Sound |
@@ -60,6 +61,7 @@ The same eight steps in Blender and in the game: model, base colour, texture, sh
 | `tools/streets.py` | Car lanes, junctions and kerbs for the map |
 | `tools/blender/build_trams.py` | Builds the four tram models |
 | `tools/blender/build_*.py` | Reduce the people, tree, car, bus and shelter models |
+| `tools/stop_sheet.py` | Draws the timetable and poster on the stop sign texture (needs Pillow) |
 | `tools/cut_sounds.sh`, `tools/cut_music.sh`, `tools/cut_voice.py` | Cut the sounds, music and announcements |
 | `tools/blender/scene_steps.py` | Renders the eight-step scene |
 | `tools/blender/side_views.py` | Side elevations at one scale |
@@ -67,8 +69,6 @@ The same eight steps in Blender and in the game: model, base colour, texture, sh
 ## What is real and what is assumed
 
 Track, stops, buildings and trees come from OpenStreetMap, heights from Open-Meteo. Vehicle length, weight, seats and power come from HEAG mobilo, Stadler and Wikipedia. Braking rates, boarding times and the acceleration of ST12 to ST14 were not found and are estimates; so is the power of ST15. `js/sim/vehicles.js` marks each one. Shelters, buses and road traffic are typical, not exact. Speed limits, signal timing, the timetable and the use of the Schloss loop by line 2 are made up for the game. The tram models are simplified and built from photographs and data sheets.
-
-This is a private project. It is not affiliated with HEAG mobilo or Stadler.
 
 ## Credits
 
@@ -80,6 +80,7 @@ This is a private project. It is not affiliated with HEAG mobilo or Stadler.
   - Waiting people: [WIP - Lowpoly People - 2](https://sketchfab.com/3d-models/wip-lowpoly-people-2-4cf6f452719c4363bab5faddbc221391) by Loïc Norgeot
   - Trees: [Trees (low-Poly, 4k Tris / Tree)](https://sketchfab.com/3d-models/trees-low-poly-4k-tris-tree-6fad6d1b2d7e4b2187ea6e6a721606ff) by Sereib
   - Ash trees: [Low Poly Tree Scene Free](https://sketchfab.com/3d-models/low-poly-tree-scene-free-89daa5e21f0d4f08a59dba0d566e88bd) by Nicholas-3D
+  - Stop signs: [HNV Haltestellenschild](https://sketchfab.com/3d-models/hnv-haltestellenschild-0fbdf20081a543f9886c165a6c183631) by iStanley, with new timetable, poster and stop names
   - Glass shelter: [Floating Garden Bus Shelter](https://sketchfab.com/3d-models/floating-garden-bus-shelter-cfdb4751ca884832bdc82977a9d4822f) by kruchu
   - Small shelter: [Abribus, Bus stop, bus station](https://sketchfab.com/3d-models/abribus-bus-stop-bus-station-ab3c98bf93de498bb45c129afa4c3ab3) by Configcars / maxipub
   - Buses: [City Bus - rigged](https://sketchfab.com/3d-models/city-bus-rigged-5236-36646fcf41da498ca24a02f4b6fb1d95) by Yo.Ri, [bus](https://sketchfab.com/3d-models/bus-c1371690104c47649df34180c0b5f7c1) by mamont nikita

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Path } from '../js/sim/path.js';
 import { VEHICLES, VEHICLE_IDS } from '../js/sim/vehicles.js';
-import { brakingDistance, initialMotion, stepMotion } from '../js/sim/physics.js';
+import { GRIP, brakingDistance, initialMotion, stepMotion } from '../js/sim/physics.js';
 import { buildLimits, limitFor, nextLimit } from '../js/sim/limits.js';
 import { buildSignals, nextSignal, passSignals, stepSignals } from '../js/sim/signals.js';
 import { buildTrip, gradeAt, rateTrip, stepTrip, toggleDoors } from '../js/sim/trip.js';
@@ -13,17 +13,17 @@ import { zonesFor } from '../js/sim/route.js';
 const map = JSON.parse(readFileSync(new URL('../data/map.json', import.meta.url), 'utf8'));
 const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const DT = 1 / 30;
-const flat = { grade: 0, curvature: 0, passengers: 0, wet: false };
+const flat = { grade: 0, curvature: 0, passengers: 0, surface: 'dry' };
 const run = (vehicle, controls, env, state, until, max = 200) => {
   let t = 0;
   while (!until(state) && t < max) { state = stepMotion(state, { vehicle, tractionLocked: false, emergency: false, ...controls }, env, DT); t += DT; }
   return { state, t };
 };
-const setup = (direction, id, seed = 5, wet = false) => {
+const setup = (direction, id, seed = 5, surface = 'dry') => {
   const route = map.routes[direction];
   const path = new Path(route.pts);
   const limits = buildLimits(path, zonesFor(route));
-  return { path, trip: buildTrip({ route, vehicle: VEHICLES[id], limits, random: seeded(seed), wet }) };
+  return { path, trip: buildTrip({ route, vehicle: VEHICLES[id], limits, random: seeded(seed), surface }) };
 };
 
 test('Path: uzunluk, konum ve sağ viraj işareti', () => {
@@ -47,11 +47,12 @@ test('Araçlar 50 km/h hıza makul sürede ulaşır, 70 sınırını aşmaz', ()
 
 test('Acil fren servis freninden, kuru ray ıslaktan kısa durur', () => {
   const v = VEHICLES.ST15;
-  const go = (c, wet) => run(v, c, { ...flat, wet }, { ...initialMotion(0), v: 50 / 3.6 }, (x) => x.v === 0).state.s;
-  const service = go({ lever: -1 }, false);
-  const emergency = go({ lever: 0, emergency: true }, false);
+  const go = (c, surface = 'dry') => run(v, c, { ...flat, surface }, { ...initialMotion(0), v: 50 / 3.6 }, (x) => x.v === 0).state.s;
+  const service = go({ lever: -1 });
+  const emergency = go({ lever: 0, emergency: true });
   assert.ok(emergency < service);
-  assert.ok(go({ lever: 0, emergency: true }, true) > emergency);
+  const [rain, snow] = ['rain', 'snow'].map((x) => go({ lever: 0, emergency: true }, x));
+  assert.ok(rain > emergency && snow > rain);
   assert.ok(emergency > brakingDistance(50 / 3.6, v.emergency) * 0.9);
 });
 
@@ -193,3 +194,40 @@ for (const direction of ['out', 'back', 'round']) {
     });
   }
 }
+
+test('Kaygan ray: tam kol tekerleği kaydırır, ölçülü kol daha iyi hızlanır ve durur', () => {
+  for (const id of VEHICLE_IDS) {
+    const v = VEHICLES[id];
+    for (const surface of ['rain', 'snow']) {
+      const env = { ...flat, surface };
+      const gain = (lever) => run(v, { lever }, env, initialMotion(0), () => false, 4).state;
+      const [full, gentle] = [gain(1), gain((GRIP[surface].drive * 0.95) / v.accel)];
+      assert.ok(full.isSlipping && !gentle.isSlipping && gentle.v > full.v, `${id} ${surface}`);
+      const stop = (lever) => run(v, { lever }, env, { ...initialMotion(0), v: 10 }, (x) => x.v === 0).state;
+      assert.ok(stop(-1).s > stop((-GRIP[surface].brake * 0.95) / v.brake).s, `${id} ${surface}`);
+      assert.equal(stop(-1).isSlipping, false);
+    }
+    assert.equal(run(v, { lever: 1 }, flat, initialMotion(0), () => false, 4).state.isSlipping, false);
+  }
+});
+
+test('Kaygan rayda oto sürüş kaydırmadan bütün duraklara yanaşır; kayan oyuncu uyarı alır', () => {
+  for (const surface of ['rain', 'snow']) {
+    for (const [id, direction] of VEHICLE_IDS.flatMap((x) => [[x, 'out'], [x, 'back']])) {
+      let { path, trip } = setup(direction, id, 5, surface);
+      let slips = 0;
+      for (let i = 0; !trip.over && i < 900 * 30; i++) {
+        const pilot = autopilot(trip);
+        if (pilot.toggle) trip = toggleDoors(trip);
+        trip = stepTrip(trip, pilot, path, DT, seeded(9));
+        slips += trip.events.filter((e) => e.type === 'slip').length;
+      }
+      assert.ok(trip.over, `${id} ${surface}`);
+      assert.equal(trip.stats.missed + trip.stats.signals + slips, 0, `${id} ${surface}`);
+    }
+  }
+  let { path, trip } = setup('out', 'ST15', 5, 'snow');
+  const events = [];
+  for (let i = 0; i < 90; i++) { trip = stepTrip(trip, { lever: 1, emergency: false }, path, DT, seeded(9)); events.push(...trip.events.map((e) => e.type)); }
+  assert.equal(events.filter((e) => e === 'slip').length, 1);
+});

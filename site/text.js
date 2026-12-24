@@ -9,7 +9,7 @@ export const TEXT = Object.freeze({
     s1: 'Model', s1l: 'Shape only', s2: 'Base colour', s2l: 'One flat colour per part', s3: 'Texture', s3l: 'Dirt, cracks, stains', s4: 'Shading', s4l: 'Wet, shiny or dull', s5: 'Lighting', s5l: 'Street lamp, window, blue', s6: 'Fog', s6l: 'Now you can see the light', s7: 'Rain', s7l: 'Drops, splashes, rings', s8: 'Post-processing', s8l: 'Glow, contrast, film grain',
     driveHead: 'One lever, one timetable', keysCap: 'Keys', kLever: 'Power and brake', kDoors: 'Open and close the doors', kBell: 'Bell for pedestrians', kCam: 'Cab, outside, seat, street', kStop: 'Emergency brake', kAuto: 'Autopilot, just watch',
     scoreHead: 'How to reach 100 points', pStop: 'Stopping accuracy', pTime: 'Punctuality', pSpeed: 'Speed limits', pComfort: 'Comfort', pSignal: 'Signals',
-    footPlay: 'Open the game', credMap: 'Map data', credEle: 'Elevation', credModels: '3D models (modified, CC BY 4.0)', credSound: 'Sounds', credMusic: 'Music', credVoice: 'Announcements', credNo: 'A private project, not affiliated with HEAG mobilo. Vehicle data from public sources, some handling values are estimates.', source: 'Source code on GitHub',
+    footPlay: 'Open the game', credMap: 'Map data', credEle: 'Elevation', credModels: '3D models (modified, CC BY 4.0)', credSound: 'Sounds', credMusic: 'Music', credVoice: 'Announcements', credNo: 'Vehicle data from public sources, some handling values are estimates.', source: 'Source code on GitHub',
   },
   tr: {
     title: 'Darmstadt Tramvayı: tarayıcıda simülatör', skip: 'İçeriğe geç', nav: 'Sayfa', langs: 'Dil', navTrams: 'Tramvaylar', navLine: 'Hat', navMade: 'Yapım',
@@ -20,6 +20,6 @@ export const TEXT = Object.freeze({
     s1: 'Model', s1l: 'Yalnız biçim', s2: 'Ana renk', s2l: 'Her parçaya tek düz renk', s3: 'Doku', s3l: 'Kir, çatlak, leke', s4: 'Yüzey', s4l: 'Islak, parlak ya da mat', s5: 'Işık', s5l: 'Sokak lambası, pencere, mavi', s6: 'Sis', s6l: 'Artık ışık görünüyor', s7: 'Yağmur', s7l: 'Damla, sıçrama, halka', s8: 'Son işlem', s8l: 'Parıltı, kontrast, film greni',
     driveHead: 'Tek kol, tek tarife', keysCap: 'Tuşlar', kLever: 'Hızlan ve frenle', kDoors: 'Kapıları aç ve kapat', kBell: 'Yayalar için çan', kCam: 'Kabin, dışarı, koltuk, sokak', kStop: 'Acil fren', kAuto: 'Otomatik sürüş, sadece izle',
     scoreHead: '100 puana böyle ulaşılır', pStop: 'Durak isabeti', pTime: 'Dakiklik', pSpeed: 'Hız sınırları', pComfort: 'Konfor', pSignal: 'Sinyaller',
-    footPlay: 'Oyunu aç', credMap: 'Harita verisi', credEle: 'Yükseklik', credModels: '3B modeller (düzenlendi, CC BY 4.0)', credSound: 'Sesler', credMusic: 'Müzik', credVoice: 'Anonslar', credNo: 'Özel bir proje, HEAG mobilo ile bağlantısı yok. Araç verileri açık kaynaklardan, bazı sürüş değerleri tahmin.', source: 'Kaynak kod GitHub’da',
+    footPlay: 'Oyunu aç', credMap: 'Harita verisi', credEle: 'Yükseklik', credModels: '3B modeller (düzenlendi, CC BY 4.0)', credSound: 'Sesler', credMusic: 'Müzik', credVoice: 'Anonslar', credNo: 'Araç verileri açık kaynaklardan, bazı sürüş değerleri tahmin.', source: 'Kaynak kod GitHub’da',
   },
 });

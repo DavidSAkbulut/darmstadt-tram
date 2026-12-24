@@ -26,6 +26,8 @@ const state = { mode: 'loading', session: null, preview: null, clock: 0, slow: 0
 let renderer; let world; let post; let rig; let input;
 const audio = new Audio();
 const music = new Music();
+const SLIP_SQUEAL = 0.03; // kayan tekerlek dar viraj gibi öter
+const WIPER_RANGE = 80; // metre
 const BUSY_RANGE = Object.freeze([120, 330]); // Luisenplatz'a uzaklık, metre
 const hud = new Hud();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 1700);
@@ -73,7 +75,7 @@ function applyConditions() {
 
 async function showPreview() {
   const token = ++state.previewToken;
-  const runner = await Runner.create(world, options.vehicle, options.direction, false);
+  const runner = await Runner.create(world, options.vehicle, options.direction, 'dry');
   if (token !== state.previewToken || state.session) { runner.dispose(); return; }
   state.preview?.dispose();
   runner.riders = 26; // menüdeki tramvay boş durmasın
@@ -85,7 +87,7 @@ function onEvent(e) {
   const messages = {
     moving: () => hud.toast(t('moving'), 'warn'), offPlatform: () => hud.toast(t('offPlatform'), 'warn'), busy: () => hud.toast(t('busy'), 'warn'),
     arrived: () => hud.toast(t('arrived', { e: Math.abs(e.error).toFixed(1) }), 'good'), missed: () => { hud.toast(t('missed', { s: e.stop }), 'bad'); audio.alert(); },
-    signal: () => { hud.toast(t('signal'), 'bad'); audio.alert(); }, harsh: () => hud.toast(t('harsh'), 'bad'), finished: finish,
+    signal: () => { hud.toast(t('signal'), 'bad'); audio.alert(); }, harsh: () => hud.toast(t('harsh'), 'bad'), slip: () => hud.toast(t('slip'), 'warn'), finished: finish,
   };
   messages[e.type]?.();
 }
@@ -110,6 +112,7 @@ async function start() {
   rig.mode = 'cab'; rig.look = { yaw: 0, pitch: 0 }; rig.street = null; rig.heading = undefined;
   hud.showTrip(state.session.player.trip);
   setMode('drive');
+  if (state.session.player.surface !== 'dry') hud.toast(t('hintSlippery'), 'hint');
   hud.toast(t('hintStart'), 'hint');
   audio.announce(welcome(terminal(chosen.direction)));
 }
@@ -132,6 +135,7 @@ const actions = {
   bell: () => { if (state.mode === 'drive') audio.bell(); },
   camera: () => { if (state.mode === 'drive') rig.next(); },
   lights: () => { const v = state.session?.player.view; if (v) v.setHeadlights(!v.headOn); },
+  wiper: () => { if (state.mode === 'drive') state.session.player.view.windscreen.toggle(); },
   auto: () => { if (state.mode !== 'drive') return; const s = state.session; s.auto = !s.auto; $('btn-auto').setAttribute('aria-pressed', String(s.auto)); if (!s.auto) input.reset(); },
   manual: () => { const s = state.session; if (s?.auto) { s.auto = false; $('btn-auto').setAttribute('aria-pressed', 'false'); } },
   pause: () => { if (state.mode === 'drive') setMode('pause'); else if (state.mode === 'pause') setMode('drive'); },
@@ -160,7 +164,7 @@ function drive(dt) {
     if (trip.stops[trip.next - 1].name === target.name) hud.toast(t('loop'), 'hint');
     else audio.announce(nextStop(target.name, target.name === 'Hauptbahnhof' || trip.next === trip.stops.length - 1));
   }
-  audio.update({ v: s.v, effort: s.effort, curvature: s.curvature, rain: world.weather.rain, active: true, inside: rig.mode === 'cab' || rig.mode === 'seat', ...surroundings(session) });
+  audio.update({ v: s.v, effort: s.effort, curvature: s.isSlipping ? Math.max(SLIP_SQUEAL, Math.abs(s.curvature)) : s.curvature, rain: world.weather.rain, active: true, inside: rig.mode === 'cab' || rig.mode === 'seat', ...surroundings(session) });
 }
 
 // Şehir merkezine yakınlık (0..1) ve karşı tramvaya uzaklık
@@ -172,6 +176,9 @@ function surroundings({ player, oncoming }) {
   const other = oncoming.view.group.visible && oncoming.trip.motion.v > 2 ? distance(oncoming.path.at(oncoming.trip.motion.s)) : Infinity;
   return { busy: Math.max(0, Math.min(1, (far - centre) / (far - near))), oncoming: other };
 }
+
+// Uzaktaki tramvayın sileceği yeniden çizilmez
+const isNear = ({ view }) => view.group.visible && view.modules[0].node.position.distanceToSquared(camera.position) < WIPER_RANGE ** 2;
 
 function watchSpeed(dt) {
   if (state.mode !== 'drive' || document.hidden) return;
@@ -193,11 +200,13 @@ function frame(dt) {
   const inCab = Boolean(state.session) && rig.mode === 'cab';
   if (state.session) rig.update(runner, dt); else rig.menu(runner, dt);
   runner.view.setCabView(inCab);
+  const running = state.session ? [state.session.player, state.session.oncoming] : [runner];
+  if (state.mode !== 'pause') running.forEach((r) => r.view.windscreen.update(dt, r === runner || isNear(r)));
   camera.updateMatrixWorld();
   const { trip, path } = runner;
   const c = path.at(trip.motion.s - 8);
   const trams = state.session ? [...state.session.player.claimed(), ...state.session.oncoming.claimed()] : [];
-  world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, runners: state.session ? [state.session.player, state.session.oncoming] : [runner] });
+  world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, runners: running });
   world.reflect(camera, inCab ? runner.view.frontMeshes : []);
   post.render(state.clock);
 }
@@ -229,7 +238,7 @@ function bindMenu() {
   });
   document.querySelectorAll('[data-music]').forEach((b) => b.addEventListener('click', (e) => { actions.music(); e.currentTarget.blur(); }));
   document.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', toMenu));
-  for (const name of ['doors', 'bell', 'camera', 'lights', 'auto', 'pause', 'sound', 'emergency']) $(`btn-${name}`).addEventListener('click', (e) => { actions[name](); e.currentTarget.blur(); });
+  for (const name of ['doors', 'bell', 'camera', 'lights', 'wiper', 'auto', 'pause', 'sound', 'emergency']) $(`btn-${name}`).addEventListener('click', (e) => { actions[name](); e.currentTarget.blur(); });
 }
 
 function describe() {
