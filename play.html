@@ -18,22 +18,26 @@
 
 <main id="menu" class="sheet">
   <header>
-    <p class="route"><b id="menu-line">2</b> Hauptbahnhof – Schloss</p>
+    <p class="route"><b id="menu-line">2</b> <span id="menu-route">Hauptbahnhof – Schloss</span></p>
     <h1 data-t="title">Darmstadt Tram</h1>
   </header>
+  <fieldset class="seg"><legend data-t="line">Line</legend>
+    <label><input type="radio" name="line" value="2"><span>Linie 2</span></label>
+    <label><input type="radio" name="line" value="3"><span>Linie 3</span></label>
+    <label><input type="radio" name="line" value="free"><span>Sonderfahrt</span></label></fieldset>
+  <p id="line-about"></p>
   <fieldset class="vehicles">
     <legend data-t="vehicle">Tram</legend>
     <label><input type="radio" name="vehicle" value="ST12"><span><b>ST12</b><i class="livery classic"></i></span></label>
     <label><input type="radio" name="vehicle" value="ST13"><span><b>ST13</b><i class="livery classic"></i></span></label>
     <label><input type="radio" name="vehicle" value="ST14"><span><b>ST14</b><i class="livery classic"></i></span></label>
     <label><input type="radio" name="vehicle" value="ST15"><span><b>ST15</b><i class="livery tina"></i></span></label>
+    <label><input type="radio" name="vehicle" value="W57"><span><b>57</b><small data-t="oneTrailer"></small><i class="livery old"></i></span></label>
+    <label><input type="radio" name="vehicle" value="W57B"><span><b>57</b><small data-t="twoTrailers"></small><i class="livery old"></i></span></label>
   </fieldset>
   <p id="maker"></p>
   <dl id="facts"></dl>
-  <fieldset class="seg"><legend data-t="line">Line</legend>
-    <label><input type="radio" name="line" value="2"><span>Linie 2: Berliner Allee</span></label>
-    <label><input type="radio" name="line" value="3"><span>Linie 3: Klinikum</span></label></fieldset>
-  <fieldset class="seg"><legend data-t="direction">Direction</legend>
+  <fieldset class="seg" id="directions"><legend data-t="direction">Direction</legend>
     <label><input type="radio" name="direction" value="out"><span>Hbf → Schloss</span></label>
     <label><input type="radio" name="direction" value="back"><span>Schloss → Hbf</span></label>
     <label><input type="radio" name="direction" value="round"><span data-t="round"></span></label></fieldset>
@@ -61,6 +65,12 @@
   <div class="line" aria-hidden="true"><ol id="line-stops"></ol><i id="tram-dot"></i></div>
   <div class="next"><p><span data-t="next">Next</span> <b id="next-name"></b></p><p><b id="next-distance"></b> <span id="delta"></span> <span id="load"></span></p></div>
   <div class="ahead"><p id="change" hidden><b id="change-limit"></b><span id="change-distance"></span></p><p id="signal" hidden><i aria-hidden="true"></i><span id="signal-distance"></span></p><p id="tram-ahead" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10l2 4v8l-2 2H7l-2-2V9zM7.5 10h9M9 22l1.5-3M15 22l-1.5-3M9 2h6M12 2v3"/></svg><span id="tram-distance"></span></p></div>
+  <div id="switch" role="group" hidden>
+    <p><span data-t="switch"></span> <b id="switch-distance"></b></p>
+    <button type="button" data-side="left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-6a5 5 0 0 0-5-5H5M9 5l-5 5 5 5"/></svg><span></span></button>
+    <button type="button" data-side="straight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M6 9l6-6 6 6"/></svg><span></span></button>
+    <button type="button" data-side="right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21v-6a5 5 0 0 1 5-5h7M15 5l5 5-5 5"/></svg><span></span></button>
+  </div>
   <div id="toasts" role="status" aria-live="polite"></div>
   <div class="dash"><p class="speed"><b id="speed">0</b><span>km/h</span></p><p class="limit" id="limit">50</p></div>
   <div class="lever-box"><p id="lever-label"></p><div id="lever" role="slider" tabindex="0" aria-label="Lever" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i class="track"></i><span id="lever-knob"><i></i></span></div></div>

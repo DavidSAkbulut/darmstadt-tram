@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { VEHICLES, VEHICLE_IDS } from './sim/vehicles.js';
+import { HISTORIC_IDS, VEHICLES, VEHICLE_IDS } from './sim/vehicles.js';
 import { loadTextures, World } from './world.js';
 import { loadModels } from './world/models.js';
-import { Runner, Session } from './session.js';
-import { DIRECTIONS, DRIVABLE, routeKey, terminalOf } from './sim/lines.js';
+import { Session } from './session.js';
+import { FreeRunner, Runner } from './runner.js';
+import { DIRECTIONS, DRIVABLE, FREE, routeKey, terminalOf } from './sim/lines.js';
 import { CameraRig } from './cameras.js';
 import { drawScreens } from './cab.js';
 import { Post } from './post.js';
@@ -19,8 +20,13 @@ const pick = (key, list, fallback) => (list.includes(params.get(key)) ? params.g
 const isPhone = matchMedia('(pointer: coarse)').matches;
 const QUALITY = { high: { ratio: 1.5, mirror: true, post: true, shadow: true, reach: 170, trees: 42 }, medium: { ratio: 1.1, mirror: false, post: true, shadow: true, reach: 130, trees: 26 }, low: { ratio: 1, mirror: false, post: false, shadow: false, reach: 85, trees: 0 } };
 
+// Sonderfahrt yalnız tarihi araçlarla, hatlar yalnız bugünkü araçlarla yapılır
+const fleetOf = (line) => (line === FREE ? HISTORIC_IDS : VEHICLE_IDS);
+const CHOICE = { [FREE]: 'W57', line: 'ST15' };
+const usual = (line) => CHOICE[line] ?? CHOICE.line;
+const firstLine = pick('l', DRIVABLE, HISTORIC_IDS.includes(params.get('v')) ? FREE : '2');
 const options = {
-  vehicle: pick('v', VEHICLE_IDS, 'ST15'), line: pick('l', DRIVABLE, '2'), direction: pick('d', DIRECTIONS, 'out'), time: pick('t', ['day', 'blue', 'night'], 'blue'),
+  vehicle: pick('v', fleetOf(firstLine), usual(firstLine)), line: firstLine, direction: pick('d', DIRECTIONS, 'out'), time: pick('t', ['day', 'blue', 'night'], 'blue'),
   weather: pick('w', ['clear', 'fog', 'rain', 'snow'], 'rain'), quality: pick('q', Object.keys(QUALITY), isPhone ? 'low' : 'high'),
 };
 const state = { mode: 'loading', session: null, preview: null, clock: 0, slow: 0, previewToken: 0 };
@@ -76,7 +82,7 @@ function applyConditions() {
 
 async function showPreview() {
   const token = ++state.previewToken;
-  const runner = await Runner.create(world, options.vehicle, routeKey(options), 'dry');
+  const runner = await (options.line === FREE ? FreeRunner.create(world, options.vehicle, 'dry') : Runner.create(world, options.vehicle, routeKey(options), 'dry'));
   if (token !== state.previewToken || state.session) { runner.dispose(); return; }
   state.preview?.dispose();
   runner.riders = 26; // menüdeki tramvay boş durmasın
@@ -112,16 +118,18 @@ async function start() {
   input.reset();
   state.announced = 0; state.wasWanted = true; state.hinted = false;
   rig.mode = 'cab'; rig.look = { yaw: 0, pitch: 0 }; rig.street = null; rig.heading = undefined;
-  hud.showTrip(state.session.player.trip);
+  const isFree = chosen.line === FREE;
+  hud.showTrip(state.session.player.trip, isFree);
   setMode('drive');
   if (state.session.player.surface !== 'dry') hud.toast(t('hintSlippery'), 'hint');
   hud.toast(t('hintStart'), 'hint');
-  audio.announce(welcome(terminalOf(routeKey(chosen), chosen.line), chosen.line));
+  if (isFree) hud.toast(t('hintSwitch'), 'hint');
+  else audio.announce(welcome(terminalOf(routeKey(chosen), chosen.line), chosen.line));
 }
 
 function finish() {
   hud.result(state.session.player.trip);
-  $('btn-return').hidden = state.session.options.direction === 'round';
+  $('btn-return').hidden = state.session.options.direction === 'round' || state.session.options.line === FREE;
   setMode('result');
   document.exitPointerLock?.();
 }
@@ -131,6 +139,8 @@ function toMenu() {
   setMode('menu');
   showPreview().catch(fail);
 }
+
+function steer(side) { if (state.mode === 'drive') state.session.steer(side); }
 
 const actions = {
   doors: () => { if (state.mode === 'drive') state.session.doors(); },
@@ -144,6 +154,9 @@ const actions = {
   music: () => { music.toggle(); showMusic(); },
   sound: () => { audio.setMuted(!audio.muted); music.setMuted(audio.muted); $('btn-sound').setAttribute('aria-pressed', String(!audio.muted)); },
   emergency: () => input.trip(),
+  left: () => steer('left'),
+  straight: () => steer('straight'),
+  right: () => steer('right'),
 };
 
 function drive(dt) {
@@ -166,8 +179,8 @@ function drive(dt) {
   if (trip.next > state.announced && target && !target.served && trip.motion.v > 3) {
     state.announced = trip.next;
     // Hauptbahnhof'tan sonra yolcusuz dönüş halkası gelir; anons yerine sürücüye ipucu verilir.
-    if (trip.stops[trip.next - 1].name === target.name) hud.toast(t('loop'), 'hint');
-    else audio.announce(nextStop(target.name, target.name === 'Hauptbahnhof' || trip.next === trip.stops.length - 1));
+    if (session.options.line !== FREE && trip.stops[trip.next - 1].name === target.name) hud.toast(t('loop'), 'hint');
+    else audio.announce(nextStop(target.name, session.options.line !== FREE && (target.name === 'Hauptbahnhof' || trip.next === trip.stops.length - 1)));
   }
   audio.update({ v: s.v, effort: s.effort, curvature: s.isSlipping ? Math.max(SLIP_SQUEAL, Math.abs(s.curvature)) : s.curvature, rain: world.weather.rain, active: true, inside: rig.mode === 'cab' || rig.mode === 'seat', ...surroundings(session) });
 }
@@ -213,21 +226,35 @@ function frame(dt) {
   camera.updateMatrixWorld();
   const { trip, path } = runner;
   const c = path.at(trip.motion.s - 8);
-  const trams = state.session ? running.flatMap((r) => r.claimed()) : [];
+  const trams = state.session ? running.map((r) => r.claim()) : [];
   const hits = world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, runners: running, isLive: state.mode === 'drive' });
   if (state.mode === 'drive') state.session.strikeAll(hits);
   world.reflect(camera, inCab ? runner.view.frontMeshes : []);
   post.render(state.clock);
 }
 
+// Hat değişince araç listesi de değişir; önceki seçim o hat için hatırlanır
+function fitVehicle() {
+  const fleet = fleetOf(options.line);
+  document.querySelectorAll('input[name="vehicle"]').forEach((x) => { x.closest('label').hidden = !fleet.includes(x.value); });
+  $('directions').hidden = options.line === FREE;
+  if (fleet.includes(options.vehicle)) return;
+  options.vehicle = state.chosen?.[options.line === FREE ? FREE : 'line'] ?? usual(options.line);
+  document.querySelector(`input[name="vehicle"][value="${options.vehicle}"]`).checked = true;
+}
+
+function remember() { state.chosen = { ...state.chosen, [options.line === FREE ? FREE : 'line']: options.vehicle }; }
+
 function bindMenu() {
-  const groups = { vehicle: VEHICLE_IDS, line: DRIVABLE, direction: DIRECTIONS, time: ['day', 'blue', 'night'], weather: ['clear', 'fog', 'rain', 'snow'], quality: Object.keys(QUALITY) };
+  const groups = { vehicle: [...VEHICLE_IDS, ...HISTORIC_IDS], line: DRIVABLE, direction: DIRECTIONS, time: ['day', 'blue', 'night'], weather: ['clear', 'fog', 'rain', 'snow'], quality: Object.keys(QUALITY) };
   for (const [name, values] of Object.entries(groups)) {
     values.forEach((v) => {
       const radio = document.querySelector(`input[name="${name}"][value="${v}"]`);
       radio.checked = options[name] === v;
       radio.addEventListener('change', () => {
+        if (name === 'line') remember();
         options[name] = v;
+        if (name === 'line') fitVehicle();
         if (name === 'quality') applyQuality();
         else if (['vehicle', 'line', 'direction'].includes(name)) { showPreview().catch(fail); describe(); } else applyConditions();
       });
@@ -237,6 +264,8 @@ function bindMenu() {
     b.setAttribute('aria-pressed', String(b.dataset.lang === language()));
     b.addEventListener('click', () => { setLanguage(b.dataset.lang); document.querySelectorAll('[data-lang]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); describe(); });
   });
+  fitVehicle();
+  document.querySelectorAll('#switch button').forEach((b) => b.addEventListener('click', () => { steer(b.dataset.side); b.blur(); }));
   $('start').addEventListener('click', start);
   $('btn-resume').addEventListener('click', actions.pause);
   $('btn-again').addEventListener('click', () => { setMode('menu'); start(); });
@@ -252,10 +281,13 @@ function bindMenu() {
 
 function describe() {
   const v = VEHICLES[options.vehicle];
-  $('menu-line').textContent = options.line;
+  const isFree = options.line === FREE;
+  $('menu-line').textContent = isFree ? 'S' : options.line;
+  $('menu-route').textContent = isFree ? t('freeRoute') : 'Hauptbahnhof – Schloss';
+  $('line-about').textContent = t(isFree ? 'aboutFree' : `about${options.line}`);
   const facts = [[t('built'), String(v.year)], [t('length'), `${v.length.toLocaleString(language(), { maximumFractionDigits: 1 })} m`], [t('places'), String(v.seats + v.standing)], [t('weight'), `${v.massT.toLocaleString(language())} t`]];
   $('facts').replaceChildren(...facts.map(([k, x]) => { const d = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd'); dt.textContent = k; dd.textContent = x; d.append(dt, dd); return d; }));
-  $('maker').textContent = `${v.maker}, ${t(options.vehicle === 'ST12' ? 'highFloor' : 'lowFloor')}`;
+  $('maker').textContent = `${v.maker}, ${t(options.vehicle === 'ST12' || v.isHistoric ? 'highFloor' : 'lowFloor')}`;
 }
 
 function fail(error) {

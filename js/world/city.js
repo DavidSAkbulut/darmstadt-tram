@@ -107,8 +107,9 @@ const FACADE_MAIN = /* glsl */`
   // Adım 3: yağmur izi, genel leke, dip kiri, çatlak
   float dirt = gr.r*0.28*smoothstep(0.0,H,v+1.0) + (0.55-gr2.g)*0.5 + smoothstep(1.6,0.0,v)*0.32*(0.5+gr.g) + gr.b*0.22;
   diffuseColor.rgb *= clamp(1.0-dirt, 0.35, 1.15);
-  float gh = vInfo.w>0.5 ? 4.2 : (st==3.0 ? 4.4 : 3.5), fh = st==3.0 ? 4.0 : 3.2; bool low = vInfo.z < 1.0;
-  float bay = st==1.0 ? 2.4 : st==2.0 ? 1.7 : st==3.0 ? 3.1 : st==5.0 ? 5.0 : st==6.0 ? 2.3 : 2.75;
+  bool isCourt = st==7.0 || st==8.0; // kırmızı kumtaşı çerçeveli mahkemeler
+  float gh = vInfo.w>0.5 ? 4.2 : (st==3.0 ? 4.4 : isCourt ? 5.2 : 3.5), fh = st==3.0 ? 4.0 : isCourt ? 4.2 : 3.2; bool low = vInfo.z < 1.0;
+  float bay = st==1.0 ? 2.4 : st==2.0 ? 1.7 : st==3.0 ? 3.1 : st==5.0 ? 5.0 : st==6.0 ? 2.3 : isCourt ? 3.3 : st==9.0 ? 1.9 : 2.75;
   float n = max(1.0, floor((L-0.6)/bay)); float bw = max((L-0.6)/n, 0.05); // kısa köşede sıfıra bölme tüm kareyi karartır
   float x = (u-0.3)/bw; float cx = fract(x);
   bool ground = low && v < gh; float yy = ground ? v/gh : (v-(low?gh:0.0))/fh; float cy = fract(yy); float fl = ground ? -1.0 : floor(yy);
@@ -116,11 +117,21 @@ const FACADE_MAIN = /* glsl */`
   float ok = (L > 1.5 && (ground || top < H+0.35) && x > 0.0 && x < n) ? 1.0 : 0.0;
   vec4 r = st==1.0 ? vec4(0.05,0.95,0.3,0.86) : st==2.0 ? vec4(0.03,0.97,0.05,0.95) : st==3.0 ? vec4(0.29,0.71,0.2,0.8) : st==5.0 ? vec4(0.03,0.97,0.38,0.92) : st==6.0 ? vec4(0.13,0.87,0.22,0.84) : vec4(0.27,0.73,0.28,0.82);
   if(ground) r = vInfo.w>0.5 ? vec4(0.04,0.96,0.1,0.8) : st==3.0 ? vec4(0.28,0.72,0.24,0.78) : vec4(0.27,0.73,0.32,0.78);
+  if(isCourt){
+    bool attic = v > gh+2.0*fh; r = attic ? vec4(0.2,0.8,0.24,0.62) : ground ? vec4(0.31,0.69,0.3,0.76) : vec4(0.31,0.69,0.22,0.78);
+    float around = attic ? 0.0 : slot(cx,r.x-0.11,r.y+0.11,wx)*slot(cy,r.z-0.09,r.w+0.1,wy)*ok;
+    float pier = st==7.0 ? 1.0-slot(cx,0.09,0.91,wx) : 0.0; float corner = 1.0-slot(u,1.0,L-1.0,fwidth(u));
+    float band = ground ? 0.0 : 1.0-slot(cy,0.07,0.95,wy);
+    float red = clamp(max(max(around,pier),max(corner,band)) + ((v < (st==7.0?gh:1.6) || (attic && st==7.0)) ? 1.0 : 0.0), 0.0, 1.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25,0.118,0.09)*(0.75+gr.g*0.5), red);
+  }
+  if(st==9.0) r = vec4(0.18+0.3*h1(vec3(floor(x),fl,seed*77.0)), 0.0, 0.2, 0.84); // yan yana kaymış dar pencereler
+  if(st==9.0) r.y = r.x+0.3;
   if(st==4.0) ok = 0.0;
   float g = slot(cx,r.x,r.y,wx)*slot(cy,r.z,r.w,wy)*ok; float avg = (r.y-r.x)*(r.w-r.z)*ok; float far = smoothstep(0.25,0.7,max(wx,wy)); g = mix(g,avg,far);
   float fr = slot(cx,r.x-0.045,r.y+0.045,wx)*slot(cy,r.z-0.035,r.w+0.035,wy)*ok*(1.0-far);
-  float mull = (st<1.0||st==3.0||ground) ? 1.0-slot(abs(cx-0.5),-1.0,0.012,wx) : 1.0;
-  vec3 frame = st==3.0 ? vec3(0.36,0.19,0.13) : diffuseColor.rgb*1.35;
+  float mull = (st<1.0||st==3.0||isCourt||ground) ? 1.0-slot(abs(cx-0.5),-1.0,0.012,wx) : 1.0;
+  vec3 frame = isCourt ? vec3(0.72,0.7,0.65) : st==3.0 ? vec3(0.36,0.19,0.13) : diffuseColor.rgb*1.35;
   diffuseColor.rgb = mix(diffuseColor.rgb, frame, max(0.0,fr-g)*0.8);
   diffuseColor.rgb *= 1.0 - (1.0-far)*0.4*slot(cx,r.x,r.y,wx)*slot(cy,r.z-0.17,r.z-0.02,wy)*ok*gr.g;
   float cid = h1(vec3(floor(x)+seed*91.0, fl*7.0+seed*13.0, seed*317.0)); float shop = (ground && vInfo.w>0.5) ? 1.0 : 0.0;
@@ -128,7 +139,7 @@ const FACADE_MAIN = /* glsl */`
   float hue = h1(vec3(cid*91.0,seed*7.0,3.0)); vec3 warm = mix(vec3(1.0,0.56,0.22), vec3(1.0,0.82,0.58), hue); if(st==1.0||st==2.0) warm = mix(warm, vec3(0.82,0.93,1.0), step(0.55,hue));
   float curtain = 0.45+0.55*smoothstep(r.z,r.w,cy)*(0.6+0.4*hue); float side = 1.0-0.5*smoothstep(0.28,0.5,abs(cx-0.5))*step(0.4,hue);
   if(st==5.0){ gGlow = vec3(1.0,0.86,0.6)*g*0.5*step(0.05,uLit); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03), g*0.85); g = 0.0; }
-  else gGlow = warm*lit*g*mull*curtain*side*(shop>0.5?2.0:1.15);
+  else gGlow = warm*lit*g*mull*curtain*side*(shop>0.5?0.48:0.28)*(0.55+0.65*h1(vec3(cid*57.0,seed*3.0,1.0)));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.3),vec3(0.035,0.05,0.062),mull), g*(0.7+0.3*mull)); gGlass = g*mull;
   diffuseColor.rgb *= mix(1.0, 0.72, uWet*(1.0-gGlass)*smoothstep(H*1.1,0.0,v)); }
 `;
@@ -176,7 +187,7 @@ export function buildCity(map, textures) {
     const [x, z] = source.r[0][0];
     const isCentral = Math.hypot(x - cx, z - cz) < 420;
     const style = source.look?.s ?? (source.mat === 'glass' ? 2 : STYLE[source.t] ?? (source.h < 4.6 ? 4 : 0));
-    const b = { ...source, shop: source.h > 7 && (style === 2 || (style < 2 && isCentral && seed < 0.72) || (style === 1 && seed < 0.3)) };
+    const b = { ...source, shop: source.look?.shop === 1 || source.h > 7 && (style === 2 || (style < 2 && isCentral && seed < 0.72) || (style === 1 && seed < 0.3)) };
     const palette = style === 1 || style === 5 ? OFFICE : PLASTER;
     const rgb = source.look ? new THREE.Color(source.look.c).multiplyScalar(0.92).toArray() : color(b.c, palette[Math.floor(seed * palette.length)]).multiplyScalar(0.86).toArray();
     const isPitched = b.rs && b.rs !== 'flat' && b.r.length === 1;

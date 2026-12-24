@@ -15,7 +15,8 @@ const CRUISE = 6.4; // m/s, tarifenin ortalama hızı
 const DWELL = 22;
 
 // from: seferin başladığı durak
-export function buildTrip({ route, vehicle, limits, random = Math.random, surface = 'dry', from = 0 }) {
+// isFree: Sonderfahrt; tarife yoktur, durak atlamak serbesttir
+export function buildTrip({ route, vehicle, limits, random = Math.random, surface = 'dry', from = 0, isFree = false }) {
   const used = route.stops.slice(from);
   if (used.length < 2) throw new Error('Seferde en az iki durak olmalı');
   const targets = used.map((x) => ({ name: x.name, target: (x.b ?? x.s + 14) - 1.5 }));
@@ -33,7 +34,7 @@ export function buildTrip({ route, vehicle, limits, random = Math.random, surfac
     };
   });
   return {
-    vehicle, limits, surface, stops, elevation: elevationProfile(route.stops),
+    vehicle, limits, surface, stops, isFree, elevation: elevationProfile(route.stops),
     motion: initialMotion(targets[0].target),
     signals: buildSignals(route.crossings.filter(([a]) => a > targets[0].target + 5)),
     time: 0, next: 0, passengers: 0, doors: 0, doorsWanted: false, warning: 0, boardTimer: 0,
@@ -139,6 +140,7 @@ function checkStops(t) {
   const limit = stop.served ? Math.max(3, stop.error + 3) : STOP_TOLERANCE + 20;
   if (t.motion.s < stop.target + limit) return t;
   const stops = t.stops.map((x, i) => (i === t.next ? { ...x, departed: t.time, missed: !x.served } : x));
+  if (t.isFree) return { ...t, stops, next: t.next + 1 };
   const isLast = t.next === t.stops.length - 1;
   const advanced = { ...t, stops, next: isLast ? t.next : t.next + 1, over: isLast };
   const missed = stop.served ? advanced : withEvent({ ...advanced, stats: { ...t.stats, missed: t.stats.missed + 1 } }, 'missed', { stop: stop.name });

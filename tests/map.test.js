@@ -8,14 +8,18 @@ const read = (name) => JSON.parse(readFileSync(new URL(`../${name}`, import.meta
 const map = read('data/map.json');
 
 test('Ayrılan raylar güzergâha teğet bağlanır, kırık kalmaz', () => {
-  const samples = WHOLE_ROUTES.map((k) => new Path(map.routes[k].pts)).flatMap((path) => Array.from({ length: Math.floor(path.length * 2) }, (_, i) => path.at(i / 2)));
+  // Ayrım, sefer yollarından birine ya da kendinden önce çizilmiş bir raya bağlanabilir
+  const sample = (path) => Array.from({ length: Math.floor(path.length * 2) }, (_, i) => path.at(i / 2));
+  const samples = WHOLE_ROUTES.flatMap((k) => sample(new Path(map.routes[k].pts)));
+  const laid = map.tracks.map((line) => sample(new Path(line)));
   let joints = 0;
-  for (const line of map.tracks.slice(1)) {
+  for (const [i, line] of map.tracks.entries()) {
+    if (!i) continue;
     for (const [tip, before] of [[line[0], line[1]], [line.at(-1), line.at(-2)]]) {
-      const near = samples.reduce((a, p) => (Math.hypot(p.x - tip[0], p.z - tip[1]) < Math.hypot(a.x - tip[0], a.z - tip[1]) ? p : a));
-      if (Math.hypot(near.x - tip[0], near.z - tip[1]) > 0.5) continue;
+      const touching = [...samples, ...laid.slice(0, i).flat()].filter((p) => Math.hypot(p.x - tip[0], p.z - tip[1]) <= 0.5);
+      if (!touching.length) continue;
       const [dx, dz] = [tip[0] - before[0], tip[1] - before[1]];
-      const sine = Math.abs(dx * near.dz - dz * near.dx) / Math.hypot(dx, dz);
+      const sine = Math.min(...touching.map((p) => Math.abs(dx * p.dz - dz * p.dx) / Math.hypot(dx, dz)));
       joints++;
       assert.ok(sine < 0.2, `${tip} ${sine.toFixed(2)}`);
     }

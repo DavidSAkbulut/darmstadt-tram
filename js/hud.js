@@ -11,7 +11,9 @@ export class Hud {
     this.line = $('line-stops');
   }
 
-  showTrip(trip) {
+  showTrip(trip, isFree = false) {
+    document.body.classList.toggle('is-free', isFree);
+    if (isFree) { this.line.replaceChildren(); return; }
     const last = trip.stops.at(-1).target; const first = trip.stops[0].target;
     this.line.classList.toggle('is-long', trip.stops.length > 5);
     this.line.replaceChildren(...trip.stops.map((s, i) => {
@@ -23,7 +25,24 @@ export class Hud {
     }));
   }
 
+  // Sonderfahrt: önümüzdeki makasın yönleri
+  showSwitch(ahead) {
+    const box = $('switch');
+    box.hidden = !ahead || ahead.options.length < 2;
+    if (box.hidden) return;
+    text($('switch-distance'), `${Math.max(0, Math.round(ahead.distance / 5) * 5)} m`);
+    box.querySelectorAll('button').forEach((b) => {
+      const option = ahead.options.find((o) => o.side === b.dataset.side);
+      b.hidden = !option;
+      if (!option) return;
+      text(b.querySelector('span'), option.to);
+      b.setAttribute('aria-label', `${t(option.side)}: ${option.to}`);
+      b.setAttribute('aria-pressed', String(ahead.side === option.side));
+    });
+  }
+
   update(s) {
+    this.showSwitch(s.switch);
     text($('speed'), String(Math.round(s.kmh)));
     text($('limit'), String(s.limit));
     document.body.classList.toggle('is-over', s.kmh > s.limit + 3);

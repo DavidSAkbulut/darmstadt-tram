@@ -5,9 +5,9 @@ import { DOOR_WARNING } from './sim/trip.js';
 const SAMPLES = ['bell', 'door_open', 'door_close', 'brake', 'pass', 'arrive', 'ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
 const LOOPS = ['ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
 const VOICES = ['welcome_schloss', 'welcome_hauptbahnhof', 'next_berliner', 'next_rhein', 'next_luisen', 'next_schloss', 'last_schloss', 'last_hauptbahnhof',
-  'welcome3_schloss', 'welcome3_hauptbahnhof', 'next_kirschen', 'next_kasino', 'next_klinikum', 'next_brandt'];
+  'welcome3_schloss', 'welcome3_hauptbahnhof', 'next_kirschen', 'next_kasino', 'next_klinikum', 'next_brandt', 'next_hauptbahnhof'];
 const VOICE_OF = { 'Berliner Allee': 'next_berliner', 'Rhein-/Neckarstraße': 'next_rhein', Luisenplatz: 'next_luisen', Schloss: 'next_schloss',
-  Kirschenallee: 'next_kirschen', 'Kasinostraße': 'next_kasino', Klinikum: 'next_klinikum', 'Willy-Brandt-Platz': 'next_brandt' };
+  Kirschenallee: 'next_kirschen', 'Kasinostraße': 'next_kasino', Klinikum: 'next_klinikum', 'Willy-Brandt-Platz': 'next_brandt', Hauptbahnhof: 'next_hauptbahnhof' };
 const WARNING = { tone: 2140, gap: 0.27, count: 8 }; // kayıt yüklenemezse çalan uyarı
 const LOOP = [0.1, 0.4]; // döngü kaydının başındaki ve sonundaki pay, saniye
 
@@ -18,7 +18,7 @@ export const nextStop = (name, isLast) => (isLast
   ? { clip: `last_${name.toLowerCase()}`, text: `Nächste Haltestelle: ${name}. Endstation. Bitte alle aussteigen.` }
   : { clip: VOICE_OF[name], text: `Nächste Haltestelle: ${name}.` });
 
-const MOTOR = { ST12: [38, 9.5, 'sawtooth'], ST13: [52, 12, 'triangle'], ST14: [58, 13, 'triangle'], ST15: [70, 15, 'sine'] };
+const MOTOR = { ST12: [38, 9.5, 'sawtooth'], ST13: [52, 12, 'triangle'], ST14: [58, 13, 'triangle'], ST15: [70, 15, 'sine'], W57: [31, 8, 'sawtooth'], W57B: [31, 8, 'sawtooth'] };
 
 export class Audio {
   constructor() { this.ctx = null; this.muted = false; this.clips = {}; this.pending = {}; this.turn = 0; this.braked = 0; this.passed = -99; this.arrived = -99; this.quiet = 0; this.loops = {}; this.closing = []; }

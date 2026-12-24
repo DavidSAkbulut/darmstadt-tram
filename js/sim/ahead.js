@@ -16,7 +16,7 @@ export const bodyPoints = (path, { motion, vehicle }) => sample(path, motion.s -
 export const pathPoints = (path, trip) => sample(path, trip.motion.s, Math.min(path.length, trip.motion.s + claimedReach(trip)));
 
 // Burundan, yolun üstündeki ilk noktaya mesafe
-export function roomAhead(path, s, points) {
+export function roomAhead(path, s, points, width = WIDTH) {
   const front = path.at(s);
   const near = points.filter((p) => Math.hypot(p.x - front.x, p.z - front.z) < LOOK + STEP);
   if (!near.length) return Infinity;
@@ -25,7 +25,7 @@ export function roomAhead(path, s, points) {
     const gaps = near.map((p) => {
       const [x, z] = [p.x - at.x, p.z - at.z];
       const along = x * at.dx + z * at.dz;
-      return Math.abs(along) <= STEP * 0.55 && Math.abs(x * at.dz - z * at.dx) < WIDTH ? d + along : Infinity;
+      return Math.abs(along) <= STEP * 0.55 && Math.abs(x * at.dz - z * at.dx) < width ? d + along : Infinity;
     });
     const gap = Math.min(...gaps);
     if (gap < Infinity) return gap;

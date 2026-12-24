@@ -8,7 +8,9 @@ import { buildTrip, stepTrip, toggleDoors, DOOR_WARNING } from '../js/sim/trip.j
 import { autopilot } from '../js/sim/autopilot.js';
 import { heightAt, linkLanes } from '../js/sim/lanes.js';
 import { VEHICLES } from '../js/sim/vehicles.js';
-import { HALF, aspectOf, buildNodes, claimedPoints, isDemanded, isOverlapping, placeCars, stepCars, stepNode } from '../js/sim/traffic.js';
+import { bodyPoints, roomAhead } from '../js/sim/ahead.js';
+import { CAR_WIDTH, blockers, claimOf, streetPoints } from '../js/sim/yielding.js';
+import { HALF, aspectOf, buildNodes, isDemanded, isOverlapping, placeCars, stepCars, stepNode } from '../js/sim/traffic.js';
 
 const map = JSON.parse(readFileSync(new URL('../data/map.json', import.meta.url)));
 const paths = Object.fromEntries(Object.entries(map.routes).map(([k, r]) => [k, new Path(r.pts)]));
@@ -63,7 +65,7 @@ test('Dönüş yolu Schloss ile Luisenplatz arasında gidiş rayını kullanmaz'
   assert.ok(shared < 10, `${shared} m karşı yönün rayında`); // makas kesişimi birkaç metre sürer
 });
 
-for (const direction of ['out', 'back', 'round', '3round', '1', '9']) {
+for (const direction of ['out', 'back', 'round', '3round', '1', '1back', '9']) {
   test(`${direction}: hiçbir araç tramvaya çarpmaz, trafik kilitlenmez`, () => {
     const path = paths[direction];
     let trip = newTrip(direction);
@@ -72,12 +74,13 @@ for (const direction of ['out', 'back', 'round', '3round', '1', '9']) {
     let travelled = 0;
     let worst = { d: Infinity };
     for (let i = 0; !trip.over && i < 1800 * 15; i++) {
-      const pilot = autopilot(trip);
+      const pilot = autopilot(trip, roomAhead(path, trip.motion.s, streetPoints(cars), CAR_WIDTH));
       if (pilot.toggle) trip = toggleDoors(trip);
       for (let k = 0; k < 4; k++) trip = stepTrip(trip, pilot, path, 1 / 60, half);
-      const claimed = claimedPoints(path, trip);
-      nodes = nodes.map((n) => stepNode(n, isDemanded(n, claimed), 1 / 15));
-      cars = stepCars(cars, lanes, nodes, 1 / 15);
+      const claim = claimOf(path, trip);
+      const queued = blockers([claim], cars, lanes);
+      nodes = nodes.map((n, k) => stepNode(n, isDemanded(n, claim.points), 1 / 15, queued.filter((q) => q.node === k).map((q) => q.li)));
+      cars = stepCars(cars, lanes, nodes, 1 / 15, [{ points: bodyPoints(path, trip) }]);
       travelled += cars.reduce((sum, c) => sum + c.v / 15, 0);
       if (i % 3) continue;
       const { s } = trip.motion;

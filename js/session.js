@@ -1,19 +1,17 @@
-import { buildLimits, nextLimit } from './sim/limits.js';
-import { zonesFor } from './sim/route.js';
-import { buildTrip, stepTrip, strikeTrip, toggleDoors } from './sim/trip.js';
+import { nextLimit } from './sim/limits.js';
+import { strikeTrip, toggleDoors } from './sim/trip.js';
 import { autopilot } from './sim/autopilot.js';
-import { claimedPoints } from './sim/traffic.js';
+import { CAR_WIDTH } from './sim/yielding.js';
 import { bodyPoints, roomAhead } from './sim/ahead.js';
 import { areLocked, isFree, roomOf, sectionsOf } from './sim/fleet.js';
-import { enter, isThrough, routeKey, signOf, terminalOf, throughRoute } from './sim/lines.js';
+import { FREE, lapKey, routeKey } from './sim/lines.js';
 import { collideTrams } from './sim/collision.js';
 import { massOf } from './sim/physics.js';
 import { nextSignal } from './sim/signals.js';
-import { VEHICLES, VEHICLE_IDS } from './sim/vehicles.js';
-import { loadTram, TramView } from './tram.js';
+import { VEHICLE_IDS } from './sim/vehicles.js';
+import { FreeRunner, Runner, STEP } from './runner.js';
 import { buildTripSigns } from './world/track.js';
 
-const STEP = 1 / 60;
 const CONTACT = 0.1; // metre
 const SHOW_TRAM = 150; // metre; öndeki tramvay bundan yakınsa gösterilir
 const MOVING = 0.05; // m/s
@@ -27,68 +25,8 @@ const SEEN = 480; // metre; daha uzaktaki tramvay çizilmez
 const BELOW = -600; // metre; çizilmeyen tramvayın yeri. Gizlenirse ışık sayısı değişir ve bütün gölgelendiriciler yeniden derlenir.
 const CLEAR = 90; // metre; hatta giren tramvayın önünde kazalı araç olmamalı
 
-// Hattaki bir tramvay: kurallar (trip) + görüntü (view)
-export class Runner {
-  static async create(world, id, key, surface) {
-    const { line } = world.map.routes[key];
-    const view = new TramView(await loadTram(id), id, world.textures, { line, name: terminalOf(key, line) });
-    return new Runner(world, id, key, surface, view);
-  }
-
-  constructor(world, id, key, surface, view) {
-    Object.assign(this, { world, id, key, surface, view, away: 0, locked: 0, stuck: 0, room: Infinity });
-    this.path = world.paths[key];
-    this.isThrough = isThrough(key);
-    const route = world.map.routes[key];
-    this.route = this.isThrough ? throughRoute(route, this.path.length, VEHICLES[id].length) : route;
-    this.limits = buildLimits(this.path, zonesFor(this.route));
-    this.sign = terminalOf(key, route.line);
-    world.scene.add(view.group);
-    this.reset();
-  }
-
-  reset(from = 0) {
-    const trip = buildTrip({ route: this.route, vehicle: VEHICLES[this.id], limits: this.limits, surface: this.surface, from });
-    this.trip = this.isThrough ? enter(trip) : trip;
-    this.stuck = 0;
-    this.locked = 0;
-    this.pose();
-  }
-
-  // Tam turun sonundaki peron başındakiyle aynıdır: biten sefer aynı yerde, kapılar açıkken yenisine bağlanır.
-  loop() {
-    this.reset();
-    this.trip = { ...toggleDoors(this.trip), doors: 1, events: [] };
-  }
-
-  // Haritanın dışına çıkar, bir süre sonra kenardan yeniden girer
-  leave(seconds) { this.reset(); this.away = seconds; }
-
-  step(controls) { this.trip = stepTrip(this.trip, controls, this.path, STEP); return this.trip.events; }
-  toggleDoors() { this.trip = toggleDoors(this.trip); return this.trip.events; }
-
-  pose() {
-    this.view.pose(this.path, this.trip.motion.s);
-    this.view.setDoors(this.trip.doors);
-  }
-
-  showSign() {
-    const { line } = this.route;
-    const sign = signOf(this.trip, this.key, line);
-    if (sign === this.sign) return;
-    this.sign = sign;
-    this.view.setDestination({ line, name: sign });
-  }
-
-  // Kavşakları kapatan noktalar
-  claimed() { return claimedPoints(this.path, this.trip); }
-  body() { return { points: bodyPoints(this.path, this.trip), v: this.trip.motion.v, mass: massOf(this.trip) }; }
-
-  dispose() { this.view.dispose(); }
-}
-
-// Oyuncunun hattında tur atan bir tramvay, haritanın kenarından gelen Linie 1 ve Linie 9
-const othersOf = (line) => [routeKey({ line, direction: 'round' }), '1', '9'];
+// Oyuncunun hattında tur atan bir tramvay, haritanın kenarından gelen Linie 1 (iki yönde) ve Linie 9
+const othersOf = (line) => [...(line === FREE ? ['3lap', 'round'] : [lapKey(line)]), '1', '1back', '9'];
 
 export class Session {
   static async create(world, options) {
@@ -96,7 +34,7 @@ export class Session {
     const pool = VEHICLE_IDS.filter((v) => v !== options.vehicle);
     const first = Math.floor(Math.random() * pool.length);
     const [own, ...rest] = await Promise.allSettled([
-      Runner.create(world, options.vehicle, routeKey(options), surface),
+      options.line === FREE ? FreeRunner.create(world, options.vehicle, surface) : Runner.create(world, options.vehicle, routeKey(options), surface),
       ...othersOf(options.line).map((key, i) => Runner.create(world, pool[(first + i) % pool.length], key, surface)),
     ]);
     // Öteki tramvaylardan biri yüklenemezse sefer onsuz yapılır.
@@ -116,18 +54,26 @@ export class Session {
     this.deploy();
     this.look();
     this.accumulator = 0;
-    this.signs = buildTripSigns(player.trip, player.path);
-    world.scene.add(this.signs.group);
+    this.showSigns();
     this.listeners = [];
     if (player.trip.stops.length) this.player.trip = toggleDoors(this.player.trip);
   }
 
   // Aynı hattın tramvayı oyuncunun başlamadığı uçtan yola çıkar.
   deploy() {
-    const same = this.others.find((r) => !r.isThrough);
-    same?.reset(this.options.direction === 'back' ? 0 : same.route.stops.findIndex((x) => x.name === 'Schloss'));
+    const isFar = this.options.direction !== 'back' || this.options.line === FREE;
+    this.others.filter((r) => !r.isThrough).forEach((r, i) => r.reset(!isFar ? 0 : r.route.stops.findIndex((x) => x.name === (i ? 'Luisenplatz' : 'Schloss'))));
     this.others.filter((r) => r.isThrough).forEach((r, i) => r.leave(2 + i * 9));
   }
+
+  showSigns() {
+    this.signs?.dispose();
+    this.signs = buildTripSigns(this.player.trip, this.player.path);
+    this.world.scene.add(this.signs.group);
+  }
+
+  // Sonderfahrt'ta önümüzdeki makası çevirir
+  steer(side) { if (this.player.steer?.(side)) this.showSigns(); }
 
   get running() { return [this.player, ...this.others.filter((r) => r.away <= 0)]; }
 
@@ -170,7 +116,8 @@ export class Session {
       if (pilot.toggle) this.doors();
       this.controls = { lever: pilot.lever, emergency: false };
     }
-    this.emit(this.player.step({ ...this.controls, isHeld: this.tramRoom < HELD && this.player.trip.motion.v < 0.5 }));
+    this.emit(this.player.step({ ...this.controls, isHeld: this.player.room < HELD && this.player.trip.motion.v < 0.5 }));
+    if (this.player.follow?.()) this.showSigns();
     this.others.forEach((r) => this.run(r));
     const { running } = this;
     running.filter((r) => r.room < NEAR).forEach((me) => running.forEach((other) => { if (other !== me) this.collide(me, other); }));
@@ -212,11 +159,11 @@ export class Session {
     if (!ends.some((k) => { r.reset(k); return this.canPlace(r, others); })) r.away = 1;
   }
 
-  // Önündeki boş yer: öteki tramvaylar, tek ray kesimleri ve raydaki kazalı araçlar. Bilgisayarın tramvayları oyuncuya yol verir.
+  // Önündeki boş yer: öteki tramvaylar, tek ray kesimleri ve raydaki araçlar. Bilgisayarın tramvayları oyuncuya yol verir.
   look() {
     const { running } = this;
-    const { wrecks } = this.world.traffic;
-    const clear = (me) => (wrecks.length ? roomAhead(me.path, me.trip.motion.s, wrecks) : Infinity);
+    const { onStreet } = this.world.traffic;
+    const clear = (me) => roomAhead(me.path, me.trip.motion.s, onStreet, CAR_WIDTH);
     this.tramRoom = roomOf(this.player, running);
     this.player.room = Math.min(this.tramRoom, clear(this.player));
     running.forEach((r, i) => { if (i > 0 && (this.count + i) % LOOK_EVERY === 0) r.room = Math.min(roomOf(r, running), clear(r)); });
@@ -269,6 +216,7 @@ export class Session {
       tram: this.tramRoom < SHOW_TRAM ? { distance: this.tramRoom, isClose: v > 1 && this.tramRoom < (v * v) / 1.6 + 12 } : null,
       progress: trip.stops.map((x) => ({ name: x.name, at: (x.target - trip.stops[0].target) / (trip.stops.at(-1).target - trip.stops[0].target), served: x.served, missed: x.missed })),
       at: Math.max(0, Math.min(1, (s - trip.stops[0].target) / (trip.stops.at(-1).target - trip.stops[0].target))),
+      switch: this.player.switch ?? null,
       curvature: path.curvature(s - 8), effort: trip.motion.effort, v, isSlipping: trip.motion.isSlipping, wiper: this.player.view.windscreen.isOn,
     };
   }

@@ -32,9 +32,11 @@ function rails(map) {
 
 function platforms(map, textures) {
   const top = new Batch({ uv: 2 });
+  const red = new Batch({ uv: 2 }); // Willy-Brandt-Platz'daki kırmızı döşeme
+  const [rx, rz, reach] = map.redPaving;
   const side = new Batch({ uv: 2 });
   for (const rings of map.platforms) {
-    flatPolygon(top, rings, PLATFORM_Y, (x, z) => ({ uv: [x / 3, z / 3] }));
+    flatPolygon(Math.hypot(rings[0][0][0] - rx, rings[0][0][1] - rz) < reach ? red : top, rings, PLATFORM_Y, (x, z) => ({ uv: [x / 3, z / 3] }));
     for (const ring of rings) {
       const flip = (signedArea(ring) > 0) !== (ring !== rings[0]);
       ring.forEach((p, i) => {
@@ -47,8 +49,10 @@ function platforms(map, textures) {
   }
   const group = new THREE.Group();
   const deck = new THREE.Mesh(top.build(), new THREE.MeshStandardMaterial({ map: textures.paving, normalMap: textures.paving_n, color: 0xcfcac0, roughness: 0.75 }));
+  const paved = new THREE.Mesh(red.build(), new THREE.MeshStandardMaterial({ map: textures.paving, normalMap: textures.paving_n, color: 0xb4806f, roughness: 0.75 }));
   deck.receiveShadow = true;
-  group.add(deck, new THREE.Mesh(side.build(), std(0xa9a69f, 0.8)));
+  paved.receiveShadow = true;
+  group.add(deck, paved, new THREE.Mesh(side.build(), std(0xa9a69f, 0.8)));
   return { group, deck };
 }
 

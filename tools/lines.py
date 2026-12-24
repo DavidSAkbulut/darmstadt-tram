@@ -15,9 +15,10 @@ RN_IN, RN_OUT = ("Rhein-/Neckarstraße", 49.871807, 8.6438893), ("Rhein-/Neckars
 RN_SOUTH, RN_NORTH = ("Rhein-/Neckarstraße", 49.8711916, 8.6448637), ("Rhein-/Neckarstraße", 49.8715546, 8.6446848)
 LP_2, LP_6 = ("Luisenplatz", 49.8728216, 8.6517732), ("Luisenplatz", 49.872743, 8.6506364)
 SCHLOSS_W, SCHLOSS_E = ("Schloss", 49.8728254, 8.6546518), ("Schloss", 49.8728101, 8.6551375)
-LINE3_OUT = [HBF, ("Kirschenallee", 49.874799, 8.6357307), ("Kasinostraße", 49.8749859, 8.6430482), ("Klinikum", 49.8756039, 8.6474576), ("Willy-Brandt-Platz", 49.8760399, 8.6503556), ("Luisenplatz", 49.8729095, 8.6517153)]
+LINE3_OUT = [HBF_IN, ("Kirschenallee", 49.874799, 8.6357307), ("Kasinostraße", 49.8749859, 8.6430482), ("Klinikum", 49.8756039, 8.6474576), ("Willy-Brandt-Platz", 49.8760399, 8.6503556), ("Luisenplatz", 49.8729095, 8.6517153)]
 LINE3_BACK = [("Luisenplatz", 49.8731327, 8.6514248), ("Willy-Brandt-Platz", 49.8760425, 8.6500388), ("Klinikum", 49.8755487, 8.6468343), ("Kasinostraße", 49.87512, 8.6437984), ("Kirschenallee", 49.8748657, 8.6351094), HBF]
-LINE1 = [RN_NORTH, RN_OUT, BA_OUT, HBF_IN, HBF, BA_IN, RN_IN, RN_SOUTH]
+LINE1_NORTH = [RN_NORTH, RN_OUT, BA_OUT, HBF_IN, *LINE3_OUT[1:4], ("Willy-Brandt-Platz", 49.8766358, 8.6503215)]
+LINE1_SOUTH = [*LINE3_BACK[1:], BA_IN, RN_IN, RN_SOUTH]
 LINE9 = [("TZ Rhein Main", 49.8698236, 8.6280484), BA_IN, RN_IN, LP_2, SCHLOSS_W, LP_6, RN_OUT, BA_OUT, ("TZ Rhein Main", 49.8697637, 8.6274144)]
 
 
@@ -82,9 +83,9 @@ def place(pts, stops, project):
     return out
 
 
-def on_schedule(lines3, project, smooth, pays=(90, 60, 130, 110)):
-    """Linie 3'ün üç seferi: gidiş, dönüş ve tam tur"""
-    whole, stops = lines3; at = [s for _, s in place(whole, stops, project)]; ls = LineString(whole); k = len(LINE3_OUT); a, b, c, d = pays
+def on_schedule(whole, stops, project, smooth, pays=(90, 60, 130, 110)):
+    """Linie 3'ün üç seferi: gidiş, dönüş ve tur. Kalkış batıya bakan perondan, varış karşısındaki perona."""
+    at = [s for _, s in place(whole, stops, project)]; ls = LineString(whole); k = len(LINE3_OUT); a, b, c, d = pays
     cut = lambda lo, hi: smooth(list(substring(ls, max(0, lo), min(ls.length, hi)).coords))
     return {"3out": (cut(at[0] - a, at[k] + c), stops[:k + 1]), "3back": (cut(at[k] - d, at[-1] + b), stops[k:]), "3round": (cut(at[0] - a, at[-1] + b), stops)}
 

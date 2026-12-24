@@ -49,28 +49,31 @@ test('Karşılıklı tek ray kesimleri iki hatta da aynı yeri gösterir', () =>
 });
 
 test('Tabela hattın iki ucu arasında değişir', () => {
-  const { trip, route } = runner('1', 'ST13');
-  assert.equal(terminalOf('1', 1), 'Hauptbahnhof');
-  assert.equal(signOf(trip, '1', 1), 'Hauptbahnhof');
-  const hbf = route.stops.findIndex((x) => x.name === 'Hauptbahnhof');
-  assert.equal(signOf({ ...trip, next: hbf + 1 }, '1', 1), 'Eberstadt');
+  const { trip } = runner('1', 'ST13');
+  assert.equal(terminalOf('1', 1), 'Maulbeerallee');
+  assert.equal(signOf(trip, '1', 1), 'Maulbeerallee');
+  assert.equal(terminalOf('1back', 1), 'Eberstadt');
+  const lap = runner('3lap', 'ST13');
+  assert.equal(signOf(lap.trip, '3lap', 3), 'Schloss');
+  const schloss = lap.route.stops.findIndex((x) => x.name === 'Schloss');
+  assert.equal(signOf({ ...lap.trip, next: schloss + 1 }, '3lap', 3), 'Hauptbahnhof');
   assert.equal(terminalOf(routeKey({ line: '3', direction: 'back' }), 3), 'Hauptbahnhof');
 });
 
 test('Kesime girmiş tramvay, başında bekleyene yol vermeden çıkar', () => {
   const at = (key, vehicle, s, v) => { const r = runner(key, vehicle, 0, 'rain'); const next = r.trip.stops.findIndex((x) => x.target > s); return { ...r, trip: { ...r.trip, next, doors: 0, doorsWanted: false, motion: { ...r.trip.motion, s, v } } }; };
-  let list = [at('3out', 'ST15', 2010, 8), at('9', 'ST12', 2900, 8)];
+  let list = [at('3out', 'ST15', 1952, 8), at('9', 'ST12', 2900, 8)];
   let still = 0;
   for (let i = 0; i < 1200; i++) { list = list.map((r) => drive(r, roomOf(r, list))); still = Math.max(still, ...list.map((r) => r.still)); }
   assert.ok(still < 90, `${still}`); // durakta bekleyeni saymaz, kilitlenme sayar
-  assert.ok(list[0].trip.motion.s > 2184 && list[1].trip.motion.s > 3012, JSON.stringify(list.map((r) => r.trip.motion.s)));
+  assert.ok(list[0].trip.motion.s > 2126 && list[1].trip.motion.s > 3012, JSON.stringify(list.map((r) => r.trip.motion.s)));
 });
 
-const CASES = [['out', 'round', 4, 'dry'], ['back', 'round', 0, 'snow'], ['round', 'round', 4, 'rain'], ['3out', '3round', 6, 'rain'], ['3back', '3round', 0, 'snow'], ['3round', '3round', 6, 'dry']];
+const CASES = [['out', 'round', 4, 'dry'], ['back', 'round', 0, 'snow'], ['round', 'round', 4, 'rain'], ['3out', '3lap', 6, 'rain'], ['3back', '3lap', 0, 'snow'], ['3round', '3lap', 6, 'dry']];
 for (const [key, own, start, surface] of CASES) {
-  test(`${key}: dört tramvay aynı anda değmeden ve kilitlenmeden gider`, () => {
+  test(`${key}: beş tramvay aynı anda değmeden ve kilitlenmeden gider`, () => {
     const me = runner(key, 'ST15', 0, surface);
-    let list = [{ ...me, trip: toggleDoors(me.trip) }, runner(own, 'ST14', start, surface), { ...runner('1', 'ST13', 0, surface), away: 2 }, { ...runner('9', 'ST12', 0, surface), away: 11 }];
+    let list = [{ ...me, trip: toggleDoors(me.trip) }, runner(own, 'ST14', start, surface), { ...runner('1', 'ST13', 0, surface), away: 2 }, { ...runner('1back', 'ST12', 0, surface), away: 11 }, { ...runner('9', 'ST13', 0, surface), away: 20 }];
     let [least, still, done] = [Infinity, { t: 0 }, false];
     for (let i = 0; i < 10 * 1500; i++) {
       const live = list.filter((r) => r.away <= 0);

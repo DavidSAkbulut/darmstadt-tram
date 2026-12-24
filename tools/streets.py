@@ -6,6 +6,7 @@ from shapely.ops import substring, unary_union
 
 LANE = 2.9            # şerit genişliği, metre
 TUNNEL_DEPTH = 5.6    # Citytunnel yol kotu
+TRAM_SIDE = 1.6      # tramvayın yarı genişliği ve payı, metre
 NEAR = 1.6            # bu kadar yakın ray, güzergâhın kendisidir
 
 
@@ -166,6 +167,12 @@ def long_shared(line, a, b, rails):
     return [g.interpolate(d) for g in near for d in range(0, int(g.length) + 1, 9)]
 
 
+def clear_stop(line, stop, least, rails):
+    """Çizgide bekleyen otobüsün köşesi tramvayın gövdesine değmesin diye çizgi geri, yer yoksa biraz ileri alınır."""
+    def gap(s): return substring(line, max(0, s - 13), s - .4).buffer(1.25, cap_style=2).distance(rails)
+    return next((s for s in [stop - k for k in range(26)] + [stop + k for k in (1, 2, 3)] if s >= least and gap(s) > TRAM_SIDE), stop)
+
+
 def traffic_net(lanes, trackbed, solid, rails):
     """Kavşaklar ve durma çizgileri. Her şerit için [durma, çıkış, kavşak, faz, raydan geçer mi, direk x, z]."""
     hits = []; near_track = trackbed.buffer(.5); [prepare(g) for g in (trackbed, solid, near_track)]
@@ -198,6 +205,7 @@ def traffic_net(lanes, trackbed, solid, rails):
                 before[1] = round(b + 4, 1); last = b; continue
             stop = max(last + 1, a - 5.5)
             if stop < 14 or b - a > (190 if tram else 90): continue
+            if tram: stop = clear_stop(line, stop, max(last + 1, 14), rails)
             ref = nodes[k].setdefault("ref", heading(line, a)); phase = 1 if abs(math.sin(heading(line, a) - ref)) > .7 else 0
             p, u = line.interpolate(stop), heading(line, stop); post = None
             for off in (2.6, 3.4, 4.4, 5.6, -2.6, -3.6):

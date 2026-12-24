@@ -417,7 +417,11 @@ def preview(name, sp):
     ex, ey, ez = sp["eye"]; c.clip_start = .05; shot("cab", (ex, -ey, ez), (ex, 8, ez - 3.0), 18)
 
 
-path = ROOT / "models" / "trams.json"
-data = json.loads(path.read_text("utf8")) if path.exists() else {}
-data = {**data, **{n: build(n) for n in names}}
-path.write_text(json.dumps(data, indent=1), "utf8")
+def save(made):
+    """Yerleşimleri models/trams.json'a ekler"""
+    path = ROOT / "models" / "trams.json"
+    data = json.loads(path.read_text("utf8")) if path.exists() else {}
+    path.write_text(json.dumps({**data, **made}, indent=1), "utf8")
+
+
+if __name__ == "__main__": save({n: build(n) for n in names})

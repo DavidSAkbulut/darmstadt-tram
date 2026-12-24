@@ -4,6 +4,7 @@ import { FONT, textTexture } from './world/text.js';
 import { worn } from './world/worn.js';
 import { upholstery } from './world/seats.js';
 import { Windscreen } from './world/windscreen.js';
+import { VEHICLES } from './sim/vehicles.js';
 
 const loader = new GLTFLoader();
 const cache = new Map();
@@ -16,8 +17,10 @@ export async function loadTram(id) {
 }
 
 const ROAD_LIGHT = Object.freeze({ cab: 480, outside: 90, snowDim: 0.88 });
-const PAINT = new Set(['white', 'orange', 'blue', 'yellow', 'black']);
-const GLOW = { inner: 0.42, floor: 0.12, seat: 0.3, seat_shell: 0.3, pole: 0.35 };
+const PAINT = new Set(['white', 'orange', 'blue', 'yellow', 'black', 'cream', 'red_line', 'green_grey', 'roof_grey']);
+const WOODEN = new Set(['seat', 'seat_shell', 'wood']);
+const FRONT_GLASS = ['glass_front', 'glass_wing']; // ön cam ve kabinin yan camları
+const GLOW = { wood: 0.3, inner: 0.42, floor: 0.12, seat: 0.3, seat_shell: 0.3, pole: 0.35 };
 const DOUBLE = new Set(['inner', 'bellow_in', 'rubber']);
 
 // Adım 2-4: düz renk + kir dokusu + ıslaklığa göre parlaklık
@@ -40,10 +43,10 @@ function paint(source, uniforms) {
 
 function convert(source, uniforms, textures, id) {
   const { name } = source;
-  if (name === 'seat' || name === 'seat_shell') return upholstery(source, id === 'ST15');
+  if (WOODEN.has(name)) return upholstery(source, id === 'ST15' || Boolean(VEHICLES[id].isHistoric));
   if (PAINT.has(name)) return paint(source, uniforms);
   if (name === 'glass') return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.04, transparent: true, opacity: 0.56, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
-  if (name === 'glass_front') return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.03, transparent: true, opacity: 0.36, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
+  if (FRONT_GLASS.includes(name)) return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.03, transparent: true, opacity: 0.36, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
   if (name.startsWith('cab_') && name !== 'cab_blind') return worn(source, uniforms);
   const m = source.clone();
   m.side = DOUBLE.has(name) ? THREE.DoubleSide : m.side;
@@ -79,7 +82,7 @@ export class TramView {
     this.modules[0].node.add(this.eye);
     this.seat = new THREE.Object3D();
     const cabin = this.modules[Math.min(2, this.modules.length - 1)];
-    this.seat.position.set(0.5, layout.floor + 1.3, -(cabin.rear - cabin.front) / 2 + 2.6);
+    this.seat.position.set(layout.sitX ?? 0.5, layout.floor + 1.3, -(cabin.rear - cabin.front) / 2 + (layout.sit ?? 2.6));
     cabin.node.add(this.seat);
     this.spot = new THREE.SpotLight(0xfff0d6, 0, 75, 0.42, 0.75, 1.3);
     this.spot.position.set(0, 1.3, -this.modules[0].mid - 0.4);
@@ -104,6 +107,8 @@ export class TramView {
   }
 
   hinge(x) {
+    const fold = this.group.getObjectByName(`${x.node.name}b`);
+    if (fold) return { ...x, fold };
     if (this.id !== 'ST12') return { ...x, base: x.node.position.clone() };
     const pivot = new THREE.Group();
     const edge = x.d.y + (x.k === 'f' ? -1 : 1) * (x.d.w / 2) - x.mid;
@@ -128,7 +133,22 @@ export class TramView {
     return beam;
   }
 
-  setDestination({ line, name: end }) {
+  setDestination(sign) { if (VEHICLES[this.id].isHistoric) this.paintSign(sign.name); else this.lightSign(sign); }
+
+  // Tarihi araçta tabela: açık gri levhaya siyah yazı
+  paintSign(name) {
+    if (!this.materials.dest) return;
+    const map = textTexture(512, 100, (c) => {
+      c.fillStyle = '#c9c8bf'; c.fillRect(0, 0, 512, 100); c.strokeStyle = '#3a3a38'; c.lineWidth = 6; c.strokeRect(3, 3, 506, 94);
+      c.fillStyle = '#15161a'; c.font = `600 64px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, 256, 54);
+    });
+    map.flipY = false;
+    Object.assign(this.materials.dest, { map, emissiveMap: map, emissiveIntensity: 0.35, needsUpdate: true });
+    this.materials.dest.color.set(0xffffff);
+    this.materials.dest.emissive.set(0xffffff);
+  }
+
+  lightSign({ line, name: end }) {
     const text = end.toLocaleUpperCase('de');
     const led = this.id === 'ST15' ? '#fff4dc' : '#ffa62b';
     const draw = (w, h) => textTexture(w, h, (c) => {
@@ -211,13 +231,19 @@ export class TramView {
     this.doors.forEach((x) => {
       if (x.d.driver) return; // sürücü kapısı durakta açılmaz
       const dir = x.k === 'f' ? -1 : 1;
+      if (x.fold) { x.node.rotation.y = dir * e * 1.45; x.fold.rotation.y = -dir * e * 2.9; return; }
       if (x.pivot) { x.pivot.rotation.y = dir * e * 1.5; return; }
       const width = x.d.w > 1 ? x.d.w / 2 : x.d.w;
       x.node.position.set(x.base.x + Math.min(1, e * 4) * 0.075, x.base.y, x.base.z + dir * width * 0.97 * Math.max(0, e * 1.2 - 0.2));
     });
   }
 
-  setLever(value) { if (this.lever) this.lever.rotation.x = -value * 0.5; }
+  // Eski araçta kumanda kolu bir çark gibi döner
+  setLever(value) {
+    if (!this.lever) return;
+    const isCranked = Boolean(VEHICLES[this.id].isCranked);
+    this.lever.rotation[isCranked ? 'y' : 'x'] = -value * (isCranked ? 1.7 : 0.5);
+  }
 
   // Dışarıdan bakınca yola vuran ışık kameraya yansıyıp patlar; bu yüzden orada ve karşı tramvayda kısılır. Beyaz kar da ışığı geri verir.
   aimLight() { this.spot.intensity = this.headOn ? this.lamps * (this.inCab ? ROAD_LIGHT.cab : ROAD_LIGHT.outside) * (1 - this.uniforms.uSnow.value * ROAD_LIGHT.snowDim) : 0; }
@@ -225,7 +251,7 @@ export class TramView {
   setCabView(on) {
     this.inCab = on;
     this.aimLight();
-    this.materials.glass_front.opacity = on ? 0.05 : 0.36;
+    FRONT_GLASS.forEach((n) => { if (this.materials[n]) this.materials[n].opacity = on ? 0.05 : 0.36; });
     this.beam.scale.setScalar(on ? 0.001 : 1);
     this.cabLight.intensity = on ? 0.5 + this.lamps * 0.35 : 0;
   }

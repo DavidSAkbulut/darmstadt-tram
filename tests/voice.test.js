@@ -2,17 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { nextStop, welcome } from '../js/audio.js';
-import { DRIVABLE } from '../js/sim/lines.js';
+import { DRIVABLE, FREE } from '../js/sim/lines.js';
 
 const map = JSON.parse(readFileSync(new URL('../data/map.json', import.meta.url), 'utf8'));
 const hasClip = ({ clip }) => existsSync(new URL(`../sounds/voice/${clip}.mp3`, import.meta.url));
 
 test('Her seferin her durağı için bir anons kaydı var', () => {
-  DRIVABLE.forEach((line) => ['Schloss', 'Hauptbahnhof'].forEach((x) => assert.ok(hasClip(welcome(x, line)), `${line} ${x}`)));
+  DRIVABLE.filter((line) => line !== FREE).forEach((line) => ['Schloss', 'Hauptbahnhof'].forEach((x) => assert.ok(hasClip(welcome(x, line)), `${line} ${x}`)));
   for (const { stops } of Object.values(map.routes).filter((r) => DRIVABLE.includes(String(r.line)))) {
     // Hauptbahnhof her zaman son duraktır; dönüş halkasının sonunda anons yoktur.
     stops.slice(1).forEach((s, i) => assert.ok(hasClip(nextStop(s.name, s.name === 'Hauptbahnhof' || i === stops.length - 2)), `${s.name} ${i}`));
   }
+});
+
+test('Sonderfahrt duraklarının da anonsu vardır ve hiçbiri Endstation değildir', () => {
+  map.free.flatMap((e) => e.stops).forEach(({ name }) => assert.ok(hasClip(nextStop(name, false)), name));
 });
 
 test('Schloss yalnız sefer orada bitiyorsa Endstation olarak anons edilir', () => {

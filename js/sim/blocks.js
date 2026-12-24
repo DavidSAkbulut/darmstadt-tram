@@ -8,7 +8,11 @@ const JOIN = 70; // metre; aralarına bir tramvay sığmayan kesimler tek kesim 
 const SHORT = 12; // kısa kesişmede yol verme kuralı yeter
 const PAD = 12;
 
-const sampled = (path) => Array.from({ length: Math.floor(path.length / STEP) + 1 }, (_, i) => ({ s: i * STEP, ...path.at(i * STEP) }));
+// path.start: yolun daha gerisi önemsizdir (Sonderfahrt'ın uzayan yolu)
+function sampled(path) {
+  const from = path.start ?? 0;
+  return Array.from({ length: Math.floor((path.length - from) / STEP) + 1 }, (_, i) => { const s = from + i * STEP; return { s, ...path.at(s) }; });
+}
 
 function meeting(p, q) {
   const [x, z] = [q.x - p.x, q.z - p.z];

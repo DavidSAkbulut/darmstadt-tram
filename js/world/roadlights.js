@@ -13,10 +13,10 @@ export class RoadLights {
     this.group = new THREE.Group();
     this.power = 2.4;
     const lines = new Batch({});
-    this.posts = lanes.flatMap(({ path, x }) => x.map(([stop, , node, phase, crosses, px, pz]) => {
+    this.posts = lanes.flatMap(({ path, x }, li) => x.map(([stop, , node, phase, crosses, px, pz]) => {
       const at = path.at(stop);
       ribbon(lines, [[at.x - at.dz * -1.35, at.z + at.dx * -1.35], [at.x - at.dz * 1.35, at.z + at.dx * 1.35]], 0, 0.4, 0.012);
-      return { node, phase, crosses: crosses === 1, x: px, z: pz, yaw: Math.atan2(-at.dx, -at.dz) };
+      return { li, node, phase, crosses: crosses === 1, x: px, z: pz, yaw: Math.atan2(-at.dx, -at.dz) };
     }));
     const n = this.posts.length;
     const inst = (geometry, material, castShadow = false) => { const m = new THREE.InstancedMesh(geometry, material, n); m.frustumCulled = false; m.castShadow = castShadow; this.group.add(m); return m; };
@@ -38,7 +38,7 @@ export class RoadLights {
   setLamps(level) { this.power = 2.4 + level * 1.6; this.shown = this.shown.map(() => ''); }
 
   update(nodes) {
-    const next = this.posts.map((p) => aspectOf(nodes[p.node], p.phase, p.crosses));
+    const next = this.posts.map((p) => aspectOf(nodes[p.node], p.phase, p.crosses, p.li));
     if (next.every((a, i) => a === this.shown[i])) return;
     const lit = LAMPS.map((l) => new THREE.Color(l.color).multiplyScalar(this.power));
     next.forEach((aspect, i) => this.lamps.forEach((mesh, k) => mesh.setColorAt(i, LAMPS[k].on.includes(aspect) ? lit[k] : OFF)));

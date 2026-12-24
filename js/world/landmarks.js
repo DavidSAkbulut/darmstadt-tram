@@ -5,6 +5,7 @@ import { buildLuisenplatz } from './luisenplatz.js';
 import { facade, hipLayer, speckle, std, stones, wall } from './masonry.js';
 import { buildPavilion } from './pavilion.js';
 import { Parts } from './parts.js';
+import { buildCourts } from './courts.js';
 import { buildQuarter } from './quarter.js';
 import { textTexture } from './text.js';
 
@@ -134,10 +135,10 @@ export function buildLandmarks(map) {
   const fuel = buildFuel(map.fuel);
   const pavilion = buildPavilion(map.pavilion, lit);
   const palace = buildCastle(map.landmarks.castle, lit);
-  group.add(station(map.landmarks.station, lit), palace.group, fuel.group, pavilion, buildQuarter(map.quarter), buildLuisenplatz(map.square, map.monument, lit), lowWalls(map.lowWalls));
+  group.add(station(map.landmarks.station, lit), palace.group, fuel.group, pavilion, buildQuarter(map.quarter), buildCourts(map.courts), buildLuisenplatz(map.square, map.monument, lit), lowWalls(map.lowWalls));
   const bare = palace.slate.color.clone();
   return {
     group,
-    setConditions(level, snow) { fuel.setLamps(level); lit.forEach((m) => { m.emissiveIntensity = level * 1.1; }); palace.slate.color.copy(bare).lerp(new THREE.Color(0xccd6e2), snow * 0.8); },
+    setConditions(level, snow) { fuel.setLamps(level); lit.forEach((m) => { m.emissiveIntensity = level * 0.5; }); palace.slate.color.copy(bare).lerp(new THREE.Color(0xccd6e2), snow * 0.8); },
   };
 }
