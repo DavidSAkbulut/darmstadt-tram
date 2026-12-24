@@ -25,11 +25,11 @@ export function buildTrip({ route, vehicle, limits, random = Math.random, surfac
     const isLast = i === targets.length - 1;
     const isFirst = i === 0;
     // Hauptbahnhof varış peronunda herkes iner; araç dönüş halkasından boş geçer.
-    const isEmptied = isLast || (i > 0 && x.name === 'Hauptbahnhof');
+    const isEmptied = isLast || (i > 0 && x.name === 'Hauptbahnhof' && targets[i + 1].name === x.name);
     return {
       ...x, due: Math.round(clock / 5) * 5, served: false, missed: false, error: null, departed: null, arrived: null,
       waiting: isEmptied ? 0 : Math.round(10 + random() * (isFirst ? 22 : 14)),
-      leaving: 0, share: isFirst ? 0 : isEmptied ? 1 : x.name === 'Schloss' ? 0.85 : 0.15 + random() * 0.25,
+      leaving: 0, share: isFirst ? 0 : isEmptied || x.name === 'Hauptbahnhof' ? 1 : x.name === 'Schloss' ? 0.85 : 0.15 + random() * 0.25,
     };
   });
   return {

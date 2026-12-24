@@ -29,18 +29,26 @@ def switch(part, path):
     return list(substring(part, 0, part.length - inner).coords)[:-1] + curve
 
 
-def rails_on_route(raw, route):
-    """Tramvay yumuşatılmış çizgide gider; raylar da aynı çizgiden çizilir, ayrılan hatlar ona teğet bağlanır."""
-    path = LineString(route); wide = path.buffer(NEAR); out = [route]
+def along(line, wide, longest=25):
+    """Hattın güzergâhla ortak kısımları. Güzergâhı yalnız kesip geçen kısa parça ortak sayılmaz, ray orada sürer."""
+    ends = [Point(line.coords[e]) for e in (0, -1)]
+    return unary_union([g for g in lines(line.intersection(wide)) if g.length > longest or any(g.distance(e) < .01 for e in ends)])
+
+
+def rails_on_route(raw, routes):
+    """Tramvay yumuşatılmış çizgide gider; raylar da aynı çizgilerden çizilir, ayrılan hatlar onlara teğet bağlanır."""
+    paths = [LineString(r) for r in routes]; wide = unary_union([p.buffer(NEAR) for p in paths]); out = [*routes]
+    nearest_to = lambda c: min(paths, key=lambda q: q.distance(Point(c)))
     for pts in raw:
-        for part in lines(LineString(pts).difference(wide)):
+        whole = LineString(pts)
+        for part in lines(whole.difference(along(whole, wide).buffer(.01))):
             if part.length < 3: continue
-            p = list(part.coords); touches = [path.distance(Point(p[e])) <= NEAR + .4 for e in (0, -1)]
+            p = list(part.coords); touches = [nearest_to(p[e]) if nearest_to(p[e]).distance(Point(p[e])) <= NEAR + .4 else None for e in (0, -1)]
             middle = part.length / 2
             # iki ucu da bağlanan kısa makas ortasından ikiye ayrılıp birleştirilir
             head = list(substring(part, 0, middle).coords); tail = list(substring(part, middle, part.length).coords)
-            if touches[0]: head = switch(LineString(p[::-1]), path)[::-1]; head = list(substring(LineString(head), 0, LineString(head).project(Point(tail[0]))).coords)
-            if touches[1]: tail = switch(LineString(p), path); tail = list(substring(LineString(tail), LineString(tail).project(Point(head[-1])), LineString(tail).length).coords)
+            if touches[0]: head = switch(LineString(p[::-1]), touches[0])[::-1]; head = list(substring(LineString(head), 0, LineString(head).project(Point(tail[0]))).coords)
+            if touches[1]: tail = switch(LineString(p), touches[1]); tail = list(substring(LineString(tail), LineString(tail).project(Point(head[-1])), LineString(tail).length).coords)
             out.append(head + tail[1:])
     return out
 
@@ -127,6 +135,10 @@ def build_lanes(arcs, zone, trackbed, under, smooth):
         if not parts: continue
         line = max(parts, key=lambda l: l.length)
         if line.length < 160: continue
+        # rayın üstünde başlayan şeritte arabaya dur diyecek yer yoktur; şerit rayı geçince başlar
+        first = next(iter(spans(line, [0], surface)), None)
+        if first and first[0] < 22: line = substring(line, min(line.length - 1, first[1] + 8), line.length)
+        if line.length < 160: continue
         q = smooth(list(line.coords), 4.0)
         if any(math.dist(q[0], o["p"][0]) < 4 and math.dist(q[-1], o["p"][-1]) < 4 and abs(line.length - o["l"]) < 8 for o in out): continue
         out.append(dict(l=line.length, p=q, y=[depth_at(p, under) for p in q], last=chain[-1]["id"]))
@@ -145,12 +157,21 @@ def spans(line, y, area, step=1.5):
     return out
 
 
-def traffic_net(lanes, trackbed, solid):
+ROOM = 9  # iki ray arasında bekleyen arabaya gereken yer, metre
+
+
+def long_shared(line, a, b, rails):
+    """Uzun ortak kesimde kavşak, tramvay daha yaklaşırken kapanır ki içerideki arabalar çıkabilsin."""
+    near = [g for g in lines(rails.intersection(substring(line, a, b).buffer(45)))]
+    return [g.interpolate(d) for g in near for d in range(0, int(g.length) + 1, 9)]
+
+
+def traffic_net(lanes, trackbed, solid, rails):
     """Kavşaklar ve durma çizgileri. Her şerit için [durma, çıkış, kavşak, faz, raydan geçer mi, direk x, z]."""
     hits = []; near_track = trackbed.buffer(.5); [prepare(g) for g in (trackbed, solid, near_track)]
     for i, lane in enumerate(lanes):
         line = LineString(lane["p"])
-        for a, b in spans(line, lane["y"], trackbed): hits.append(dict(l=i, a=a, b=b, tram=True, p=line.interpolate((a + b) / 2), track=[line.interpolate(a + (b - a) * k / 3) for k in range(4)]))
+        for a, b in spans(line, lane["y"], trackbed): hits.append(dict(l=i, a=a, b=b, tram=True, p=line.interpolate((a + b) / 2), track=[line.interpolate(a + (b - a) * k / 3) for k in range(4)] + (long_shared(line, a, b, rails) if b - a > 40 else [])))
         for j, other in enumerate(lanes):
             if i == j: continue
             o = LineString(other["p"]); cross = line.intersection(o)
@@ -171,8 +192,12 @@ def traffic_net(lanes, trackbed, solid):
             mh = [h for h in n["hits"] if h["l"] == i]
             if mh: mine.append((min(h["a"] for h in mh), max(h["b"] for h in mh), k, any(h["tram"] for h in mh)))
         for a, b, k, tram in sorted(mine):
+            before = lane["x"][-1] if lane["x"] else None
+            if tram and before and before[4] and a - 5.5 - last < ROOM:  # iki ray arasında arabaya yer yok: ikisi tek geçiş sayılır
+                nodes[before[2]]["hits"].append(dict(l=-1, track=[q for h in nodes[k]["hits"] if h["l"] == i for q in h.get("track", [])]))
+                before[1] = round(b + 4, 1); last = b; continue
             stop = max(last + 1, a - 5.5)
-            if stop < 14 or b - a > 90: continue
+            if stop < 14 or b - a > (190 if tram else 90): continue
             ref = nodes[k].setdefault("ref", heading(line, a)); phase = 1 if abs(math.sin(heading(line, a) - ref)) > .7 else 0
             p, u = line.interpolate(stop), heading(line, stop); post = None
             for off in (2.6, 3.4, 4.4, 5.6, -2.6, -3.6):

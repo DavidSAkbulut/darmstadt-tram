@@ -11,7 +11,7 @@ let layouts = null;
 
 export async function loadTram(id) {
   layouts ??= await fetch('models/trams.json').then((r) => { if (!r.ok) throw new Error('models/trams.json yüklenemedi'); return r.json(); });
-  if (!cache.has(id)) cache.set(id, loader.loadAsync(`models/${id}.glb`));
+  if (!cache.has(id)) cache.set(id, loader.loadAsync(`models/${id}.glb`).catch((error) => { cache.delete(id); throw error; }));
   return { scene: (await cache.get(id)).scene, layout: layouts[id] };
 }
 
@@ -58,6 +58,7 @@ export class TramView {
     this.uniforms = { uGrime: { value: textures.grime }, uWet: { value: 0 }, uSnow: { value: 0 } };
     this.group = scene.clone(true);
     this.materials = {};
+    this.isSeen = true;
     this.group.traverse((o) => {
       if (!o.isMesh) return;
       const { name } = o.material;
@@ -127,12 +128,12 @@ export class TramView {
     return beam;
   }
 
-  setDestination(name) {
-    const text = name.toLocaleUpperCase('de');
+  setDestination({ line, name: end }) {
+    const text = end.toLocaleUpperCase('de');
     const led = this.id === 'ST15' ? '#fff4dc' : '#ffa62b';
     const draw = (w, h) => textTexture(w, h, (c) => {
       c.fillStyle = '#060606'; c.fillRect(0, 0, w, h); c.fillStyle = led; c.font = `600 ${h * 0.68}px ${FONT}`; c.textBaseline = 'middle';
-      c.fillText('2', h * 0.3, h * 0.54); c.fillText(text, h * 1.15, h * 0.54, w - h * 1.4);
+      c.fillText(String(line), h * 0.3, h * 0.54); c.fillText(text, h * 1.15, h * 0.54, w - h * 1.4);
       c.fillStyle = 'rgba(0,0,0,.42)'; for (let i = 0; i < w; i += 4) c.fillRect(i, 0, 1, h); for (let i = 0; i < h; i += 4) c.fillRect(0, i, w, 1);
     });
     for (const [name, w, h] of [['dest', 640, 124], ['dest_side', 512, 104]]) {

@@ -2,6 +2,7 @@
 renkli lamba, ortada beyaz tuş takımlı ekran, sağda yuvarlak düğmeli eğik tabla ve kırmızı durdurma düğmesi."""
 import math
 from mathutils import Matrix, Vector
+import fit
 from cab12 import disc
 
 PANEL = -.62   # ana panelin eğimi
@@ -18,12 +19,12 @@ def frames(sp):
     return r, main, right, y, d
 
 
-def furniture(sp, M):
+def furniture(sp, M, nose):
     r, main, right, y, d = frames(sp); f = sp["floor"]
     M.box(main(0, 0, -.06), (1.12, .12, .42), "cab_slate", r)
     M.box(main(0, .225, -.05), (1.16, .16, .05), "cab_slate", r)  # üst kenar siperi
     M.box(main(.13, 0, .003), (.02, .012, .3), "cab_slate", r); M.box(main(0, -.2, .003), (1.1, .012, .02), "cab_slate", r)
-    M.box((-.08, y + .32, d + .2), (1.7, .34, .05), "cab_slate")
+    fit.shelf(M, nose, d + .225, y + .15, .94, "cab_slate")
     M.box((-.08, y + .06, (f + d) / 2 + .02), (1.1, .1, d - f + .1), "cab_slate")
     M.box((-.36, y - .02, d - .12), (.3, .18, .34), "cab_slate")  # göstergenin altındaki çıkıntı
     M.tube(main(-.33, -.01, 0), main(-.33, -.01, .018), .125, "metal", 32); M.tube(main(-.33, .165, 0), main(-.33, .165, .004), .034, "black", 20)

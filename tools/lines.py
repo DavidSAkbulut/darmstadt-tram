@@ -1,0 +1,100 @@
+"""Hatların gerçek raylardan bulunması: yönlü, makastan geri dönmeyen en kısa yol; duraklar yol boyunca sırayla aranır."""
+import heapq, math
+from shapely.geometry import LineString, Point
+from shapely.ops import substring, unary_union
+from streets import along, lines
+
+KEY = lambda p: (round(p[0], 1), round(p[1], 1))
+# Oyun varsayımı: Linie 3 Schloss'ta ters yönde dönebilsin diye doğu rayından halkaya eklenen makas (gerçekte yok)
+CROSSOVER = [(969.3, -97.1), (984.0, -101.2), (994.0, -104.8), (1003.0, -108.9), (1010.6, -112.8)]
+
+# Durakların OSM konumları: ad, enlem, boylam
+HBF, HBF_IN = ("Hauptbahnhof", 49.872787, 8.6314419), ("Hauptbahnhof", 49.8723859, 8.6316268)
+BA_IN, BA_OUT = ("Berliner Allee", 49.8707807, 8.6364571), ("Berliner Allee", 49.8707021, 8.6356343)
+RN_IN, RN_OUT = ("Rhein-/Neckarstraße", 49.871807, 8.6438893), ("Rhein-/Neckarstraße", 49.8717361, 8.6431674)
+RN_SOUTH, RN_NORTH = ("Rhein-/Neckarstraße", 49.8711916, 8.6448637), ("Rhein-/Neckarstraße", 49.8715546, 8.6446848)
+LP_2, LP_6 = ("Luisenplatz", 49.8728216, 8.6517732), ("Luisenplatz", 49.872743, 8.6506364)
+SCHLOSS_W, SCHLOSS_E = ("Schloss", 49.8728254, 8.6546518), ("Schloss", 49.8728101, 8.6551375)
+LINE3_OUT = [HBF, ("Kirschenallee", 49.874799, 8.6357307), ("Kasinostraße", 49.8749859, 8.6430482), ("Klinikum", 49.8756039, 8.6474576), ("Willy-Brandt-Platz", 49.8760399, 8.6503556), ("Luisenplatz", 49.8729095, 8.6517153)]
+LINE3_BACK = [("Luisenplatz", 49.8731327, 8.6514248), ("Willy-Brandt-Platz", 49.8760425, 8.6500388), ("Klinikum", 49.8755487, 8.6468343), ("Kasinostraße", 49.87512, 8.6437984), ("Kirschenallee", 49.8748657, 8.6351094), HBF]
+LINE1 = [RN_NORTH, RN_OUT, BA_OUT, HBF_IN, HBF, BA_IN, RN_IN, RN_SOUTH]
+LINE9 = [("TZ Rhein Main", 49.8698236, 8.6280484), BA_IN, RN_IN, LP_2, SCHLOSS_W, LP_6, RN_OUT, BA_OUT, ("TZ Rhein Main", 49.8697637, 8.6274144)]
+
+
+def network(ways):
+    """ways: (noktalar, tek yön mü)"""
+    adj = {}
+    for pts, is_one in ways:
+        g = [KEY(p) for p in pts]
+        for a, b in zip(g, g[1:]):
+            adj.setdefault(a, []).append(b); adj.setdefault(b, [])
+            if not is_one: adj[b].append(a)
+    return adj
+
+
+def leg(adj, state, goal, max_turn):
+    """state = (düğüm, önceki düğüm); hedefe ilk varışa kadar gidilir."""
+    pq = [(0, state, None)]; prev = {}
+    while pq:
+        c, (u, f), before = heapq.heappop(pq)
+        if (u, f) in prev: continue
+        prev[(u, f)] = before
+        if u == goal and before is not None:
+            out, k = [], (u, f)
+            while k: out.append(k); k = prev[k]
+            return out[::-1]
+        for v in adj.get(u, []):
+            if v == f: continue
+            if f:
+                d = math.atan2(v[1] - u[1], v[0] - u[0]) - math.atan2(u[1] - f[1], u[0] - f[0])
+                if abs((d + math.pi) % (2 * math.pi) - math.pi) > max_turn: continue
+            heapq.heappush(pq, (c + math.dist(u, v), (v, u), (u, f)))
+    raise RuntimeError(f"yol yok: {state[0]} -> {goal}")
+
+
+def through(adj, points, max_turn=.75):
+    """Verilen noktalardan sırayla geçen yol; yön bir bacaktan ötekine korunur."""
+    node = lambda p: min(adj, key=lambda q: math.dist(p, q)); at = (node(points[0]), None); out = [at[0]]
+    for p in points[1:]:
+        path = leg(adj, at, node(p), max_turn); out += [q for q, _ in path[1:]]; at = path[-1]
+    return out
+
+
+def inside(pts, frame):
+    """Yolun, çerçeveye ilk girdiği yerden son çıktığı yere kadarki kısmı"""
+    ls = LineString(pts); hits = [ls.project(Point(c)) for g in getattr(ls.intersection(frame.exterior), "geoms", [ls.intersection(frame.exterior)]) for c in g.coords]
+    return list(substring(ls, min(hits), max(hits)).coords)
+
+
+def closed(ring, before, after):
+    """Başladığı durakta biten halka: durağın gerisi ve ilerisi halkanın öteki ucundan tamamlanır."""
+    ls = LineString(ring); return list(substring(ls, ls.length - before, ls.length).coords)[:-1] + ring + list(substring(ls, 0, after).coords)[1:]
+
+
+def place(pts, stops, project):
+    """Durakların yol üstündeki yeri; hat kendi üstünden geçtiği için her durak bir öncekinden sonra aranır."""
+    ls, s, out = LineString(pts), 0.0, []
+    for name, lat, lon in stops:
+        q = Point(project({"lat": lat, "lon": lon}))
+        while s < ls.length and ls.interpolate(s).distance(q) > 6: s += 2
+        if s >= ls.length: raise RuntimeError(f"durak yolun üstünde değil: {name}")
+        s = s + substring(ls, s, min(ls.length, s + 24)).project(q); out.append((name, s)); s += 40
+    return out
+
+
+def on_schedule(lines3, project, smooth, pays=(90, 60, 130, 110)):
+    """Linie 3'ün üç seferi: gidiş, dönüş ve tam tur"""
+    whole, stops = lines3; at = [s for _, s in place(whole, stops, project)]; ls = LineString(whole); k = len(LINE3_OUT); a, b, c, d = pays
+    cut = lambda lo, hi: smooth(list(substring(ls, max(0, lo), min(ls.length, hi)).coords))
+    return {"3out": (cut(at[0] - a, at[k] + c), stops[:k + 1]), "3back": (cut(at[k] - d, at[-1] + b), stops[k:]), "3round": (cut(at[0] - a, at[-1] + b), stops)}
+
+
+def lap(pts, stops, lead=20):
+    """Tam turun bir kez döşenecek kısmı; turun başı ile sonu aynı raydır."""
+    first, last = stops[0]["s"], stops[-1]["s"]; return list(substring(LineString(pts), lead, lead + last - first).coords)
+
+
+def fresh(path, others, gap=.08):
+    """Başka hatla ortak olmayan ray parçaları; ortak ray iki kez döşenmez, kesişen ray kesilmez."""
+    line = LineString(path); wide = unary_union([LineString(o).buffer(gap) for o in others])
+    return [list(g.coords) for g in lines(line.difference(along(line, wide, 4).buffer(.01))) if g.length > 8]  # daha kısası, ortak rayda iki yumuşatmanın farkıdır

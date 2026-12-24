@@ -63,7 +63,7 @@ test('Dönüş yolu Schloss ile Luisenplatz arasında gidiş rayını kullanmaz'
   assert.ok(shared < 10, `${shared} m karşı yönün rayında`); // makas kesişimi birkaç metre sürer
 });
 
-for (const direction of ['out', 'back', 'round']) {
+for (const direction of ['out', 'back', 'round', '3round', '1', '9']) {
   test(`${direction}: hiçbir araç tramvaya çarpmaz, trafik kilitlenmez`, () => {
     const path = paths[direction];
     let trip = newTrip(direction);

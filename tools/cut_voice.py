@@ -1,9 +1,13 @@
-"""Tek kayıttaki sekiz anonsu sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3>
+"""Tek kayıttaki anonsları sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3> [2|3]
 Kayıt: elevenlabs.io, ses "Emily E.- Announcements & IVR", Multilingual v2."""
 import re, subprocess, sys
 from pathlib import Path
 
-NAMES = ["welcome_schloss", "welcome_hauptbahnhof", "next_berliner", "next_rhein", "next_luisen", "next_schloss", "last_schloss", "last_hauptbahnhof"]
+LINES = {
+    "2": ["welcome_schloss", "welcome_hauptbahnhof", "next_berliner", "next_rhein", "next_luisen", "next_schloss", "last_schloss", "last_hauptbahnhof"],
+    "3": ["welcome3_schloss", "welcome3_hauptbahnhof", "next_kirschen", "next_kasino", "next_klinikum", "next_brandt"],
+}
+NAMES = LINES[sys.argv[2] if len(sys.argv) > 2 else "2"]
 OUT = Path(__file__).resolve().parents[1] / "sounds/voice"
 source = sys.argv[1]
 

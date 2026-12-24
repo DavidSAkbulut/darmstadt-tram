@@ -4,13 +4,16 @@ import { DOOR_WARNING } from './sim/trip.js';
 // Bir kayıt yüklenemezse üretilen ses ya da tarayıcının Almanca sesi devreye girer.
 const SAMPLES = ['bell', 'door_open', 'door_close', 'brake', 'pass', 'arrive', 'ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
 const LOOPS = ['ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
-const VOICES = ['welcome_schloss', 'welcome_hauptbahnhof', 'next_berliner', 'next_rhein', 'next_luisen', 'next_schloss', 'last_schloss', 'last_hauptbahnhof'];
-const VOICE_OF = { 'Berliner Allee': 'next_berliner', 'Rhein-/Neckarstraße': 'next_rhein', Luisenplatz: 'next_luisen', Schloss: 'next_schloss' };
+const VOICES = ['welcome_schloss', 'welcome_hauptbahnhof', 'next_berliner', 'next_rhein', 'next_luisen', 'next_schloss', 'last_schloss', 'last_hauptbahnhof',
+  'welcome3_schloss', 'welcome3_hauptbahnhof', 'next_kirschen', 'next_kasino', 'next_klinikum', 'next_brandt'];
+const VOICE_OF = { 'Berliner Allee': 'next_berliner', 'Rhein-/Neckarstraße': 'next_rhein', Luisenplatz: 'next_luisen', Schloss: 'next_schloss',
+  Kirschenallee: 'next_kirschen', 'Kasinostraße': 'next_kasino', Klinikum: 'next_klinikum', 'Willy-Brandt-Platz': 'next_brandt' };
 const WARNING = { tone: 2140, gap: 0.27, count: 8 }; // kayıt yüklenemezse çalan uyarı
 const LOOP = [0.1, 0.4]; // döngü kaydının başındaki ve sonundaki pay, saniye
 
 // Anonsun kaydı ve yazısı
-export const welcome = (terminal) => ({ clip: `welcome_${terminal.toLowerCase()}`, text: `Willkommen in der Linie 2, Richtung ${terminal}.` });
+const WELCOME = { 2: 'welcome', 3: 'welcome3' };
+export const welcome = (terminal, line = '2') => ({ clip: `${WELCOME[line]}_${terminal.toLowerCase()}`, text: `Willkommen in der Linie ${line}, Richtung ${terminal}.` });
 export const nextStop = (name, isLast) => (isLast
   ? { clip: `last_${name.toLowerCase()}`, text: `Nächste Haltestelle: ${name}. Endstation. Bitte alle aussteigen.` }
   : { clip: VOICE_OF[name], text: `Nächste Haltestelle: ${name}.` });

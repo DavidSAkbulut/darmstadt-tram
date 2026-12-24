@@ -1,6 +1,6 @@
 # Darmstadt Tram
 
-Drive line 2 from Darmstadt Hauptbahnhof to the Schloss, in the browser. No install, no build step.
+Drive line 2 or 3 from Darmstadt Hauptbahnhof to the Schloss, in the browser. No install, no build step.
 
 **[Website](https://davidsakbulut.github.io/darmstadt-tram/)** · **[Play](https://davidsakbulut.github.io/darmstadt-tram/play.html)** · German, English, Turkish
 
@@ -9,11 +9,14 @@ Drive line 2 from Darmstadt Hauptbahnhof to the Schloss, in the browser. No inst
 ## What is in it
 
 - Four trams with their own length, weight, power and door times: ST12, ST13, ST14 and ST15.
-- The real track from OpenStreetMap: Hauptbahnhof, Berliner Allee, Rhein-/Neckarstraße, Luisenplatz, Schloss. The tram turns on the track loop at the Schloss. Drive one way or the full round trip (4.2 km).
+- The real track from OpenStreetMap. Drive one way or the full round trip.
+  - Line 2: Hauptbahnhof, Berliner Allee, Rhein-/Neckarstraße, Luisenplatz, Schloss.
+  - Line 3: Hauptbahnhof, Kirschenallee, Kasinostraße, Klinikum, Willy-Brandt-Platz, Luisenplatz, Schloss. It runs the loops at both ends the other way round. For that the game adds one switch east of the Schloss that OpenStreetMap does not show.
+- Lines 1 and 9 cross the map with their own trams, towards Eberstadt and Griesheim.
 - Day, blue hour or night; clear, fog, rain or snow. Wet and snowy rails lengthen the braking distance.
 - Tram signals, speed boards, passengers, traffic, a timetable and a score out of 100.
 - An autopilot if you would rather watch.
-- A second tram on the line: wait behind it. Hitting it or a car follows the laws of momentum and costs 20 points.
+- Other trams on the track: wait behind them. Hitting one or a car follows the laws of momentum and costs 20 points.
 
 ## Controls
 

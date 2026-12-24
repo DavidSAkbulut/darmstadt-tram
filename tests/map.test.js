@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Path } from '../js/sim/path.js';
+import { WHOLE_ROUTES } from '../js/sim/lines.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url)));
 const map = read('data/map.json');
 
 test('Ayrılan raylar güzergâha teğet bağlanır, kırık kalmaz', () => {
-  const path = new Path(map.routes.round.pts);
-  const samples = Array.from({ length: Math.floor(path.length * 2) }, (_, i) => path.at(i / 2));
+  const samples = WHOLE_ROUTES.map((k) => new Path(map.routes[k].pts)).flatMap((path) => Array.from({ length: Math.floor(path.length * 2) }, (_, i) => path.at(i / 2)));
   let joints = 0;
   for (const line of map.tracks.slice(1)) {
     for (const [tip, before] of [[line[0], line[1]], [line.at(-1), line.at(-2)]]) {

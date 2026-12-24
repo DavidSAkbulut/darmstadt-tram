@@ -64,7 +64,7 @@ test('Duran araç yokuşta geri kaymaz ve durum değiştirilmez', () => {
 });
 
 test('Hız sınırları virajdan hesaplanır, araç arkası çıkana kadar sürer', () => {
-  for (const d of ['out', 'back', 'round']) {
+  for (const d of ['out', 'back', 'round', '3out', '3back', '3round']) {
     const path = new Path(map.routes[d].pts);
     const limits = buildLimits(path, zonesFor(map.routes[d]));
     assert.equal(limits[0].from, 0);
@@ -173,7 +173,7 @@ test('Eğim Hbf → Luisenplatz yönünde yokuş yukarıdır', () => {
   assert.equal(gradeAt([[0, 1], [10, 2]], 50), 0);
 });
 
-for (const direction of ['out', 'back', 'round']) {
+for (const direction of ['out', 'back', 'round', '3out', '3back', '3round']) {
   for (const id of VEHICLE_IDS) {
     test(`Tam sefer ${direction} ${id}: bütün duraklar, ihlalsiz, tarifeye yakın`, () => {
       const { trip, path } = setup(direction, id, 11, id === 'ST13');

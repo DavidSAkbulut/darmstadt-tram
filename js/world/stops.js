@@ -1,3 +1,4 @@
+import { WHOLE_ROUTES } from '../sim/lines.js';
 import * as THREE from 'three';
 import { FONT, textTexture } from './text.js';
 import { Parts } from './parts.js';
@@ -90,12 +91,15 @@ function openRoof(parts, m, [ring, height]) {
   ring.forEach(([x, z]) => { if (last && Math.hypot(x - last[0], z - last[1]) < 3.5) return; last = [x, z]; parts.tube(m.post, 0.07, height - 0.1, x, 0, z); });
 }
 
+const SAME = 14; // metre; perona bu kadar yakın peron aynıdır
+
 // Durak direğinin beyaz alanındaki ad levhası
-const nameTexture = (name) => textTexture(512, 192, (c, w, h) => {
+const nameTexture = (name, lines) => textTexture(512, 192, (c, w, h) => {
   c.fillStyle = '#e8e8e8'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle';
   c.fillStyle = '#1e283a'; c.font = `700 70px ${FONT}`; c.fillText(name, 14, 58, w - 28);
-  c.fillStyle = '#e8a412'; c.fillRect(14, 112, 74, 62); c.fillStyle = '#1e283a'; c.font = `700 54px ${FONT}`; c.textAlign = 'center'; c.fillText('2', 51, 145);
-  c.textAlign = 'left'; c.font = `500 34px ${FONT}`; c.fillText('Straßenbahn', 106, 145);
+  c.font = `700 54px ${FONT}`; c.textAlign = 'center';
+  lines.forEach((n, i) => { c.fillStyle = '#e8a412'; c.fillRect(14 + i * 84, 112, 74, 62); c.fillStyle = '#1e283a'; c.fillText(String(n), 51 + i * 84, 145); });
+  c.textAlign = 'left'; c.font = `500 34px ${FONT}`; c.fillText('Straßenbahn', 22 + lines.length * 84, 145, w - 34 - lines.length * 84);
 });
 
 const lit = (map, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.4, side });
@@ -106,7 +110,7 @@ function stele(stop, path, models, face, glow) {
   const body = new THREE.Mesh(models.stop.meshes.stele.geometry, face);
   body.castShadow = true;
   g.add(body);
-  const label = lit(nameTexture(stop.name));
+  const label = lit(nameTexture(stop.name, stop.lines));
   for (const turn of [0, Math.PI]) {
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(...LABEL.size).translate(0, LABEL.y, LABEL.z), label);
     plate.rotation.y = turn;
@@ -133,7 +137,17 @@ export const place = (object, path, s, off, y = 0) => {
   return object;
 };
 
-export function buildStops(map, path, models) {
+// Aynı perona gelen hatlar tek durakta toplanır; tur, kalkış peronunda bittiği için o da bir kez kurulur.
+function platformsOf(map, paths) {
+  const all = WHOLE_ROUTES.flatMap((key) => map.routes[key].stops.filter((s) => s.a !== undefined).map((s) => ({ ...s, path: paths[key], line: map.routes[key].line, at: paths[key].at((s.a + s.b) / 2) })));
+  return all.reduce((list, s) => {
+    const k = list.findIndex((o) => o.name === s.name && Math.hypot(o.at.x - s.at.x, o.at.z - s.at.z) < SAME && o.at.dx * s.at.dx + o.at.dz * s.at.dz > 0);
+    if (k < 0) return [...list, { ...s, lines: [s.line] }];
+    return list.map((o, i) => (i === k ? { ...o, lines: [...new Set([...o.lines, s.line])].sort((a, b) => a - b) } : o));
+  }, []);
+}
+
+export function buildStops(map, paths, models) {
   const group = new THREE.Group();
   const [parts, m, glow] = [new Parts(), materials(), []];
   let boxes = 0;
@@ -143,10 +157,8 @@ export function buildStops(map, path, models) {
   m.tints.forEach((t) => t.emissive.copy(t.color));
   const face = lit(models.stop.maps.stop, THREE.DoubleSide);
   glow.push(face);
-  map.routes.round.stops.forEach((stop, i, all) => {
-    if (stop.a === undefined) return;
-    // Tur, kalkış peronunda biter; aynı peron iki kez döşenmez
-    if (i > 0 && i === all.length - 1) return;
+  platformsOf(map, paths).forEach((stop) => {
+    const { path } = stop;
     if (stop.name === 'Rhein-/Neckarstraße') stripes(parts, m, path, stop, BASE);
     const middle = (stop.a + stop.b) / 2;
     const { position: p } = beside(path, middle, 3.4);

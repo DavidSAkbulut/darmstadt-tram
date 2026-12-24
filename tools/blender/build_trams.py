@@ -7,7 +7,7 @@ import bpy, bmesh
 from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).parent))
 from tram_specs import SPECS, COLORS, seat_places, seat_rows
-import cab12, cab13, classic, tina
+import cab12, cab13, cab15, classic, fit, tina
 
 ROOT = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -46,7 +46,7 @@ def material(name, extra=None):
 
 class Mesh:
     """Yüzleri malzeme adıyla toplayan küçük yardımcı."""
-    def __init__(self, worn=False): self.v, self.f, self.m, self.uv, self.worn = [], [], [], {}, worn
+    def __init__(self, worn=False): self.v, self.f, self.m, self.uv, self.worn, self.plain = [], [], [], {}, worn, set()  # plain: kenarı aşınmayan yüzler
     def quad(self, pts, mat, uv=None):
         i = len(self.v); self.v += [tuple(p) for p in pts]; self.f.append(tuple(range(i, i + len(pts)))); self.m.append(mat)
         if uv: self.uv[len(self.f) - 1] = uv
@@ -81,6 +81,9 @@ class Mesh:
             at, size = me.uv_layers.new(name="At"), me.uv_layers.new(name="Size")
             for p in me.polygons:
                 q = [Vector(self.v[me.loops[li].vertex_index]) for li in p.loop_indices]
+                if p.index in self.plain:
+                    for li in p.loop_indices: at.data[li].uv = (5, 1 - 5); size.data[li].uv = (10, 1 - 10)
+                    continue
                 if len(q) != 4: continue
                 w, h = (q[1] - q[0]).length, (q[2] - q[1]).length
                 for li, (u, v) in zip(p.loop_indices, ((0, 0), (w, 0), (w, h), (0, h))): at.data[li].uv = (u, 1 - v); size.data[li].uv = (w, 1 - h)
@@ -274,20 +277,14 @@ def cab(sp, root):
     """Sürücü yeri: konsol, kumanda kolu, göstergeler, koltuk. eye = (x, burundan uzaklık, z)"""
     ex, ey, ez = sp["eye"]; d = sp["desk"]; M = Mesh(True); R = Matrix.Rotation
     y = -(ey - 0.78)  # konsolun ortası
-    slit = sp["lights"] == "slit"; nose = tip(sp, width, 0, False, .06); front = nose.point(0, d).y - .03; f = sp["floor"]
+    slit = sp["lights"] == "slit"; nose = tip(sp, width, 0, False, .06); f = sp["floor"]
     is_classic = sp["dash"] == "analog"
     is_mixed = sp["dash"] == "mixed"
     if is_classic: cab12.furniture(sp, M)
-    elif is_mixed: cab13.furniture(sp, M)
+    elif is_mixed: cab13.furniture(sp, M, nose)
     else:
-        M.box((0, (y + front) / 2 + .1, d - 0.05), (1.5, abs(front - y) + .1, 0.05), "cab_dark")
-        M.box((0, y, d - 0.08), (1.75, 0.42, 0.06), "cab_desk", R(0.12, 3, "X"))
-        for s in (-1, 1): M.box((s * 0.78, y - 0.36, d - 0.1), (0.32, 0.62, 0.06), "cab_desk", R(s * 0.06, 3, "Y"))
-        M.box((0, y + 0.1, (d + sp["floor"]) / 2 - .08), (1.7, 0.3, d - sp["floor"] - .1), "cab_dark")
-        M.box((0, y + 0.2, d + 0.07), (1.3, 0.1, 0.27), "cab_dark", R(-0.38, 3, "X"))
-        for i, c in enumerate(("red", "pole", "metal", "metal", "white", "blue", "metal", "orange")):
-            M.tube((-0.52 + i * 0.075 + (0.42 if i > 3 else 0), y - 0.08, d - 0.055), (-0.52 + i * 0.075 + (0.42 if i > 3 else 0), y - 0.085, d - 0.03), 0.018, c, 12)
-        M.tube((0.82, y - 0.2, d - 0.08), (0.82, y - 0.2, d - 0.02), 0.045, "pole", 14); M.tube((0.82, y - 0.2, d - 0.02), (0.82, y - 0.2, d + 0.015), 0.034, "red", 14)
+        cab15.furniture(sp, M, nose)
+    fit.inside(M, nose)
     # kapalı döşeme: burnun iç yüzeyinden bölmeye kadar; sürücünün ayağı yere bassın diye yolcu bölümünden yüksektir
     f0, f = f, max(f, round(ez - SOLE, 3))
     if f > f0:
@@ -315,12 +312,10 @@ def cab(sp, root):
     a = ez - .52
     M.box((-.34, -(ey + .1), a - .03), (.09, .44, .05), "black"); M.box((-.34, -(ey + .3), a - .2), (.05, .06, .36), "cab_dark"); M.tube((-.34, -(ey - .15), a - .01), (-.34, -(ey - .16), a + .05), .012, "metal", 8); M.tube((-.34, -(ey - .16), a + .045), (-.34, -(ey - .16), a + .085), .022, "black", 10)
     M.build("desk", root)
-    tilt = R(-0.38, 3, "X")
     if is_classic: cab12.screens(root, Mesh, plane, material)
     elif is_mixed: cab13.screens(sp, root, Mesh, plane, material)
     else:
-        layout = [(-0.36, 0.44, 0.24), (0.14, 0.44, 0.24), (0.55, 0.24, 0.24)]
-        for i, (x, w, h) in enumerate(layout): plane(f"screen{i}", root, (x, y + 0.143, d + 0.08), w, h, tilt, f"screen{i}")
+        cab15.screens(root, plane, y, d)
     K = Mesh(); K.tube((-0.78, y - 0.3, d - 0.08), (-0.78, y - 0.3, d + 0.09), 0.014, "metal", 8); K.tube((-0.84, y - 0.3, d + 0.1), (-0.72, y - 0.3, d + 0.1), 0.026, "black", 12)
     K.build("lever", root, (-0.78, y - 0.3, d - 0.1))
     M = Mesh(True); M.box((-0.78, y - 0.3, d - 0.065), (0.1, 0.34, 0.02), "black"); M.build("lever_base", root)

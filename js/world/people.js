@@ -87,9 +87,9 @@ export class People {
       sit: SITTERS.map((i) => new Pool(people[`sit${i}`], this.inside, LIMIT.sit, this.group, false)),
       stand: range(STANDING).map((i) => new Pool(models.waiting.meshes[`waiting${i}`], scan, LIMIT.stand, this.group, true)),
     };
-    this.driver = new Pool(people.driver, this.inside, 4, this.group, false);
+    this.driver = new Pool(people.driver, this.inside, 6, this.group, false);
     this.tints = TINTS.map((c) => new THREE.Color(c));
-    this.bystanders = map.routes.round.stops.flatMap((stop, k) => this.waitersFor(stop, k, paths.round));
+    this.bystanders = ['round', '3round'].flatMap((key, n) => map.routes[key].stops.flatMap((stop, k) => this.waitersFor(stop, k + n * 40, paths[key])));
     this.places = new Map();
     this.crowd = emptyCrowd();
     this.poise = new Map();
@@ -127,7 +127,7 @@ export class People {
     this.stroll(this.walked);
     this.bystanders.forEach((b) => this.put('stand', b.look, b.x, b.y, b.z, b.yaw, b.size, null, 0));
     this.platform(runners[0], dt);
-    runners.filter((r) => r.view.group.visible).forEach((r) => this.passengers(r));
+    runners.filter((r) => r.view.isSeen).forEach((r) => this.passengers(r));
     this.drivers(runners);
     Object.values(this.pools).flat().forEach((pool) => pool.flush());
     this.driver.flush();
@@ -180,7 +180,7 @@ export class People {
   // Kabin kamerasında oyuncu sürücünün yerindedir; o araçta sürücü çizilmez.
   drivers(runners) {
     const [down, back] = DRIVER_SEAT;
-    runners.filter((r) => r.view.group.visible && !r.view.inCab).forEach(({ view }) => {
+    runners.filter((r) => r.view.isSeen && !r.view.inCab).forEach(({ view }) => {
       const at = view.eye.localToWorld(this.temp.p.set(0, -down, back));
       const { m, q, k } = this.temp;
       this.driver.put(m.compose(at, q.setFromAxisAngle(UP, view.modules[0].node.rotation.y), k.setScalar(1)), null, this.tints[0]);

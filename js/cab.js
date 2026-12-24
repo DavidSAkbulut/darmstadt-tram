@@ -36,7 +36,7 @@ const delay = (s) => `${s.delta > 0 ? '+' : '−'}${clock(Math.abs(s.delta))}`;
 function tripScreen(screen, s) {
   const c = begin(screen, '#0a1a12'); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   const row = (label, value, y, color = '#d9ffe4') => { c.fillStyle = '#6fae86'; c.font = `500 22px ${FONT}`; c.fillText(label, 22, y - 34); c.fillStyle = color; c.font = `600 38px ${FONT}`; c.fillText(value, 22, y, W - 44); };
-  row('Linie 2 · nächste Haltestelle', s.next, 76); row('Entfernung', `${Math.max(0, Math.round(s.distance))} m`, 164);
+  row(`Linie ${s.line} · nächste Haltestelle`, s.next, 76); row('Entfernung', `${Math.max(0, Math.round(s.distance))} m`, 164);
   row('Fahrplan', delay(s), 252, Math.abs(s.delta) < 45 ? '#d9ffe4' : '#ffd05a');
 }
 
@@ -44,7 +44,7 @@ function tripScreen(screen, s) {
 function terminalScreen(screen, s) {
   const c = begin(screen, '#7f8d86'); c.textAlign = 'left'; c.textBaseline = 'middle';
   c.fillStyle = '#17242c'; c.font = `700 46px ${FONT}`; c.fillText(delay(s), 14, 42);
-  c.font = `500 26px ${FONT}`; c.fillText('Linie 2', 14, 92); c.fillText(`${Math.max(0, Math.round(s.distance))} m`, 14, 130);
+  c.font = `500 26px ${FONT}`; c.fillText(`Linie ${s.line}`, 14, 92); c.fillText(`${Math.max(0, Math.round(s.distance))} m`, 14, 130);
   for (let i = 0; i < 4; i++) c.fillRect(18 + i * 13, 214 - i * 9, 9, 12 + i * 9);
   const from = Math.max(0, Math.min(s.progress.length - 5, s.nextIndex - 1));
   s.progress.slice(from, from + 5).forEach((stop, i) => {

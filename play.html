@@ -18,7 +18,7 @@
 
 <main id="menu" class="sheet">
   <header>
-    <p class="route"><b>2</b> Hauptbahnhof – Schloss</p>
+    <p class="route"><b id="menu-line">2</b> Hauptbahnhof – Schloss</p>
     <h1 data-t="title">Darmstadt Tram</h1>
   </header>
   <fieldset class="vehicles">
@@ -30,6 +30,9 @@
   </fieldset>
   <p id="maker"></p>
   <dl id="facts"></dl>
+  <fieldset class="seg"><legend data-t="line">Line</legend>
+    <label><input type="radio" name="line" value="2"><span>Linie 2: Berliner Allee</span></label>
+    <label><input type="radio" name="line" value="3"><span>Linie 3: Klinikum</span></label></fieldset>
   <fieldset class="seg"><legend data-t="direction">Direction</legend>
     <label><input type="radio" name="direction" value="out"><span>Hbf → Schloss</span></label>
     <label><input type="radio" name="direction" value="back"><span>Schloss → Hbf</span></label>

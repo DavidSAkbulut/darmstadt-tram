@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Path } from './sim/path.js';
+import { WHOLE_ROUTES } from './sim/lines.js';
 import { buildGround, GroundMirror, groundUniforms } from './world/ground.js';
 import { buildCity } from './world/city.js';
 import { buildTrack } from './world/track.js';
@@ -39,7 +40,7 @@ export class World {
     this.city = buildCity(map, textures);
     this.landmarks = buildLandmarks(map);
     this.track = buildTrack(map, textures, this.paths, models);
-    const near = map.routes.round.pts.filter((_, i) => i % 3 === 0);
+    const near = WHOLE_ROUTES.flatMap((k) => map.routes[k].pts.filter((_, i) => i % 3 === 0));
     this.props = buildProps(map, (x, z) => near.every(([a, b]) => Math.hypot(a - x, b - z) > 2.6), models);
     this.traffic = new Traffic(map, 0.42, models);
     this.people = new People(map, this.paths, models);
