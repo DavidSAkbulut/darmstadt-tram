@@ -1,0 +1,349 @@
+"""OpenStreetMap ham verisini (tools/raw) oyun haritasına (data/map.json) çevirir.
+Koordinatlar metre: x = doğu, z = güney. Zemin katmanları birbirini kesmez, böylece titreme olmaz."""
+import json, math, re, sys
+from pathlib import Path
+from shapely.geometry import Polygon, LineString, Point, box, MultiPolygon
+from shapely.ops import unary_union, polygonize, linemerge
+from shapely.strtree import STRtree
+sys.stdout.reconfigure(encoding="utf8")
+HERE = Path(__file__).parent
+RAW = HERE / "raw"
+LAT0, LON0 = 49.8720, 8.6420
+KX, KY = 111320 * math.cos(math.radians(LAT0)), 111200
+area = json.loads((RAW / "area.json").read_text("utf8"))["elements"]
+rels = json.loads((RAW / "routes.json").read_text("utf8"))["elements"]
+nodes = {e["id"]: e for e in area if e["type"] == "node"}
+ways = {e["id"]: e for e in area if e["type"] == "way"}
+P = lambda g: ((g["lon"] - LON0) * KX, -(g["lat"] - LAT0) * KY)
+line = lambda w: [P(g) for g in w["geometry"] if g]
+tag = lambda e, k, d=None: e.get("tags", {}).get(k, d)
+
+def num(s, d=None):
+    m = re.search(r"-?\d+(\.\d+)?", str(s or ""))
+    return float(m.group()) if m else d
+
+# ---------------------------------------------------------------- hat ekseni
+def chain(rel_id):
+    rel = next(r for r in rels if r["id"] == rel_id)
+    pts = []
+    for m in rel["members"]:
+        if m["type"] != "way" or m["role"] or m["ref"] not in ways: continue
+        g = line(ways[m["ref"]])
+        if tag(ways[m["ref"]], "railway") != "tram": continue
+        if not pts: pts = g; continue
+        d = lambda a, b: math.dist(a, b)
+        if len(pts) == len(g) == 0: continue
+        if d(pts[-1], g[0]) < 1: pts = pts + g[1:]
+        elif d(pts[-1], g[-1]) < 1: pts = pts + g[::-1][1:]
+        elif d(pts[0], g[0]) < 1: pts = pts[::-1] + g[1:]
+        elif d(pts[0], g[-1]) < 1: pts = pts[::-1] + g[::-1][1:]
+        else: break
+    return pts
+
+def smooth(pts, step=1.0):
+    """Eşit aralıklı örnekle, sonra kayan ortalamayla OSM köşelerini yumuşat."""
+    ls = LineString(pts); n = int(ls.length / step)
+    p = [ls.interpolate(i * ls.length / n).coords[0] for i in range(n + 1)]
+    for _ in range(3):
+        k = 4; q = []
+        for i in range(len(p)):
+            r = min(k, i, len(p) - 1 - i)
+            s = p[i - r:i + r + 1]; q.append((sum(a[0] for a in s) / len(s), sum(a[1] for a in s) / len(s)))
+        p = q
+    return p
+
+trams = [w for w in ways.values() if tag(w, "railway") == "tram"]
+def walk(start, goal):
+    """Tramvay raylarında en kısa yol (Hauptbahnhof dönüş ilmeği için)."""
+    import heapq
+    key = lambda p: (round(p[0], 1), round(p[1], 1))
+    adj = {}
+    for w in trams:
+        g = line(w)
+        for a, b in zip(g, g[1:]):
+            adj.setdefault(key(a), []).append(key(b))
+            if tag(w, "oneway") != "yes": adj.setdefault(key(b), []).append(key(a))
+    near = lambda p: min(adj, key=lambda q: math.dist(p, q))
+    s, t = near(start), near(goal); pq = [(0, s, None)]; prev = {}
+    while pq:
+        c, u, f = heapq.heappop(pq)
+        if u in prev: continue
+        prev[u] = f
+        if u == t: break
+        for v in adj.get(u, []):
+            if v not in prev: heapq.heappush(pq, (c + math.dist(u, v), v, u))
+    out = [t]
+    while prev.get(out[-1]): out.append(prev[out[-1]])
+    return out[::-1]
+
+out_raw, back_raw = chain(66880), chain(5390307)
+loop = walk(back_raw[-1], out_raw[0])
+print("hat", len(out_raw), LineString(out_raw).length, "dönüş", LineString(back_raw).length, "ilmek", LineString(loop).length if len(loop) > 1 else 0, loop[:1], loop[-1:])
+print("uçlar", out_raw[0], out_raw[-1], back_raw[0], back_raw[-1])
+def turnaround(start, goal, max_turn=0.6):
+    """Luisenplatz'dan çıkıp Schloss bloğunu dolanan gerçek ray halkası. Keskin kırılma yasak: araç makastan geri dönemez."""
+    import heapq
+    key = lambda p: (round(p[0], 1), round(p[1], 1)); adj = {}
+    for w in trams:
+        g = [key(p) for p in line(w)]
+        for a, b in zip(g, g[1:]):
+            adj.setdefault(a, []).append(b); adj.setdefault(b, []) 
+            if tag(w, "oneway") != "yes": adj[b].append(a)
+    near = lambda p: min(adj, key=lambda q: math.dist(p, q)); s, t = near(start), near(goal); pq = [(0, s, None, None)]; prev = {}
+    while pq:
+        c, u, f, before = heapq.heappop(pq)
+        if (u, f) in prev: continue
+        prev[(u, f)] = before
+        if u == t and f:
+            out, k = [], (u, f)
+            while k: out.append(k[0]); k = prev[k]
+            return out[::-1]
+        for v in adj[u]:
+            if v == f: continue
+            if f:
+                d = math.atan2(v[1] - u[1], v[0] - u[0]) - math.atan2(u[1] - f[1], u[0] - f[0])
+                if abs((d + math.pi) % (2 * math.pi) - math.pi) > max_turn: continue
+            heapq.heappush(pq, (c + math.dist(u, v), v, u, (u, f)))
+    raise RuntimeError("dönüş halkası bulunamadı")
+N_ = {"hbf_out": (49.87279, 8.63144), "lp_out": (49.87282, 8.65177), "schloss": (49.87283, 8.65465), "lp_back": (49.87274, 8.65064), "hbf_back": (49.87239, 8.63163)}
+X = {k: P({"lat": a, "lon": o}) for k, (a, o) in N_.items()}
+full_out, full_back = loop[:-1] + out_raw, back_raw + loop[1:]
+idx = lambda pts, p: min(range(len(pts)), key=lambda i: math.dist(pts[i], p))
+ring = turnaround(X["lp_out"], X["lp_back"])
+raw_round = full_out[:idx(full_out, X["lp_out"])] + ring + full_back[idx(full_back, X["lp_back"]) + 1:]
+from shapely.ops import substring
+def locate(ls, p, turn, is_after):
+    """Hat kendi üstüne döndüğü için nokta yalnız Schloss'tan önceki ya da sonraki yarıda aranır."""
+    lo, hi = (turn, ls.length) if is_after else (0, turn)
+    return lo + substring(ls, lo, hi).project(Point(p))
+def cut(pts, a, b):
+    """a durağının `pay` metre gerisinden b durağının `pay` metre ilerisine kadar."""
+    ls = LineString(pts); turn = ls.project(Point(X["schloss"])); at = lambda k: turn if k == "schloss" else locate(ls, X[k], turn, k.endswith("back"))
+    return list(substring(ls, max(0, at(a[0]) - a[1]), min(ls.length, at(b[0]) + b[1])).coords)
+paths = {"round": smooth(cut(raw_round, ("hbf_out", 90), ("hbf_back", 130))), "out": smooth(cut(raw_round, ("hbf_out", 90), ("schloss", 130))), "back": smooth(cut(raw_round, ("schloss", 110), ("hbf_back", 130)))}
+OUT = [("Hauptbahnhof", 49.87279, 8.63144), ("Berliner Allee", 49.87078, 8.63646), ("Rhein-/Neckarstraße", 49.87181, 8.64389), ("Luisenplatz", 49.87282, 8.65177)]
+TURN = [("Schloss", 49.87283, 8.65465)]
+BACK = [("Luisenplatz", 49.87274, 8.65064), ("Rhein-/Neckarstraße", 49.87174, 8.64317), ("Berliner Allee", 49.87070, 8.63563), ("Hauptbahnhof", 49.87239, 8.63163)]
+STOPS = {"round": OUT + TURN + BACK, "out": OUT + TURN, "back": TURN + BACK}
+routes = {}
+for k, pts in paths.items():
+    ls = LineString(pts)
+    turn, mid = ls.project(Point(X["schloss"])), STOPS[k].index(TURN[0])
+    stops = [{"name": n, "s": round(turn if i == mid else locate(ls, P({"lat": a, "lon": o}), turn, i > mid), 1)} for i, (n, a, o) in enumerate(STOPS[k])]
+    cross = []
+    for n in nodes.values():
+        if tag(n, "railway") in ("tram_level_crossing", "level_crossing"):
+            q = Point(P(n))
+            if ls.distance(q) < 1.6: cross.append(ls.project(q))
+    cross.sort(); groups = []
+    for c in cross:
+        if groups and c - groups[-1][1] < 32: groups[-1][1] = c
+        else: groups.append([c, c])
+    routes[k] = {"pts": [[round(x, 2), round(z, 2)] for x, z in pts], "stops": stops, "crossings": [[round(a, 1), round(b, 1)] for a, b in groups]}
+    print(k, round(ls.length), stops, routes[k]["crossings"])
+
+# ---------------------------------------------------------------- bölge
+# Gidiş ve dönüş, tam turun parçalarıdır; tek hat yeter
+corr = unary_union([LineString(paths["round"]).simplify(0.03)])
+zone = LineString(paths["round"]).simplify(2).buffer(300, 6).intersection(box(*P({"lat": 49.8785, "lon": 8.6235}), *P({"lat": 49.8675, "lon": 8.6580})))
+def poly(e):
+    try:
+        if e["type"] == "way":
+            g = line(e)
+            if len(g) < 4 or g[0] != g[-1]: return None
+            p = Polygon(g)
+        else:
+            mem = lambda r: [LineString([P(g) for g in m["geometry"] if g]) for m in e["members"] if m["type"] == "way" and m.get("geometry") and (m["role"] or "outer") == r and len(m["geometry"]) > 1]
+            o = unary_union(list(polygonize(unary_union(mem("outer"))))) if mem("outer") else None
+            if o is None or o.is_empty: return None
+            i = mem("inner")
+            p = o.difference(unary_union(list(polygonize(unary_union(i))))) if i else o
+        return p if p.is_valid else p.buffer(0)
+    except Exception as err:
+        print("atlandı", e["id"], err); return None
+def polys(g):
+    if g is None or g.is_empty: return []
+    if g.geom_type == "Polygon": return [g]
+    return [p for p in getattr(g, "geoms", []) if p.geom_type == "Polygon"]
+def ser(g, d=1, tol=0.12, mn=1.0):
+    r = []
+    for p in polys(g.simplify(tol)):
+        if p.area < mn: continue
+        r.append([[[round(x, d), round(z, d)] for x, z in ring.coords[:-1]] for ring in [p.exterior, *p.interiors]])
+    return r
+
+# ---------------------------------------------------------------- zemin
+under = lambda e: tag(e, "tunnel") in ("yes", "building_passage", "covered") and tag(e, "tunnel") != "building_passage" or num(tag(e, "layer"), 0) < 0 or tag(e, "indoor") == "yes"
+W = {"motorway": 11, "trunk": 11, "primary": 7.4, "secondary": 7.0, "tertiary": 6.6, "unclassified": 6, "residential": 5.6, "living_street": 5, "service": 3.6, "busway": 3.6, "primary_link": 4.5, "secondary_link": 4.5, "tertiary_link": 4.5, "construction": 6}
+road, foot, marks = [], [], []
+for w in ways.values():
+    h = tag(w, "highway")
+    if not h or under(w) or len(w["geometry"]) < 2: continue
+    g = LineString(line(w))
+    if not g.intersects(zone): continue
+    if h in W and tag(w, "area") != "yes":
+        lanes = num(tag(w, "lanes"), None)
+        wd = num(tag(w, "width"), None) or (lanes * 3.3 if lanes else W[h] * (0.62 if tag(w, "oneway") == "yes" and h in ("residential",) else 1))
+        road.append(g.buffer(wd / 2, 4, cap_style=1))
+        if lanes and lanes >= 2 and h in ("primary", "secondary", "tertiary"):
+            for i in range(1, int(lanes)):
+                o = g.parallel_offset(abs(i - lanes / 2) * 3.3, "left" if i < lanes / 2 else "right") if i != lanes / 2 else g
+                for part in ([o] if o.geom_type == "LineString" else list(o.geoms)):
+                    if len(part.coords) > 1: marks.append(part)
+    elif h in ("footway", "path", "cycleway", "pedestrian", "steps") and tag(w, "area") != "yes":
+        foot.append(g.buffer(1.3 if h != "pedestrian" else 2.5, 3))
+pick = lambda f: unary_union([p for p in (poly(e) for e in area if e["type"] != "node" and f(e) and not under(e)) if p is not None and p.intersects(zone)])
+green = pick(lambda e: tag(e, "landuse") in ("grass", "meadow", "village_green", "flowerbed", "forest", "recreation_ground") or tag(e, "leisure") in ("park", "garden", "pitch") or tag(e, "natural") in ("wood", "scrub", "grassland"))
+water = pick(lambda e: tag(e, "natural") == "water" or tag(e, "amenity") == "fountain")
+rail = pick(lambda e: tag(e, "landuse") == "railway")
+plaza = pick(lambda e: tag(e, "highway") in ("pedestrian", "footway") and (tag(e, "area") == "yes" or e["type"] == "relation" or e["geometry"][0] == e["geometry"][-1]))
+R = unary_union(road)
+tb = unary_union([LineString(line(w)).buffer(1.55, 3, cap_style=2) for w in trams if not under(w)]).intersection(zone)
+marks = unary_union(marks).difference(tb.buffer(1)).intersection(zone)
+layers, used = {}, tb
+for name, g in (("water", water), ("road", R), ("walk", unary_union(foot + [plaza])), ("green", green), ("ballast", rail)):
+    g = g.intersection(zone).difference(used).buffer(-0.02).buffer(0.02)
+    layers[name] = g; used = unary_union([used, g])
+layers["pave"] = zone.difference(used)
+# çim yataklı ray: yol ve meydan dışında kalan tramvay yatağı
+layers["trackbed"] = tb
+ground = {k: ser(v, 2, 0.06, 0.4) for k, v in layers.items()}
+
+# ---------------------------------------------------------------- binalar
+HGT = {"apartments": 14.5, "residential": 13, "office": 17, "retail": 13, "commercial": 15, "university": 16, "house": 9, "detached": 8, "garage": 2.8, "garages": 2.8, "shed": 2.6, "carport": 2.6, "kiosk": 3.2, "service": 3.5, "substation": 4, "roof": 4.6, "industrial": 8, "church": 14, "hotel": 19, "hospital": 16, "train_station": 14, "government": 17, "public": 15, "school": 12, "parking": 12}
+track_clear = corr.buffer(1.6)
+parts, bld = [], []
+for e in area:
+    if e["type"] == "node" or not (tag(e, "building") or tag(e, "building:part")) or tag(e, "location") == "underground" or num(tag(e, "layer"), 0) < 0: continue
+    p = poly(e)
+    if e["id"] == 99167309 or p is None or p.area < 7 or not p.centroid.within(zone): continue
+    (parts if tag(e, "building:part") and not tag(e, "building") else bld).append((e, p))
+tree = STRtree([p for _, p in parts]) if parts else None
+buildings = []
+for src, (e, p) in [("b", b) for b in bld] + [("p", b) for b in parts]:
+    if src == "b" and tree is not None:
+        idx = [i for i in tree.query(p) if parts[i][1].intersection(p).area > parts[i][1].area * .8]
+        cov = sum(parts[i][1].area for i in idx)
+        if cov > p.area * 0.7: continue
+    t = tag(e, "building") if src == "b" else tag(e, "building:part")
+    lv, rl = num(tag(e, "building:levels")), num(tag(e, "roof:levels"), 0)
+    h = num(tag(e, "height")) or (lv * 3.3 + 0.8 if lv else HGT.get(t, 11 if p.area > 90 else 4))
+    shape = tag(e, "roof:shape") or ("hipped" if t in ("apartments", "house", "detached", "residential") and p.area < 520 and len(p.exterior.coords) < 14 else "flat")
+    rh = num(tag(e, "roof:height")) or (0 if shape == "flat" else max(2.2, rl * 2.8 or 3.2))
+    if not tag(e, "height") and shape != "flat": h += rh
+    mh = num(tag(e, "min_height")) or (num(tag(e, "building:min_level"), 0) * 3.3)
+    if p.intersects(track_clear) and mh < 5: mh = 5.4 if h > 7 else None
+    if mh is None: continue
+    if t in ("roof", "carport", "bridge") and mh < 1: mh = max(2.8, h - .5)
+    rings = ser(p, 1, 0.15)
+    if not rings: continue
+    buildings.append({k: v for k, v in dict(r=rings[0], h=round(max(h, mh + .4), 1), m=round(mh, 1) or None, rs=None if shape == "flat" else shape, rh=round(min(rh, h * .6), 1) or None, t=t, c=tag(e, "building:colour"), rc=tag(e, "roof:colour"), mat=tag(e, "building:material"), n=tag(e, "name")).items() if v is not None})
+
+# ---------------------------------------------------------------- noktalar
+pt = lambda n: [round(v, 1) for v in P(n)]
+sel = lambda f: [pt(n) for n in nodes.values() if f(n) and Point(P(n)).within(zone)]
+clear = tb.buffer(0.6)
+trees = [t for t in sel(lambda n: tag(n, "natural") == "tree") if not clear.contains(Point(t))]
+for w in ways.values():
+    if tag(w, "natural") == "tree_row":
+        g = LineString(line(w))
+        for i in range(int(g.length // 9) + 1):
+            q = g.interpolate(i * 9)
+            if q.within(zone) and not clear.contains(q): trees.append([round(q.x, 1), round(q.y, 1)])
+B_all = unary_union([Polygon(b["r"][0]).buffer(1) for b in buildings if not b.get("m")])
+import random; random.seed(7)
+for g in polys(pick(lambda e: tag(e, "natural") == "wood").intersection(zone)):
+    for _ in range(int(g.area / 60)):
+        x0, y0, x1, y1 = g.bounds; q = Point(random.uniform(x0, x1), random.uniform(y0, y1))
+        if g.contains(q) and not clear.contains(q): trees.append([round(q.x, 1), round(q.y, 1)])
+trees = [t for t in trees if not B_all.contains(Point(t))]
+lamps = sel(lambda n: tag(n, "highway") == "street_lamp")
+tlights = sel(lambda n: tag(n, "highway") == "traffic_signals")
+crossings = sel(lambda n: tag(n, "highway") == "crossing")
+plats = [p for p in (poly(e) for e in area if e["type"] == "way" and (tag(e, "public_transport") == "platform" or tag(e, "railway") == "platform" or tag(e, "highway") == "platform")) if p is not None]
+plat = unary_union(plats).difference(corr.buffer(1.32)).intersection(corr.buffer(45)) if plats else Polygon()
+for k, r in routes.items():
+    ls = LineString(r["pts"])
+    for st in r["stops"]:
+        best = []
+        for p in plats:
+            for q in polys(p.intersection(ls.buffer(6))):
+                s0 = [ls.project(Point(c)) for c in q.exterior.coords]
+                a, b = min(s0), max(s0)
+                if b - a < 12 or a > st["s"] + 25 or b < st["s"] - 25: continue
+                m = ls.interpolate((a + b) / 2); n = ls.interpolate((a + b) / 2 + 1); c = q.centroid
+                side = (n.x - m.x) * (c.y - m.y) - (n.y - m.y) * (c.x - m.x)  # z güneye baktığı için + = sağ
+                best.append((b - a, round(a, 1), round(b, 1), "R" if side > 0 else "L"))
+        right = [b for b in best if b[3] == "R"] or best
+        if right: _, st["a"], st["b"], st["side"] = max(right)
+        print(k, st)
+track_lines = [[[round(a, 2), round(b, 2)] for a, b in smooth(line(w), 2.0)] if LineString(line(w)).length > 6 else [[round(a, 2), round(b, 2)] for a, b in line(w)] for w in trams if not under(w) and LineString(line(w)).intersects(zone)]
+heavy = [[[round(a, 1), round(b, 1)] for a, b in line(w)] for w in ways.values() if tag(w, "railway") == "rail" and not under(w) and LineString(line(w)).intersects(zone)]
+mk = [[[round(a, 1), round(b, 1)] for a, b in l.simplify(.1).coords] for l in ([marks] if marks.geom_type == "LineString" else [x for x in marks.geoms if x.geom_type == "LineString"]) if l.length > 5]
+streets = [{"n": tag(w, "name"), "p": [[round(a, 1), round(b, 1)] for a, b in line(w)]} for w in ways.values() if tag(w, "highway") in ("primary", "secondary", "tertiary", "residential") and tag(w, "name") and LineString(line(w)).intersects(zone) and not under(w)]
+hist = [{"n": tag(n, "name"), "p": pt(n), "k": tag(n, "historic")} for n in nodes.values() if tag(n, "historic") and tag(n, "name") and Point(P(n)).within(zone)]
+# ---------------------------------------------------------------- direkler, trafik, yayalar, anıt
+B_solid = unary_union([Polygon(b["r"][0]) for b in buildings if b["h"] > 3.5])
+blocked = unary_union([tb.buffer(0.45), layers["road"], B_solid.buffer(0.3)])
+poles = []
+for k, pts in [("round", paths["round"])]:
+    ls = LineString(pts); last = None
+    for i in range(int(ls.length // 34)):
+        for ds in (0, 4, -4, 8, -8):
+            s0 = i * 34 + 17 + ds; a = ls.interpolate(s0); b = ls.interpolate(s0 + 1); rx, rz = -(b.y - a.y), b.x - a.x
+            c = next((Point(a.x + rx * o, a.y + rz * o) for o in (2.5, 2.9, 3.4, 4.2, 5.2, 6.5) if not blocked.contains(Point(a.x + rx * o, a.y + rz * o))), None)
+            if c and all(math.dist((c.x, c.y), q[:2]) > 9 for q in poles):
+                poles.append([round(v, 2) for v in (c.x, c.y, a.x, a.y)]); break
+rw = [w for w in ways.values() if tag(w, "highway") in ("primary", "secondary", "tertiary") and not under(w) and len(w["geometry"]) > 1]
+arcs = []
+for w in rw:
+    g = line(w); one = tag(w, "oneway") == "yes"; n = int(num(tag(w, "lanes"), 2 if not one else 1)); per = n if one else max(1, n // 2)
+    arcs.append(dict(id=w["id"], g=g, n=per, one=one))
+    if not one: arcs.append(dict(id=-w["id"], g=g[::-1], n=per, one=False))
+ang = lambda a, b: math.atan2(b[1] - a[1], b[0] - a[0])
+start = {}
+for a in arcs: start.setdefault((round(a["g"][0][0], 1), round(a["g"][0][1], 1)), []).append(a)
+seen, lanes = set(), []
+def turn(a, b):
+    d = ang(b["g"][0], b["g"][1]) - ang(a["g"][-2], a["g"][-1]); return abs((d + math.pi) % (2 * math.pi) - math.pi)
+incoming = {(round(a["g"][-1][0], 1), round(a["g"][-1][1], 1)) for a in arcs}
+for a in sorted(arcs, key=lambda a: (round(a["g"][0][0], 1), round(a["g"][0][1], 1)) in incoming):
+    if a["id"] in seen: continue
+    ch, pts, off = a, [], None
+    while ch and ch["id"] not in seen:
+        seen.add(ch["id"]); o = 0 if ch["one"] and ch["n"] == 1 else (ch["n"] - 1) * 1.6 if ch["one"] else 1.7
+        ls = LineString(ch["g"])
+        if ls.length > .5:
+            for i in range(max(1, int(ls.length // 6)) + 1):
+                s0 = min(ls.length - .01, i * 6); p, q = ls.interpolate(s0), ls.interpolate(min(ls.length, s0 + .5)); L = math.dist((p.x, p.y), (q.x, q.y)) or 1
+                pts.append((p.x - (q.y - p.y) / L * o, p.y + (q.x - p.x) / L * o))
+        nx = [b for b in start.get((round(ch["g"][-1][0], 1), round(ch["g"][-1][1], 1)), []) if abs(b["id"]) != abs(ch["id"]) and turn(ch, b) < 0.8]
+        ch = min(nx, key=lambda b: turn(ch, b)) if nx else None
+    if len(pts) > 3 and LineString(pts).length > 160:
+        ls = LineString(pts)
+        inside = ls.intersection(zone); parts_ = [inside] if inside.geom_type == "LineString" else [x for x in getattr(inside, "geoms", []) if x.geom_type == "LineString"]
+        for l in parts_:
+            if l.length < 160: continue
+            q = smooth(list(l.coords), 4.0); m = LineString(q); hits = []
+            step = 2; on = False
+            for i in range(int(m.length // step)):
+                c = tb.contains(m.interpolate(i * step))
+                if c and not on: hits.append([i * step, i * step])
+                if c: hits[-1][1] = i * step
+                on = c
+            # ray boyunca giden (paylaşımlı) şeritler trafikten çıkarılır
+            if any(b - a > 28 for a, b in hits): continue
+            lanes.append(dict(p=[[round(x, 1), round(z, 1)] for x, z in q], x=[[a, b, *(round(v, 1) for v in m.interpolate((a + b) / 2).coords[0])] for a, b in hits]))
+walkable = unary_union([layers["walk"], layers["pave"]]).intersection(corr.buffer(55)).difference(tb.buffer(1.8)).difference(B_solid.buffer(.6)).buffer(0)
+wp = polys(walkable); weights = [p.area for p in wp]; walkers = []; tries = 0
+from shapely import prepare; prepare(walkable)
+while len(walkers) < 190 and tries < 9000:
+    tries += 1; g = random.choices(wp, weights)[0]; x0, y0, x1, y1 = g.bounds; q = (random.uniform(x0, x1), random.uniform(y0, y1)); t = random.uniform(0, 6.28); L = random.uniform(9, 45)
+    e = (q[0] + math.cos(t) * L, q[1] + math.sin(t) * L)
+    if walkable.contains(LineString([q, e])): walkers.append([round(v, 1) for v in (*q, *e)])
+mon = poly(ways[99167309]).centroid
+data = dict(poles=poles, lanes=lanes, walkers=walkers, monument=[round(mon.x, 1), round(mon.y, 1)], origin=[LAT0, LON0], routes=routes, ground=ground, buildings=buildings, trees=trees, lamps=lamps, trafficLights=tlights, crossings=crossings, platforms=ser(plat, 2, .05), tracks=track_lines, rails=heavy, marks=mk, streets=streets)
+out = HERE.parent / "data" / "map.json"
+out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf8")
+print(out.stat().st_size // 1024, "KB", {k: len(v) for k, v in data.items()}, {k: len(v) for k, v in ground.items()})
+print([h for h in hist if "udwig" in h["n"]], [(b["n"], b["h"], b["t"]) for b in buildings if b.get("n")][:70])

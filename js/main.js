@@ -1,0 +1,249 @@
+import * as THREE from 'three';
+import { VEHICLES, VEHICLE_IDS } from './sim/vehicles.js';
+import { loadTextures, World } from './world.js';
+import { Runner, Session, terminal } from './session.js';
+import { CameraRig } from './cameras.js';
+import { drawScreens } from './cab.js';
+import { Post } from './post.js';
+import { Audio } from './audio.js';
+import { Hud } from './hud.js';
+import { Input } from './input.js';
+import { language, setLanguage, t } from './i18n.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const pick = (key, list, fallback) => (list.includes(params.get(key)) ? params.get(key) : fallback);
+const isPhone = matchMedia('(pointer: coarse)').matches;
+const QUALITY = { high: { ratio: 1.5, mirror: true, post: true, shadow: true }, medium: { ratio: 1.1, mirror: false, post: true, shadow: true }, low: { ratio: 1, mirror: false, post: false, shadow: false } };
+
+const options = {
+  vehicle: pick('v', VEHICLE_IDS, 'ST15'), direction: pick('d', ['out', 'back', 'round'], 'out'), time: pick('t', ['day', 'blue', 'night'], 'blue'),
+  weather: pick('w', ['clear', 'fog', 'rain', 'snow'], 'rain'), quality: pick('q', Object.keys(QUALITY), isPhone ? 'low' : 'high'),
+};
+const state = { mode: 'loading', session: null, preview: null, clock: 0, slow: 0, previewToken: 0 };
+let renderer; let world; let post; let rig; let input;
+const audio = new Audio();
+const hud = new Hud();
+const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 1700);
+
+function setMode(mode) {
+  state.mode = mode;
+  document.body.dataset.mode = mode;
+  if (input) { input.active = mode === 'drive' || mode === 'pause'; input.paused = mode === 'pause'; }
+  if (mode === 'pause' || mode === 'menu') audio.hush();
+  const focus = { menu: 'start', pause: 'btn-resume', result: 'btn-again' }[mode];
+  if (focus) $(focus).focus({ preventScroll: true });
+}
+
+function resize() {
+  const [w, h] = [innerWidth, innerHeight];
+  const q = QUALITY[options.quality];
+  const ratio = Math.min(devicePixelRatio, q.ratio);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(ratio); renderer.setSize(w, h);
+  post.resize(w, h, ratio);
+  world.mirror.resize(w * ratio, h * ratio);
+}
+
+function applyQuality() {
+  const q = QUALITY[options.quality];
+  world.useMirror = q.mirror;
+  post.enabled = q.post;
+  world.sky.sun.castShadow = q.shadow;
+  resize();
+}
+
+function applyConditions() {
+  const c = world.setConditions(options.time, options.weather);
+  post.apply(world.time);
+  state.preview?.view.setConditions(c);
+  state.session?.setConditions(c);
+}
+
+async function showPreview() {
+  const token = ++state.previewToken;
+  const runner = await Runner.create(world, options.vehicle, options.direction, false);
+  if (token !== state.previewToken || state.session) { runner.dispose(); return; }
+  state.preview?.dispose();
+  state.preview = runner;
+  applyConditions();
+}
+
+function onEvent(e) {
+  const messages = {
+    moving: () => hud.toast(t('moving'), 'warn'), offPlatform: () => hud.toast(t('offPlatform'), 'warn'), busy: () => hud.toast(t('busy'), 'warn'),
+    arrived: () => hud.toast(t('arrived', { e: Math.abs(e.error).toFixed(1) }), 'good'), missed: () => { hud.toast(t('missed', { s: e.stop }), 'bad'); audio.alert(); },
+    signal: () => { hud.toast(t('signal'), 'bad'); audio.alert(); }, harsh: () => hud.toast(t('harsh'), 'bad'), finished: finish,
+  };
+  messages[e.type]?.();
+}
+
+async function start() {
+  if (state.mode !== 'menu') return;
+  setMode('loading');
+  const chosen = Object.freeze({ ...options });
+  audio.start(chosen.vehicle);
+  state.previewToken++;
+  try {
+    const session = await Session.create(world, chosen);
+    state.preview?.dispose(); state.preview = null;
+    state.session?.dispose();
+    state.session = session;
+  } catch (error) { fail(error); return; }
+  applyConditions();
+  state.session.onEvent(onEvent);
+  $('btn-auto').setAttribute('aria-pressed', 'false');
+  input.reset();
+  state.announced = 0; state.wasOpen = true; state.hinted = false;
+  rig.mode = 'cab'; rig.look = { yaw: 0, pitch: 0 }; rig.street = null; rig.heading = undefined;
+  hud.showTrip(state.session.player.trip);
+  setMode('drive');
+  hud.toast(t('hintStart'), 'hint');
+  audio.announce(`Willkommen in der Linie 2 nach ${terminal(chosen.direction)}.`);
+}
+
+function finish() {
+  hud.result(state.session.player.trip);
+  setMode('result');
+  document.exitPointerLock?.();
+}
+
+function toMenu() {
+  state.session?.dispose(); state.session = null;
+  setMode('menu');
+  showPreview().catch(fail);
+}
+
+const actions = {
+  doors: () => { if (state.mode === 'drive') state.session.doors(); },
+  bell: () => { if (state.mode === 'drive') audio.bell(); },
+  camera: () => { if (state.mode === 'drive') rig.next(); },
+  lights: () => { const v = state.session?.player.view; if (v) v.setHeadlights(!v.headOn); },
+  auto: () => { if (state.mode !== 'drive') return; const s = state.session; s.auto = !s.auto; $('btn-auto').setAttribute('aria-pressed', String(s.auto)); if (!s.auto) input.reset(); },
+  manual: () => { const s = state.session; if (s?.auto) { s.auto = false; $('btn-auto').setAttribute('aria-pressed', 'false'); } },
+  pause: () => { if (state.mode === 'drive') setMode('pause'); else if (state.mode === 'pause') setMode('drive'); },
+  sound: () => { audio.setMuted(!audio.muted); $('btn-sound').setAttribute('aria-pressed', String(!audio.muted)); },
+  emergency: () => input.trip(),
+};
+
+function drive(dt) {
+  const { session } = state;
+  const controls = input.update(dt);
+  if (!session.auto) session.controls = controls;
+  session.advance(dt);
+  const s = session.status();
+  const { trip } = session.player;
+  hud.update(s);
+  state.screenClock = (state.screenClock ?? 0) + dt;
+  if (rig.mode === 'cab' && state.screenClock > 0.09) { state.screenClock = 0; drawScreens(session.player.view.screens, s, session.options.vehicle === 'ST12'); }
+  if (s.doorsOpen !== state.wasOpen) {
+    audio.doors(s.doorsOpen);
+    if (!s.doorsOpen && !state.hinted) { state.hinted = true; hud.toast(t('hintClosed'), 'hint'); }
+    state.wasOpen = s.doorsOpen;
+  }
+  // Durak anonsu: kalkıştan sonra ve yaklaşırken bir kez
+  const target = trip.stops[trip.next];
+  if (trip.next > state.announced && target && !target.served && trip.motion.v > 3) {
+    state.announced = trip.next;
+    audio.announce(`Nächste Haltestelle: ${target.name}${trip.next === trip.stops.length - 1 ? '. Endstation. Bitte alle aussteigen' : ''}.`);
+  }
+  audio.update({ v: s.v, effort: s.effort, curvature: s.curvature, rain: world.weather.rain, active: true });
+}
+
+function watchSpeed(dt) {
+  if (state.mode !== 'drive' || document.hidden) return;
+  state.slow = dt > 1 / 26 ? state.slow + dt : Math.max(0, state.slow - dt * 2);
+  if (state.slow < 5 || options.quality === 'low' || params.has('q')) return;
+  state.slow = 0;
+  options.quality = options.quality === 'high' ? 'medium' : 'low';
+  document.querySelector(`input[name="quality"][value="${options.quality}"]`).checked = true;
+  applyQuality();
+  hud.toast(t('lowered'));
+}
+
+function frame(dt) {
+  state.clock += dt;
+  const runner = state.session?.player ?? state.preview;
+  if (!runner) return;
+  if (state.mode === 'drive') { drive(dt); watchSpeed(dt); } else audio.update({ v: 0, effort: 0, curvature: 0, rain: 0, active: false });
+  const inCab = Boolean(state.session) && rig.mode === 'cab';
+  if (state.session) rig.update(runner, dt); else rig.menu(runner, dt);
+  runner.view.setCabView(inCab);
+  camera.updateMatrixWorld();
+  const { trip, path } = runner;
+  const c = path.at(trip.motion.s - 8);
+  const trams = state.session ? [...state.session.player.blocks(), ...state.session.oncoming.blocks()] : [];
+  world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, path, stop: trip.stops[trip.next] });
+  world.reflect(camera, inCab ? [runner.view.modules[0].node] : []);
+  post.render(state.clock);
+}
+
+function bindMenu() {
+  const groups = { vehicle: VEHICLE_IDS, direction: ['out', 'back', 'round'], time: ['day', 'blue', 'night'], weather: ['clear', 'fog', 'rain', 'snow'], quality: Object.keys(QUALITY) };
+  for (const [name, values] of Object.entries(groups)) {
+    values.forEach((v) => {
+      const radio = document.querySelector(`input[name="${name}"][value="${v}"]`);
+      radio.checked = options[name] === v;
+      radio.addEventListener('change', () => {
+        options[name] = v;
+        if (name === 'quality') applyQuality();
+        else if (name === 'vehicle' || name === 'direction') { showPreview().catch(fail); describe(); } else applyConditions();
+      });
+    });
+  }
+  document.querySelectorAll('[data-lang]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.lang === language()));
+    b.addEventListener('click', () => { setLanguage(b.dataset.lang); document.querySelectorAll('[data-lang]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); describe(); });
+  });
+  $('start').addEventListener('click', start);
+  $('btn-resume').addEventListener('click', actions.pause);
+  $('btn-again').addEventListener('click', () => { setMode('menu'); start(); });
+  document.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', toMenu));
+  for (const name of ['doors', 'bell', 'camera', 'lights', 'auto', 'pause', 'sound', 'emergency']) $(`btn-${name}`).addEventListener('click', (e) => { actions[name](); e.currentTarget.blur(); });
+}
+
+function describe() {
+  const v = VEHICLES[options.vehicle];
+  const facts = [[t('built'), String(v.year)], [t('length'), `${v.length.toLocaleString(language(), { maximumFractionDigits: 1 })} m`], [t('places'), String(v.seats + v.standing)], [t('weight'), `${v.massT.toLocaleString(language())} t`]];
+  $('facts').replaceChildren(...facts.map(([k, x]) => { const d = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd'); dt.textContent = k; dd.textContent = x; d.append(dt, dd); return d; }));
+  $('maker').textContent = `${v.maker}, ${t(options.vehicle === 'ST12' ? 'highFloor' : 'lowFloor')}`;
+}
+
+function fail(error) {
+  console.error(error);
+  $('loading-text').textContent = t('failed');
+  setMode('failed');
+}
+
+async function boot() {
+  setLanguage(language());
+  renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const [map, textures] = await Promise.all([
+    fetch('data/map.json').then((r) => { if (!r.ok) throw new Error(`map.json: ${r.status}`); return r.json(); }),
+    loadTextures(renderer),
+  ]);
+  world = new World(map, textures, renderer);
+  post = new Post(renderer, world.scene, camera);
+  rig = new CameraRig(camera, $('view'));
+  input = new Input($('lever'), actions);
+  addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => {
+    if (params.has('test')) return;
+    audio.setHidden(document.hidden);
+    if (document.hidden && state.mode === 'drive') actions.pause();
+  });
+  applyQuality();
+  bindMenu();
+  describe();
+  await showPreview();
+  setMode('menu');
+  const timer = new THREE.Timer();
+  timer.connect(document);
+  if (!params.has('test')) renderer.setAnimationLoop(() => { timer.update(); frame(Math.min(Math.max(timer.getDelta(), 0), 0.1)); });
+  // Test kancası: ?test ile kareler dışarıdan ilerletilir.
+  window.tram = { state, options, actions, rig, world, renderer, frame, start, camera, ready: true };
+}
+
+boot().catch(fail);

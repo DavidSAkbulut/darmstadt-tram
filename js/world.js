@@ -1,0 +1,79 @@
+import * as THREE from 'three';
+import { Path } from './sim/path.js';
+import { buildGround, GroundMirror, groundUniforms } from './world/ground.js';
+import { buildCity } from './world/city.js';
+import { buildTrack } from './world/track.js';
+import { buildProps } from './world/props.js';
+import { People, Traffic } from './world/life.js';
+import { Atmosphere } from './world/sky.js';
+import { Precipitation } from './world/weather.js';
+
+const TEXTURES = { asphalt: true, asphalt_n: false, paving: true, paving_n: false, cobble: true, cobble_n: false, grass: true, grime: false, puddle: false };
+
+export async function loadTextures(renderer) {
+  const loader = new THREE.TextureLoader();
+  const entries = await Promise.all(Object.entries(TEXTURES).map(async ([name, isColor]) => {
+    const t = await loader.loadAsync(`textures/${name}.webp`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return [name, t];
+  }));
+  return Object.fromEntries(entries);
+}
+
+export class World {
+  constructor(map, textures, renderer) {
+    this.renderer = renderer;
+    this.scene = new THREE.Scene();
+    this.map = map;
+    this.textures = textures;
+    this.paths = Object.fromEntries(Object.entries(map.routes).map(([k, r]) => [k, new Path(r.pts)]));
+    this.ground = groundUniforms(textures);
+    this.groundGroup = buildGround(map, textures, this.ground);
+    this.city = buildCity(map, textures);
+    this.track = buildTrack(map, textures, this.paths);
+    const near = map.routes.round.pts.filter((_, i) => i % 3 === 0);
+    this.props = buildProps(map, (x, z) => near.every(([a, b]) => Math.hypot(a - x, b - z) > 2.6));
+    this.traffic = new Traffic(map, 0.55);
+    this.people = new People(map, this.paths);
+    this.scene.add(this.groundGroup, this.city.group, this.track.group, this.props.group, this.traffic.group, this.people.group);
+    this.sky = new Atmosphere(this.scene, renderer);
+    this.drops = new Precipitation(this.scene);
+    this.mirror = new GroundMirror(this.ground);
+    this.useMirror = true;
+  }
+
+  setConditions(timeId, weatherId) {
+    const { time, weather } = this.sky.apply(timeId, weatherId);
+    this.time = time;
+    this.weather = weather;
+    Object.assign(this.ground.uWet, { value: weather.wet });
+    this.ground.uRain.value = weather.rain;
+    this.ground.uSnow.value = weather.snow;
+    this.city.uniforms.uLit.value = time.windows;
+    this.city.uniforms.uWet.value = weather.wet;
+    this.city.uniforms.uSnow.value = weather.snow;
+    this.props.snow.value = weather.snow;
+    this.props.lamps.setLevel(time.lamps, this.scene.fog.density);
+    this.track.setLamps(time.lamps);
+    this.traffic.setLamps(time.lamps);
+    this.drops.apply(weather, this.scene.fog.color);
+    return { lamps: time.lamps, weather, fogDensity: this.scene.fog.density, bloom: time };
+  }
+
+  update(clock, dt, { focus, camera, trams, path, stop }) {
+    this.ground.uTime.value = clock;
+    this.sky.follow(focus, camera.position);
+    this.props.lamps.update(focus);
+    this.drops.update(clock, camera.position);
+    this.traffic.update(dt, trams);
+    this.people.update(clock, path, stop);
+  }
+
+  reflect(camera, hidden) {
+    const on = this.useMirror && this.weather.wet > 0;
+    this.ground.uReflOn.value = on ? 1 : 0;
+    if (on) this.mirror.render(this.renderer, this.scene, camera, [this.groundGroup, this.drops.rain, this.drops.snow, ...this.props.lamps.overlays.slice(0, 2), ...hidden]);
+  }
+}

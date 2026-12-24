@@ -1,0 +1,153 @@
+// Bir seferin kuralları: duraklar, kapılar, yolcular, tarife ve puan. Bütün durum değişmezdir.
+import { initialMotion, stepMotion } from './physics.js';
+import { limitFor } from './limits.js';
+import { buildSignals, passSignals, stepSignals } from './signals.js';
+
+export const DOOR_TIME = 2.2;
+export const STOP_TOLERANCE = 6;
+const ELEVATION = { Hauptbahnhof: 129, 'Berliner Allee': 134, 'Rhein-/Neckarstraße': 139, Luisenplatz: 145, Schloss: 148 };
+const CRUISE = 6.4; // m/s, tarifenin ortalama hızı
+const DWELL = 22;
+
+export function buildTrip({ route, vehicle, limits, random = Math.random, wet = false }) {
+  const used = route.stops;
+  if (used.length < 2) throw new Error('Seferde en az iki durak olmalı');
+  const targets = used.map((x) => ({ name: x.name, target: (x.b ?? x.s + 14) - 1.5 }));
+  let clock = 25;
+  const stops = targets.map((x, i) => {
+    if (i > 0) clock += (x.target - targets[i - 1].target) / CRUISE + (i > 1 ? DWELL : 0);
+    const isLast = i === targets.length - 1;
+    const isFirst = i === 0;
+    return {
+      ...x, due: Math.round(clock / 5) * 5, served: false, missed: false, error: null, departed: null, arrived: null,
+      waiting: isLast ? 0 : Math.round(10 + random() * (isFirst ? 22 : 14)),
+      leaving: 0, share: isFirst ? 0 : isLast ? 1 : x.name === 'Schloss' ? 0.85 : 0.15 + random() * 0.25,
+    };
+  });
+  return {
+    vehicle, limits, wet, stops, elevation: elevationProfile(route.stops),
+    motion: initialMotion(targets[0].target),
+    signals: buildSignals(route.crossings.filter(([a]) => a > targets[0].target + 5)),
+    time: 0, next: 0, passengers: 0, doors: 0, doorsWanted: false, boardTimer: 0,
+    over: false, events: [], stats: { overspeed: 0, harsh: 0, signals: 0, missed: 0, emergency: 0, maxKmh: 0 }, harshCool: 0,
+  };
+}
+
+const elevationProfile = (stops) => stops.filter((x) => x.name in ELEVATION).map((x) => [x.s, ELEVATION[x.name]]);
+
+export function gradeAt(profile, s) {
+  const i = profile.findIndex(([a], n) => n < profile.length - 1 && s >= a && s < profile[n + 1][0]);
+  if (i < 0) return 0;
+  const [[a, ha], [b, hb]] = [profile[i], profile[i + 1]];
+  return (hb - ha) / (b - a);
+}
+
+export function toggleDoors(trip) {
+  if (trip.over) return trip;
+  if (trip.doorsWanted) {
+    if (trip.stops[trip.next]?.leaving > 0) return withEvent(trip, 'busy');
+    return { ...trip, doorsWanted: false };
+  }
+  if (trip.motion.v > 0.05) return withEvent(trip, 'moving');
+  const stop = trip.stops[trip.next];
+  const error = stop ? trip.motion.s - stop.target : Infinity;
+  if (!stop || Math.abs(error) > STOP_TOLERANCE) return withEvent(trip, 'offPlatform');
+  if (stop.served) return { ...trip, doorsWanted: true };
+  const leaving = Math.round(trip.passengers * stop.share);
+  const stops = trip.stops.map((x, i) => (i === trip.next ? { ...x, served: true, error, leaving, arrived: x.arrived ?? trip.time } : x));
+  return withEvent({ ...trip, doorsWanted: true, stops }, 'arrived', { stop: stop.name, error });
+}
+
+const withEvent = (trip, type, data = {}) => ({ ...trip, events: [...trip.events, { type, ...data }] });
+
+export function stepTrip(trip, { lever, emergency }, path, dt, random = Math.random) {
+  if (trip.over) return trip.events.length ? { ...trip, events: [] } : trip;
+  const base = { ...trip, events: [], time: trip.time + dt };
+  return [stepDoors, stepBoarding, move, checkSignals, checkStops, score]
+    .reduce((t, f) => f(t, { lever, emergency, path, dt, random }), base);
+}
+
+function stepDoors(t, { dt }) {
+  const doors = Math.max(0, Math.min(1, t.doors + (t.doorsWanted ? 1 : -1) * (dt / DOOR_TIME)));
+  return doors === t.doors ? t : { ...t, doors };
+}
+
+function stepBoarding(t, { dt }) {
+  const stop = t.stops[t.next];
+  if (!stop || t.doors < 1 || !stop.served) return t;
+  if (stop.leaving + stop.waiting === 0) {
+    return t.next === t.stops.length - 1 ? withEvent({ ...t, over: true }, 'finished') : t;
+  }
+  const timer = t.boardTimer + dt;
+  if (timer < t.vehicle.boarding * 0.6) return { ...t, boardTimer: timer };
+  const out = stop.leaving > 0;
+  const full = !out && t.passengers >= t.vehicle.seats + t.vehicle.standing;
+  const patch = out ? { leaving: stop.leaving - 1 } : { waiting: full ? 0 : stop.waiting - 1 };
+  const passengers = t.passengers + (out ? -1 : full ? 0 : 1);
+  return { ...t, boardTimer: 0, passengers, stops: t.stops.map((x, i) => (i === t.next ? { ...x, ...patch } : x)) };
+}
+
+function move(t, { lever, emergency, path, dt }) {
+  const env = { grade: gradeAt(t.elevation, t.motion.s - t.vehicle.length / 2), curvature: path.curvature(t.motion.s - 8), passengers: t.passengers, wet: t.wet };
+  const locked = t.doors > 0 || t.doorsWanted;
+  const motion = stepMotion(t.motion, { vehicle: t.vehicle, lever: locked ? Math.min(lever, -0.3) : lever, emergency, tractionLocked: locked }, env, dt);
+  if (motion.s >= path.length - 2) return withEvent({ ...t, motion: { ...motion, v: 0, a: 0 }, over: true }, 'finished');
+  return { ...t, motion };
+}
+
+function checkSignals(t, { dt, random }) {
+  const stop = t.stops[t.next];
+  // Kaçırılmış durak sinyal talebini engellemez
+  const canServe = stop && !stop.served && t.motion.s <= stop.target + STOP_TOLERANCE;
+  const blockedUntil = stop && (canServe || t.doorsWanted) ? stop.target : null;
+  const stepped = stepSignals(t.signals, { front: t.motion.s, length: t.vehicle.length, blockedUntil }, dt, random);
+  const { signals, violated } = passSignals(stepped, t.motion.s);
+  const next = { ...t, signals };
+  if (!violated.length) return next;
+  return withEvent({ ...next, stats: { ...t.stats, signals: t.stats.signals + violated.length } }, 'signal');
+}
+
+function checkStops(t) {
+  const stop = t.stops[t.next];
+  if (!stop || (stop.served && (t.doorsWanted || t.doors > 0))) return t;
+  const limit = stop.served ? Math.max(3, stop.error + 3) : STOP_TOLERANCE + 20;
+  if (t.motion.s < stop.target + limit) return t;
+  const stops = t.stops.map((x, i) => (i === t.next ? { ...x, departed: t.time, missed: !x.served } : x));
+  const isLast = t.next === t.stops.length - 1;
+  const advanced = { ...t, stops, next: isLast ? t.next : t.next + 1, over: isLast };
+  const missed = stop.served ? advanced : withEvent({ ...advanced, stats: { ...t.stats, missed: t.stats.missed + 1 } }, 'missed', { stop: stop.name });
+  return isLast ? withEvent(missed, 'finished') : missed;
+}
+
+function score(t, { emergency, dt }) {
+  const kmh = t.motion.v * 3.6;
+  const limit = limitFor(t.limits, t.motion.s, t.vehicle.length);
+  const isHarsh = t.motion.v > 0.6 && t.motion.a < -1.75;
+  const harshNow = isHarsh && t.harshCool <= 0;
+  const stats = {
+    ...t.stats,
+    maxKmh: Math.max(t.stats.maxKmh, kmh),
+    overspeed: t.stats.overspeed + (kmh > limit + 3 ? dt : 0),
+    harsh: t.stats.harsh + (harshNow && !emergency ? 1 : 0),
+    emergency: t.stats.emergency + (harshNow && emergency ? 1 : 0),
+  };
+  const next = { ...t, stats, limit, harshCool: isHarsh ? 3 : Math.max(0, t.harshCool - dt) };
+  return harshNow ? withEvent(next, 'harsh') : next;
+}
+
+// 100 üzerinden puan: durak isabeti, dakiklik, hız, konfor, sinyal.
+export function rateTrip(trip) {
+  const served = trip.stops.slice(1).filter((x) => x.served);
+  const total = trip.stops.length - 1;
+  const mean = (list, f) => (list.length ? list.reduce((m, x) => m + f(x), 0) / list.length : 0);
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const parts = {
+    precision: 25 * (served.length / total) * mean(served, (x) => clamp(1 - (Math.abs(x.error) - 0.5) / STOP_TOLERANCE)),
+    punctual: 25 * (served.length / total) * mean(served, (x) => clamp(1 - (Math.abs(x.arrived - x.due) - 25) / 120)),
+    speed: 20 * clamp(1 - trip.stats.overspeed / 25),
+    comfort: 15 * clamp(1 - (trip.stats.harsh + trip.stats.emergency) / 5),
+    signals: 15 * clamp(1 - trip.stats.signals / 2),
+  };
+  const sum = Object.values(parts).reduce((a, b) => a + b, 0);
+  return { total: Math.round(sum), stars: sum >= 90 ? 5 : sum >= 75 ? 4 : sum >= 58 ? 3 : sum >= 38 ? 2 : 1, parts };
+}

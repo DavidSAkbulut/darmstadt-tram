@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Darmstadt Straßenbahn</title>
+<meta name="description" content="Fahr die Darmstädter Straßenbahn vom Hauptbahnhof zum Schloss, direkt im Browser.">
+<meta name="theme-color" content="#0b1730">
+<link rel="icon" href="site/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="play.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="module" src="js/main.js" onerror="document.body.dataset.mode='failed';document.getElementById('loading-text').textContent='Laden fehlgeschlagen. Bitte die Seite neu laden.'"></script>
+</head>
+<body data-mode="loading">
+<canvas id="view" aria-label="Darmstadt"></canvas>
+
+<div id="loading" role="status"><span class="loader" aria-hidden="true"><i></i></span><p id="loading-text" data-t="loading">Stadt wird geladen</p></div>
+
+<main id="menu" class="sheet">
+  <header>
+    <p class="route"><b>2</b> Hauptbahnhof – Schloss</p>
+    <h1 data-t="title">Darmstadt Tram</h1>
+  </header>
+  <fieldset class="vehicles">
+    <legend data-t="vehicle">Tram</legend>
+    <label><input type="radio" name="vehicle" value="ST12"><span><b>ST12</b><i class="livery classic"></i></span></label>
+    <label><input type="radio" name="vehicle" value="ST13"><span><b>ST13</b><i class="livery classic"></i></span></label>
+    <label><input type="radio" name="vehicle" value="ST14"><span><b>ST14</b><i class="livery classic"></i></span></label>
+    <label><input type="radio" name="vehicle" value="ST15"><span><b>ST15</b><i class="livery tina"></i></span></label>
+  </fieldset>
+  <p id="maker"></p>
+  <dl id="facts"></dl>
+  <fieldset class="seg"><legend data-t="direction">Direction</legend>
+    <label><input type="radio" name="direction" value="out"><span>→ Schloss</span></label>
+    <label><input type="radio" name="direction" value="back"><span>→ Hbf</span></label>
+    <label><input type="radio" name="direction" value="round"><span data-t="round"></span></label></fieldset>
+  <fieldset class="seg"><legend data-t="time">Time</legend>
+    <label><input type="radio" name="time" value="day"><span data-t="day"></span></label>
+    <label><input type="radio" name="time" value="blue"><span data-t="blue"></span></label>
+    <label><input type="radio" name="time" value="night"><span data-t="night"></span></label></fieldset>
+  <fieldset class="seg"><legend data-t="weather">Weather</legend>
+    <label><input type="radio" name="weather" value="clear"><span data-t="clear"></span></label>
+    <label><input type="radio" name="weather" value="fog"><span data-t="fog"></span></label>
+    <label><input type="radio" name="weather" value="rain"><span data-t="rain"></span></label>
+    <label><input type="radio" name="weather" value="snow"><span data-t="snow"></span></label></fieldset>
+  <fieldset class="seg"><legend data-t="quality">Graphics</legend>
+    <label><input type="radio" name="quality" value="high"><span data-t="high"></span></label>
+    <label><input type="radio" name="quality" value="medium"><span data-t="medium"></span></label>
+    <label><input type="radio" name="quality" value="low"><span data-t="low"></span></label></fieldset>
+  <button id="start" class="primary" type="button" data-t="start">Start</button>
+  <footer>
+    <p class="langs"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">English</button><button type="button" data-lang="tr">Türkçe</button><a href="./" data-t="back">Back</a></p>
+    <p class="legal" data-t="legal"></p>
+  </footer>
+</main>
+
+<section id="hud" aria-label="HUD">
+  <div class="line" aria-hidden="true"><ol id="line-stops"></ol><i id="tram-dot"></i></div>
+  <div class="next"><p><span data-t="next">Next</span> <b id="next-name"></b></p><p><b id="next-distance"></b> <span id="delta"></span> <span id="load"></span></p></div>
+  <div class="ahead"><p id="change" hidden><b id="change-limit"></b><span id="change-distance"></span></p><p id="signal" hidden><i aria-hidden="true"></i><span id="signal-distance"></span></p></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <div class="dash"><p class="speed"><b id="speed">0</b><span>km/h</span></p><p class="limit" id="limit">50</p></div>
+  <div class="lever-box"><p id="lever-label"></p><div id="lever" role="slider" tabindex="0" aria-label="Lever" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i class="track"></i><span id="lever-knob"><i></i></span></div></div>
+  <nav class="actions">
+    <button id="btn-doors" type="button"><kbd>D</kbd><span data-t="doors"></span></button>
+    <button id="btn-bell" type="button"><kbd>B</kbd><span data-t="bell"></span></button>
+    <button id="btn-camera" type="button"><kbd>C</kbd><span data-t="camera"></span></button>
+    <button id="btn-lights" type="button"><kbd>H</kbd><span data-t="lights"></span></button>
+    <button id="btn-auto" type="button" aria-pressed="false"><kbd>O</kbd><span data-t="auto"></span></button>
+    <button id="btn-sound" type="button" aria-pressed="true"><kbd>M</kbd><span data-t="sound"></span></button>
+    <button id="btn-pause" type="button"><kbd>P</kbd><span data-t="pause"></span></button>
+    <button id="btn-emergency" class="danger" type="button"><kbd>Space</kbd><span data-t="emergency"></span></button>
+  </nav>
+</section>
+
+<section id="pause" class="sheet small" aria-label="Pause"><h2 data-t="pause">Pause</h2><p data-t="keys"></p><button id="btn-resume" class="primary" type="button" data-t="resume"></button><button type="button" data-menu data-t="menu"></button></section>
+<section id="result" class="sheet small" aria-label="Result"><h2 data-t="result"></h2><p class="score"><b id="result-total"></b><span id="result-stars" role="img"></span></p><ul id="result-parts"></ul><button id="btn-again" class="primary" type="button" data-t="again"></button><button type="button" data-menu data-t="menu"></button></section>
+</body>
+</html>

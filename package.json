@@ -1,0 +1,11 @@
+{
+  "name": "darmstadt-tram",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test \"tests/*.test.js\"",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=js/sim/** \"tests/*.test.js\""
+  }
+}
