@@ -1,69 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './geo.js';
-
-const painted = (geometry, hex) => {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry;
-  const c = new THREE.Color(hex);
-  const n = g.attributes.position.count;
-  g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
-  g.deleteAttribute('uv');
-  return g;
-};
-
-function treeGeometry(seed) {
-  const parts = [painted(new THREE.CylinderGeometry(0.13, 0.22, 3.4, 7).translate(0, 1.7, 0), 0x4a3b2e)];
-  for (let i = 0; i < 6; i++) {
-    const r = 1.35 + hash(seed + i) * 0.8;
-    const blob = new THREE.IcosahedronGeometry(r, 3);
-    const p = blob.attributes.position;
-    const a = (i / 6) * 6.28 + seed;
-    const [ox, oy, oz] = i === 0 ? [0, 6.3, 0] : [Math.cos(a) * 1.35, 4 + hash(seed + i * 3) * 1.9, Math.sin(a) * 1.35];
-    const [colors, normals] = [[], []];
-    for (let k = 0; k < p.count; k++) {
-      const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
-      const f = 0.86 + 0.24 * Math.sin(x * 5.1 + seed) * Math.sin(y * 4.7) * Math.sin(z * 5.3) + 0.1 * Math.sin(x * 13 + z * 11);
-      p.setXYZ(k, x * f + ox, y * f * 0.88 + oy, z * f + oz);
-      // Top biçimli yumuşak yön + yaprak kırçılı; düz yüzeyli görünümü önler
-      const j = () => (hash(k * 3.7 + i + seed) - 0.5) * 0.5;
-      const nv = new THREE.Vector3(x + ox * 0.4 + j(), y + (oy - 4.6) * 0.5 + j(), z + oz * 0.4 + j()).normalize();
-      normals.push(nv.x, nv.y, nv.z);
-      // Alt yapraklar gölgede kalır.
-      const shade = 0.42 + 0.58 * Math.min(1, Math.max(0, (y * f + oy - 2.6) / 4.6)) * (0.75 + 0.25 * f);
-      const c = new THREE.Color(i % 2 ? 0x33491f : 0x3e5524).multiplyScalar(shade);
-      colors.push(c.r, c.g, c.b);
-    }
-    blob.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    blob.deleteAttribute('uv');
-    blob.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    parts.push(blob);
-  }
-  return mergeGeometries(parts);
-}
-
-function trees(map, snow) {
-  const group = new THREE.Group();
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  material.onBeforeCompile = (s) => {
-    s.uniforms.uSnow = snow;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = normal.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp; uniform float uSnow;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8,0.84,0.9), uSnow*smoothstep(0.1,0.7,vUp)*0.85);');
-  };
-  const kinds = 3;
-  for (let k = 0; k < kinds; k++) {
-    const mine = map.trees.filter((_, i) => i % kinds === k);
-    const mesh = new THREE.InstancedMesh(treeGeometry(k * 5 + 1), material, mine.length);
-    const m = new THREE.Matrix4();
-    mine.forEach(([x, z], i) => {
-      const s = 0.75 + hash(x + z) * 0.6;
-      m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash(x) * 6.28), new THREE.Vector3(s, s * (0.9 + hash(z) * 0.3), s));
-      mesh.setMatrixAt(i, m);
-    });
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
-    group.add(mesh);
-  }
-  return group;
-}
+import { Trees } from './trees.js';
 
 const softDisc = () => {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -160,10 +97,11 @@ function monument([x, z]) {
   return g;
 }
 
-export function buildProps(map, clearOf) {
+export function buildProps(map, clearOf, models) {
   const snow = { value: 0 };
   const group = new THREE.Group();
   const lamps = new StreetLamps(map, clearOf);
-  group.add(trees(map, snow), lamps.group, monument(map.monument));
-  return { group, lamps, snow };
+  const trees = new Trees(map, models, snow);
+  group.add(trees.group, lamps.group, monument(map.monument));
+  return { group, lamps, snow, trees };
 }

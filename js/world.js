@@ -4,7 +4,9 @@ import { buildGround, GroundMirror, groundUniforms } from './world/ground.js';
 import { buildCity } from './world/city.js';
 import { buildTrack } from './world/track.js';
 import { buildProps } from './world/props.js';
-import { People, Traffic } from './world/life.js';
+import { People } from './world/people.js';
+import { Traffic } from './world/traffic.js';
+import { buildWreck } from './world/wreck.js';
 import { Atmosphere } from './world/sky.js';
 import { Precipitation } from './world/weather.js';
 
@@ -23,7 +25,7 @@ export async function loadTextures(renderer) {
 }
 
 export class World {
-  constructor(map, textures, renderer) {
+  constructor(map, textures, models, renderer) {
     this.renderer = renderer;
     this.scene = new THREE.Scene();
     this.map = map;
@@ -34,10 +36,10 @@ export class World {
     this.city = buildCity(map, textures);
     this.track = buildTrack(map, textures, this.paths);
     const near = map.routes.round.pts.filter((_, i) => i % 3 === 0);
-    this.props = buildProps(map, (x, z) => near.every(([a, b]) => Math.hypot(a - x, b - z) > 2.6));
-    this.traffic = new Traffic(map, 0.55);
-    this.people = new People(map, this.paths);
-    this.scene.add(this.groundGroup, this.city.group, this.track.group, this.props.group, this.traffic.group, this.people.group);
+    this.props = buildProps(map, (x, z) => near.every(([a, b]) => Math.hypot(a - x, b - z) > 2.6), models);
+    this.traffic = new Traffic(map, 0.75, models);
+    this.people = new People(map, this.paths, models);
+    this.scene.add(this.groundGroup, this.city.group, this.track.group, this.props.group, this.traffic.group, this.people.group, buildWreck(models, this.paths.round));
     this.sky = new Atmosphere(this.scene, renderer);
     this.drops = new Precipitation(this.scene);
     this.mirror = new GroundMirror(this.ground);
@@ -58,17 +60,19 @@ export class World {
     this.props.lamps.setLevel(time.lamps, this.scene.fog.density);
     this.track.setLamps(time.lamps);
     this.traffic.setLamps(time.lamps);
+    this.people.setLamps(time.lamps);
     this.drops.apply(weather, this.scene.fog.color);
     return { lamps: time.lamps, weather, fogDensity: this.scene.fog.density, bloom: time };
   }
 
-  update(clock, dt, { focus, camera, trams, path, stop }) {
+  update(clock, dt, { focus, camera, trams, runners }) {
     this.ground.uTime.value = clock;
     this.sky.follow(focus, camera.position);
     this.props.lamps.update(focus);
     this.drops.update(clock, camera.position);
-    this.traffic.update(dt, trams);
-    this.people.update(clock, path, stop);
+    this.traffic.update(dt, trams, camera.position);
+    this.people.update(dt, camera, runners);
+    this.props.trees.update(camera.position);
   }
 
   reflect(camera, hidden) {

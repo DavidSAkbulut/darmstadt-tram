@@ -55,7 +55,7 @@ export function toggleDoors(trip) {
   if (stop.served) return { ...trip, doorsWanted: true };
   const leaving = Math.round(trip.passengers * stop.share);
   const stops = trip.stops.map((x, i) => (i === trip.next ? { ...x, served: true, error, leaving, arrived: x.arrived ?? trip.time } : x));
-  return withEvent({ ...trip, doorsWanted: true, stops }, 'arrived', { stop: stop.name, error });
+  return withEvent({ ...trip, doorsWanted: true, boardTimer: 0, stops }, 'arrived', { stop: stop.name, error });
 }
 
 const withEvent = (trip, type, data = {}) => ({ ...trip, events: [...trip.events, { type, ...data }] });
@@ -76,7 +76,7 @@ function stepBoarding(t, { dt }) {
   const stop = t.stops[t.next];
   if (!stop || t.doors < 1 || !stop.served) return t;
   if (stop.leaving + stop.waiting === 0) {
-    return t.next === t.stops.length - 1 ? withEvent({ ...t, over: true }, 'finished') : t;
+    return t.next === t.stops.length - 1 ? withEvent({ ...t, over: true }, 'finished') : { ...t, boardTimer: t.boardTimer + dt };
   }
   const timer = t.boardTimer + dt;
   if (timer < t.vehicle.boarding * 0.6) return { ...t, boardTimer: timer };

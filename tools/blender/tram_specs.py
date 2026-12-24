@@ -45,3 +45,21 @@ COLORS = {
     "rubber": ((0.03, 0.03, 0.032), 0.9, 0), "roofbox": ((0.42, 0.43, 0.45), 0.6, 0.1), "lamp_head": ((1, 0.96, 0.85), 0.2, 0),
     "lamp_tail": ((0.6, 0.01, 0.01), 0.3, 0), "ceiling_light": ((1, 0.97, 0.9), 0.5, 0), "desk": ((0.05, 0.053, 0.06), 0.7, 0), "red": ((0.6, 0.02, 0.02), 0.5, 0),
 }
+
+
+def seat_rows(sp, front, rear, first, last):
+    """Bir modüldeki koltuk sıraları: (yan, öne uzaklık). Kapı önleri boş kalır."""
+    a = front + (sp["doors"][0][0] - 0.55 if first else 0); b = rear - (0.6 if last else 0)
+    doors = [d for d in sp["doors"] if front <= d[0] <= rear]
+    y = a + 1.0
+    while y < b - 0.5:
+        for sx in (-1, 1):
+            free = all(abs(y - c) > w / 2 + 0.5 for c, w in doors) if sx > 0 else all(abs(y - c) > .75 or w < 1 for c, w in doors)
+            if free and not (first and y < 3.4): yield sx, y
+        y += 0.82
+
+
+def seat_places(sp):
+    """Koltuklar: [modül, x, öne uzaklık]"""
+    n = len(sp["modules"])
+    return [[i, round(sx * dx + sx * .02, 3), round(y, 3)] for i, (f, r) in enumerate(sp["modules"]) for sx, y in seat_rows(sp, f, r, i == 0, i == n - 1) for dx in (.38, .86)]

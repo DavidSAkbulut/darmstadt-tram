@@ -1,0 +1,27 @@
+"""Tek kayıttaki sekiz anonsu sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3>
+Kayıt: elevenlabs.io, ses "Emily E.- Announcements & IVR", Multilingual v2."""
+import re, subprocess, sys
+from pathlib import Path
+
+NAMES = ["welcome_schloss", "welcome_hauptbahnhof", "next_berliner", "next_rhein", "next_luisen", "next_schloss", "last_schloss", "last_hauptbahnhof"]
+OUT = Path(__file__).resolve().parents[1] / "sounds/voice"
+source = sys.argv[1]
+
+
+def ffmpeg(*args): return subprocess.run(["ffmpeg", "-hide_banner", "-y", *args], capture_output=True, text=True, encoding="utf8", check=True).stderr
+
+
+log = ffmpeg("-i", source, "-af", "silencedetect=noise=-42dB:d=1.15", "-f", "null", "-")
+h, m, s = re.search(r"Duration: (\d+):(\d+):([\d.]+)", log).groups(); total = int(h) * 3600 + int(m) * 60 + float(s)
+gaps = list(zip([float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", log)], [float(x) for x in re.findall(r"silence_end: ([\d.]+)", log)] + [total]))
+print("sessizlik", [(round(a, 1), round(b, 1)) for a, b in gaps])
+edges = [0.0, *[t for g in gaps if g[0] > .5 and g[1] < total - .5 for t in g], total]
+parts = list(zip(edges[::2], edges[1::2]))
+if len(parts) != len(NAMES): raise SystemExit(f"{len(NAMES)} anons bekleniyordu, {len(parts)} bulundu")
+OUT.mkdir(parents=True, exist_ok=True)
+for name, (a, b) in zip(NAMES, parts):
+    a, b = max(0, a - .06), min(total, b + .2)
+    # Araç hoparlörü: dar bant, eşit seviye
+    fx = f"highpass=f=180,lowpass=f=7500,loudnorm=I=-17:TP=-2:LRA=7,afade=t=out:st={b - a - .12:.2f}:d=0.12"
+    ffmpeg("-ss", f"{a:.2f}", "-t", f"{b - a:.2f}", "-i", source, "-af", fx, "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-q:a", "5", "-map_metadata", "-1", str(OUT / f"{name}.mp3"))
+    print(name, round(b - a, 2), (OUT / f"{name}.mp3").stat().st_size)

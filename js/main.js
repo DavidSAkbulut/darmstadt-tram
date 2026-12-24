@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { VEHICLES, VEHICLE_IDS } from './sim/vehicles.js';
 import { loadTextures, World } from './world.js';
+import { loadModels } from './world/models.js';
 import { Runner, Session, terminal } from './session.js';
 import { CameraRig } from './cameras.js';
 import { drawScreens } from './cab.js';
 import { Post } from './post.js';
-import { Audio } from './audio.js';
+import { Audio, nextStop, welcome } from './audio.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { language, setLanguage, t } from './i18n.js';
@@ -14,7 +15,7 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const pick = (key, list, fallback) => (list.includes(params.get(key)) ? params.get(key) : fallback);
 const isPhone = matchMedia('(pointer: coarse)').matches;
-const QUALITY = { high: { ratio: 1.5, mirror: true, post: true, shadow: true }, medium: { ratio: 1.1, mirror: false, post: true, shadow: true }, low: { ratio: 1, mirror: false, post: false, shadow: false } };
+const QUALITY = { high: { ratio: 1.5, mirror: true, post: true, shadow: true, reach: 170, trees: 42 }, medium: { ratio: 1.1, mirror: false, post: true, shadow: true, reach: 130, trees: 26 }, low: { ratio: 1, mirror: false, post: false, shadow: false, reach: 85, trees: 0 } };
 
 const options = {
   vehicle: pick('v', VEHICLE_IDS, 'ST15'), direction: pick('d', ['out', 'back', 'round'], 'out'), time: pick('t', ['day', 'blue', 'night'], 'blue'),
@@ -50,6 +51,8 @@ function applyQuality() {
   world.useMirror = q.mirror;
   post.enabled = q.post;
   world.sky.sun.castShadow = q.shadow;
+  world.people.reach = q.reach;
+  world.props.trees.near = q.trees;
   resize();
 }
 
@@ -65,6 +68,7 @@ async function showPreview() {
   const runner = await Runner.create(world, options.vehicle, options.direction, false);
   if (token !== state.previewToken || state.session) { runner.dispose(); return; }
   state.preview?.dispose();
+  runner.riders = 26; // menüdeki tramvay boş durmasın
   state.preview = runner;
   applyConditions();
 }
@@ -99,7 +103,7 @@ async function start() {
   hud.showTrip(state.session.player.trip);
   setMode('drive');
   hud.toast(t('hintStart'), 'hint');
-  audio.announce(`Willkommen in der Linie 2 nach ${terminal(chosen.direction)}.`);
+  audio.announce(welcome(terminal(chosen.direction)));
 }
 
 function finish() {
@@ -145,9 +149,9 @@ function drive(dt) {
   const target = trip.stops[trip.next];
   if (trip.next > state.announced && target && !target.served && trip.motion.v > 3) {
     state.announced = trip.next;
-    audio.announce(`Nächste Haltestelle: ${target.name}${trip.next === trip.stops.length - 1 ? '. Endstation. Bitte alle aussteigen' : ''}.`);
+    audio.announce(nextStop(target.name, trip.next === trip.stops.length - 1));
   }
-  audio.update({ v: s.v, effort: s.effort, curvature: s.curvature, rain: world.weather.rain, active: true });
+  audio.update({ v: s.v, effort: s.effort, curvature: s.curvature, rain: world.weather.rain, active: true, inside: rig.mode === 'cab' || rig.mode === 'seat' });
 }
 
 function watchSpeed(dt) {
@@ -173,7 +177,7 @@ function frame(dt) {
   const { trip, path } = runner;
   const c = path.at(trip.motion.s - 8);
   const trams = state.session ? [...state.session.player.blocks(), ...state.session.oncoming.blocks()] : [];
-  world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, path, stop: trip.stops[trip.next] });
+  world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, runners: state.session ? [state.session.player, state.session.oncoming] : [runner] });
   world.reflect(camera, inCab ? [runner.view.modules[0].node] : []);
   post.render(state.clock);
 }
@@ -220,11 +224,12 @@ async function boot() {
   renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const [map, textures] = await Promise.all([
+  const [map, textures, models] = await Promise.all([
     fetch('data/map.json').then((r) => { if (!r.ok) throw new Error(`map.json: ${r.status}`); return r.json(); }),
     loadTextures(renderer),
+    loadModels(renderer),
   ]);
-  world = new World(map, textures, renderer);
+  world = new World(map, textures, models, renderer);
   post = new Post(renderer, world.scene, camera);
   rig = new CameraRig(camera, $('view'));
   input = new Input($('lever'), actions);

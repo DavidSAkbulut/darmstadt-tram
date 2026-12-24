@@ -6,7 +6,7 @@ from pathlib import Path
 import bpy, bmesh
 from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).parent))
-from tram_specs import SPECS, COLORS
+from tram_specs import SPECS, COLORS, seat_places, seat_rows
 import tina
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -177,16 +177,11 @@ def interior(sp, front, rear, first, last):
     M.quad([(-1.1, -a, top), (1.1, -a, top), (1.1, -b, top), (-1.1, -b, top)], "inner")
     for x in (-0.45, 0.45): M.box((x, -(a + b) / 2, top - 0.02), (0.14, (b - a) * .92, 0.03), "ceiling_light")
     doors = [d for d in sp["doors"] if front <= d[0] <= rear]
-    y = a + 1.0
-    while y < b - 0.5:
-        for sx in (-1, 1):
-            free = all(abs(y - c) > w / 2 + 0.5 for c, w in doors) if sx > 0 else all(abs(y - c) > .75 or w < 1 for c, w in doors)
-            if free and not (first and y < 3.4):
-                for dx in (0.38, 0.86):
-                    M.box((sx * dx + sx * 0.02, -y, f + 0.42), (0.43, 0.42, 0.08), "seat")
-                    M.box((sx * dx + sx * 0.02, -y - 0.2, f + 0.75), (0.42, 0.07, 0.62), "seat")
-                    M.box((sx * dx + sx * 0.02, -y, f + 0.2), (0.1, 0.25, 0.4), "dark")
-        y += 0.82
+    for sx, y in seat_rows(sp, front, rear, first, last):
+        for dx in (0.38, 0.86):
+            M.box((sx * dx + sx * 0.02, -y, f + 0.42), (0.43, 0.42, 0.08), "seat")
+            M.box((sx * dx + sx * 0.02, -y - 0.2, f + 0.75), (0.42, 0.07, 0.62), "seat")
+            M.box((sx * dx + sx * 0.02, -y, f + 0.2), (0.1, 0.25, 0.4), "dark")
     rod = "metal" if sp["lights"] == "slit" else "pole"
     for c, w in doors:
         if c < sp["eye"][1]: continue  # sürücünün önündeki kapıda direk yok
@@ -297,7 +292,7 @@ def pantograph(sp, y, parent):
 def build(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sp = SPECS[name]; material("seat", (sp["seat"], 0.9, 0))
-    layout = dict(modules=[], bogies=sp["bogies"], eye=[sp["eye"][0], sp["eye"][2], sp["eye"][1]], length=sp["length"], doors=[])
+    layout = dict(modules=[], bogies=sp["bogies"], eye=[sp["eye"][0], sp["eye"][2], sp["eye"][1]], length=sp["length"], floor=sp["floor"], doors=[], seats=seat_places(sp))
     for i, (f, r) in enumerate(sp["modules"]):
         first, last = i == 0, i == len(sp["modules"]) - 1
         root = bpy.data.objects.new(f"mod{i}", None); bpy.context.collection.objects.link(root); mid = -(f + r) / 2

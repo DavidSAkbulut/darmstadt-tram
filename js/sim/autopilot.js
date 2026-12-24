@@ -2,6 +2,7 @@
 import { nextSignal } from './signals.js';
 import { STOP_TOLERANCE } from './trip.js';
 
+const SETTLE = 1.5; // saniye; son binen içeri girsin diye kapı bekler
 const allowed = (dist, target, decel) => Math.sqrt(Math.max(0, target * target + 2 * decel * Math.max(0, dist)));
 
 export function autopilot(trip) {
@@ -17,7 +18,7 @@ export function autopilot(trip) {
   const goal = Math.min(...caps);
   const lever = Math.max(-1, Math.min(1, (goal - v) * 1.1 + (v > goal ? -0.1 : 0)));
   const atStop = stop && stop.target - s < 2.5 && !isMissed && v < 0.05;
-  const boarded = stop?.served && stop.leaving + stop.waiting === 0;
+  const boarded = stop?.served && stop.leaving + stop.waiting === 0 && trip.boardTimer > SETTLE;
   const isLast = next === stops.length - 1;
   const toggle = atStop && ((!stop.served && !trip.doorsWanted) || (boarded && !isLast && trip.doorsWanted && trip.doors >= 1));
   return { lever: goal < 0.15 && v < 0.3 ? -0.5 : lever, emergency: false, toggle: Boolean(toggle) };

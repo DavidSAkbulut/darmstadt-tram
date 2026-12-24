@@ -16,10 +16,14 @@ for (const task of JSON.parse(tasksJson)) {
     if (k.seconds !== undefined) {
       await g.start(); g.actions.auto();
       for (let i = 0; i < k.seconds * 5; i++) { g.state.session.advance(0.2); }
+      if (k.at) for (let i = 0; i < 4000 && g.state.session.player.trip.motion.s < k.at; i++) g.state.session.advance(0.2);
+      if (k.stop !== undefined) for (let i = 0; i < 4000 && !g.state.session.player.trip.stops[k.stop].served; i++) g.state.session.advance(0.2);
       while (g.rig.mode !== (k.cam ?? 'cab')) g.rig.next();
       if (k.orbit) g.rig.orbit = { ...g.rig.orbit, ...k.orbit };
     }
-    for (let i = 0; i < 12; i++) g.frame(1 / 60);
+    if (k.look) g.rig.look = k.look;
+    // live: insanlar ve trafik gerçek zamanla ilerler
+    for (let i = 0; i < (k.live ?? 0.2) * 30; i++) g.frame(1 / 30);
     const gl = g.renderer.getContext(); const px = new Uint8Array(4);
     const t0 = performance.now(); for (let i = 0; i < 30; i++) { g.frame(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
     return { ms: Math.round((performance.now() - t0) / 30), mode: g.state.mode, s: g.state.session?.player.trip.motion, stops: g.state.session?.player.trip.stops.map((x) => x.served) };

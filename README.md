@@ -52,11 +52,13 @@ The same eight steps in Blender and in the game: model, base colour, texture, sh
 | Path | Content |
 | --- | --- |
 | `js/sim/` | Physics, limits, signals, scoring, autopilot. Pure functions, no graphics, covered by tests |
-| `js/world/` | City, ground, sky, weather, traffic |
+| `js/world/` | City, ground, sky, weather, trees, people, traffic |
 | `js/` | Session, cameras, cab, sound, HUD, input, languages |
 | `tools/serve.mjs` | Local web server |
 | `tools/build_map.py` | OpenStreetMap extract to `data/map.json` (needs shapely) |
 | `tools/blender/build_trams.py` | Builds the four tram models |
+| `tools/blender/build_*.py` | Reduce the people, tree and car models |
+| `tools/cut_sounds.sh`, `tools/cut_voice.py` | Cut the sounds and announcements |
 | `tools/blender/scene_steps.py` | Renders the eight-step scene |
 | `tools/blender/side_views.py` | Side elevations at one scale |
 
@@ -71,3 +73,11 @@ This is a private project. It is not affiliated with HEAG mobilo or Stadler.
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). `data/map.json` is a derived database under the same licence.
 - Elevation: [Open-Meteo](https://open-meteo.com/), CC BY 4.0.
 - [three.js](https://threejs.org/), MIT.
+- Models from Sketchfab, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced in detail, recoloured or posed for this game:
+  - Walking and seated people: [Low Detail Animated Crowd](https://sketchfab.com/3d-models/low-detail-animated-crowd-4fe76fdec12d456f9b0db06b45cc53d6) by Shahriar Shahrabi
+  - Waiting people: [WIP - Lowpoly People - 2](https://sketchfab.com/3d-models/wip-lowpoly-people-2-4cf6f452719c4363bab5faddbc221391) by Loïc Norgeot
+  - Trees: [Trees (low-Poly, 4k Tris / Tree)](https://sketchfab.com/3d-models/trees-low-poly-4k-tris-tree-6fad6d1b2d7e4b2187ea6e6a721606ff) by Sereib
+  - Cars: [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280
+  - Damaged car: [Destroyed Car 07 (Raw Scan)](https://sketchfab.com/3d-models/destroyed-car-07-raw-scan-916b51c7e5644eb2a6c9b3797ebb08cf) by Renafox
+- Sounds in `sounds/`: short, processed cuts from Pixabay, uploaded by freesound_community ([bell](https://pixabay.com/sound-effects/city-tram-bell-29757/) by AmazingRolo, [doors](https://pixabay.com/sound-effects/city-rattley-tram-doors-30714/) and [cornering](https://pixabay.com/sound-effects/city-tram-cornering-23879/) by BeeProductive, [interior](https://pixabay.com/sound-effects/city-tram-inside-01-59670/) by Kneeless, [brakes](https://pixabay.com/sound-effects/city-tram-sound-brakes-49352/) by semenov_nick), [Pixabay Content License](https://pixabay.com/service/license-summary/). Do not redistribute them on their own.
+- Announcements in `sounds/voice/`: generated with [elevenlabs.io](https://elevenlabs.io/), voice "Emily E.- Announcements & IVR", free plan, for non-commercial use only.

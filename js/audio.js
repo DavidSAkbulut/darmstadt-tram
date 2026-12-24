@@ -1,8 +1,20 @@
-// Bütün sesler WebAudio ile üretilir; dosya yoktur. Anons, tarayıcının Almanca sesiyle okunur.
+// Motor, yağmur ve sinyal sesleri WebAudio ile üretilir; zil, kapı, fren, viraj ve araç içi sesi ile anonslar kayıttır.
+// Bir kayıt yüklenemezse üretilen ses ya da tarayıcının Almanca sesi devreye girer.
+const SAMPLES = ['bell', 'door_open', 'door_close', 'brake', 'ride', 'squeal'];
+const VOICES = ['welcome_schloss', 'welcome_hauptbahnhof', 'next_berliner', 'next_rhein', 'next_luisen', 'next_schloss', 'last_schloss', 'last_hauptbahnhof'];
+const VOICE_OF = { 'Berliner Allee': 'next_berliner', 'Rhein-/Neckarstraße': 'next_rhein', Luisenplatz: 'next_luisen', Schloss: 'next_schloss' };
+const LOOP = [0.1, 0.4]; // döngü kaydının başındaki ve sonundaki pay, saniye
+
+// Anonsun kaydı ve yazısı
+export const welcome = (terminal) => ({ clip: `welcome_${terminal.toLowerCase()}`, text: `Willkommen in der Linie 2, Richtung ${terminal}.` });
+export const nextStop = (name, isLast) => (isLast
+  ? { clip: `last_${name.toLowerCase()}`, text: `Nächste Haltestelle: ${name}. Endstation. Bitte alle aussteigen.` }
+  : { clip: VOICE_OF[name], text: `Nächste Haltestelle: ${name}.` });
+
 const MOTOR = { ST12: [38, 9.5, 'sawtooth'], ST13: [52, 12, 'triangle'], ST14: [58, 13, 'triangle'], ST15: [70, 15, 'sine'] };
 
 export class Audio {
-  constructor() { this.ctx = null; this.muted = false; }
+  constructor() { this.ctx = null; this.muted = false; this.clips = {}; this.pending = {}; this.turn = 0; this.braked = 0; }
 
   start(vehicleId) {
     try {
@@ -10,6 +22,7 @@ export class Audio {
       this.ctx.resume();
     } catch (error) { console.warn('Ses açılamadı:', error); return; }
     if (!this.master) this.build();
+    this.load();
     [this.base, this.rise, this.wave] = MOTOR[vehicleId];
     this.oscs.forEach((o) => { o.type = this.wave; });
     this.setMuted(this.muted);
@@ -30,14 +43,45 @@ export class Audio {
     this.oscs = [1, 2.01, 5.98].map((k, i) => { const o = ctx.createOscillator(); const g = ctx.createGain(); g.gain.value = [0.5, 0.24, 0.07][i]; o.connect(g).connect(this.motorGain); o.start(); o.ratio = k; return o; });
   }
 
+  // Kayıtlar arka planda gelir; inemeyen kayıt sonraki seferde yeniden denenir.
+  load() {
+    const files = [...SAMPLES.map((n) => [n, `sounds/${n}.mp3`]), ...VOICES.map((n) => [n, `sounds/voice/${n}.mp3`])];
+    files.filter(([name]) => !this.clips[name] && !this.pending[name]).forEach(([name, url]) => {
+      this.pending[name] = this.fetchClip(name, url).catch((error) => console.warn('Ses kaydı yüklenemedi:', error)).finally(() => { delete this.pending[name]; });
+    });
+  }
+
+  async fetchClip(name, url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    this.clips[name] = await this.ctx.decodeAudioData(await r.arrayBuffer());
+    if (name === 'ride' || name === 'squeal') this[`${name}Loop`] = this.loop(this.clips[name]);
+  }
+
+  loop(buffer) {
+    const source = this.ctx.createBufferSource(); const gain = this.ctx.createGain();
+    Object.assign(source, { buffer, loop: true, loopStart: LOOP[0], loopEnd: buffer.duration - LOOP[1] + LOOP[0] });
+    gain.gain.value = 0; source.connect(gain).connect(this.master); source.start(0, LOOP[0]);
+    return { source, gain };
+  }
+
+  // Kaydı bir kez çalar; kayıt yoksa null döner.
+  play(name, volume, { rate = 1, delay = 0 } = {}) {
+    if (!this.master || !this.clips[name]) return null;
+    const source = this.ctx.createBufferSource(); const gain = this.ctx.createGain();
+    source.buffer = this.clips[name]; source.playbackRate.value = rate; gain.gain.value = volume;
+    source.connect(gain).connect(this.master); source.start(this.ctx.currentTime + delay);
+    return source;
+  }
+
   setMuted(muted) { this.muted = muted; if (this.master) this.master.gain.setTargetAtTime(muted ? 0 : 0.75, this.ctx.currentTime, 0.05); if (muted) this.hush(); }
 
-  hush() { clearTimeout(this.speech); globalThis.speechSynthesis?.cancel(); }
+  hush() { this.turn++; clearTimeout(this.speech); this.voice?.stop(); this.voice = null; globalThis.speechSynthesis?.cancel(); }
 
   // Gizli sekmede kareler durur; ses de bağlamıyla birlikte durdurulur.
   setHidden(hidden) { if (hidden) { this.hush(); this.ctx?.suspend(); } else this.ctx?.resume(); }
 
-  update({ v, effort, curvature, rain, active }) {
+  update({ v, effort, curvature, rain, active, inside = true }) {
     if (!this.master) return;
     const t = this.ctx.currentTime;
     const set = (p, x) => p.setTargetAtTime(x, t, 0.08);
@@ -45,7 +89,12 @@ export class Audio {
     this.oscs.forEach((o) => set(o.frequency, (this.base + v * this.rise) * o.ratio));
     set(this.motorGain.gain, on * Math.min(0.2, 0.012 + Math.abs(effort) * 0.085 * Math.min(1, v + 0.35) + v * 0.002));
     set(this.roll.g.gain, on * Math.min(0.5, v * 0.03)); set(this.roll.f.frequency, 120 + v * 26);
-    set(this.squeal.g.gain, on * Math.min(0.09, Math.max(0, Math.abs(curvature) - 0.012) * v * 0.55));
+    const curve = Math.max(0, Math.abs(curvature) - 0.012) * v;
+    set(this.squeal.g.gain, this.squealLoop ? 0 : on * Math.min(0.09, curve * 0.55));
+    if (this.squealLoop) set(this.squealLoop.gain.gain, on * Math.min(0.16, curve * 0.9));
+    if (this.rideLoop) { set(this.rideLoop.gain.gain, on * (inside ? 0.42 : 0.2) * Math.min(1, v / 9)); set(this.rideLoop.source.playbackRate, 0.8 + Math.min(0.35, v * 0.022)); }
+    // Fren gıcırtısı: durağa girerken bir kez
+    if (active && effort < -0.2 && v < 3.2 && v > 1.2 && t - this.braked > 12) { this.braked = t; this.play('brake', 0.22); }
     set(this.rain.g.gain, on * rain * 0.035); set(this.air.g.gain, on * 0.03);
   }
 
@@ -56,18 +105,37 @@ export class Audio {
     o.connect(g).connect(this.master); o.start(t); o.stop(t + length + 0.05);
   }
 
-  bell() { [0, 0.17].forEach((s) => [1180, 2370, 3560, 4890].forEach((f, i) => this.tone(f, s, 0.75 - i * 0.12, 0.17 / (i + 1)))); }
-  doors(opening) { for (let i = 0; i < (opening ? 2 : 5); i++) this.tone(opening ? 880 + i * 220 : 1040, i * 0.2, 0.14, 0.07, 'triangle'); }
+  bell() {
+    if (this.play('bell', 0.5)) { this.play('bell', 0.42, { rate: 1.01, delay: 0.3 }); return; }
+    [0, 0.17].forEach((s) => [1180, 2370, 3560, 4890].forEach((f, i) => this.tone(f, s, 0.75 - i * 0.12, 0.17 / (i + 1))));
+  }
+
+  doors(opening) {
+    for (let i = 0; i < (opening ? 2 : 5); i++) this.tone(opening ? 880 + i * 220 : 1040, i * 0.2, 0.14, 0.05, 'triangle');
+    this.play(opening ? 'door_open' : 'door_close', 0.6, { delay: opening ? 0.15 : 0.7 });
+  }
+
   alert() { [0, 0.16].forEach((s) => this.tone(420, s, 0.13, 0.1, 'square')); }
 
-  announce(text) {
-    const synth = globalThis.speechSynthesis;
-    if (this.muted || !synth) return;
+  announce({ clip, text }) {
+    if (this.muted || !this.master) return;
+    this.hush();
     [660, 528].forEach((f, i) => this.tone(f, i * 0.28, 0.7, 0.08));
+    const { turn } = this;
+    this.speech = setTimeout(async () => {
+      await Promise.race([this.pending[clip], new Promise((done) => setTimeout(done, 4000))]);
+      if (turn !== this.turn) return; // bu arada susturuldu ya da yeni anons geldi
+      this.voice = this.play(clip, 0.85);
+      if (!this.voice) this.speak(text);
+    }, 750);
+  }
+
+  speak(text) {
+    const synth = globalThis.speechSynthesis;
+    if (!synth) return;
     const say = new SpeechSynthesisUtterance(text);
     say.lang = 'de-DE'; say.rate = 0.95; say.volume = 0.85;
     say.voice = synth.getVoices().find((v) => v.lang.startsWith('de')) ?? null;
-    this.hush();
-    this.speech = setTimeout(() => synth.speak(say), 750);
+    synth.speak(say);
   }
 }
