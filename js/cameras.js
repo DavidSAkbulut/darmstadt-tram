@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 export const CAMERAS = Object.freeze(['cab', 'chase', 'seat', 'street']);
+const CAB_TILT = Object.freeze({ analog: -0.36, mixed: -0.24, screens: -0.21 }); // göstergeler görünsün diye bakış eğimi
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 // Kabin, dış, yolcu koltuğu ve sokak kamerası. Sürüklemek bakışı çevirir.
@@ -56,7 +57,7 @@ export class CameraRig {
       const lead = this.mode === 'cab' ? Math.atan2(Math.sin(Math.atan2(-far.dx, -far.dz) - base), Math.cos(Math.atan2(-far.dx, -far.dz) - base)) * 0.45 : 0.72;
       this.lead = damp(this.lead ?? 0, lead, 3, dt);
       const shake = Math.min(1, trip.motion.v / 14) * 0.0011;
-      camera.rotation.set((this.mode === 'cab' ? -0.21 : -0.1) + this.look.pitch + Math.sin(trip.time * 31) * shake + trip.motion.a * 0.006, base + this.lead + this.look.yaw, 0, 'YXZ');
+      camera.rotation.set((this.mode === 'cab' ? CAB_TILT[trip.vehicle.dash] : -0.1) + this.look.pitch + Math.sin(trip.time * 31) * shake + trip.motion.a * 0.006, base + this.lead + this.look.yaw, 0, 'YXZ');
       return;
     }
     const c = path.at(trip.motion.s - trip.vehicle.length * 0.22);

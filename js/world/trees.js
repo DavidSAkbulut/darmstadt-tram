@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { hash } from './geo.js';
 import { instanced } from './models.js';
 
-const KINDS = 2;
+// Ihlamurun iki biçimi ve dişbudak: [model dosyası, dosyadaki sıra]
+const KINDS = [['trees', 0], ['trees', 1], ['ash', 0]];
 const NEAR = 42; // metre; bundan uzaktaki ağaçlar seyreltilmiş modelle çizilir
 const SHADED = 95; // metre; daha uzağın gölgesi zaten gölge haritasının dışında kalır
 const STEP = 5;
@@ -21,20 +22,21 @@ function leafMaterial(map, snow) {
   return material;
 }
 
-// Ihlamurlar: yakında ayrıntılı, uzakta hafif
+// Ağaçlar: yakında ayrıntılı, uzakta hafif
 export class Trees {
   constructor(map, models, snow) {
     this.group = new THREE.Group();
     this.near = NEAR;
-    const { meshes, maps } = models.trees;
-    const materials = { bark: new THREE.MeshStandardMaterial({ map: maps.bark, color: 0x9a9088, roughness: 0.95 }), leaves: leafMaterial(maps.leaves, snow) };
-    this.kinds = Array.from({ length: KINDS }, (_, k) => {
-      const spots = map.trees.filter((_, i) => i % KINDS === k).map(([x, z]) => {
+    const bark = new THREE.MeshStandardMaterial({ map: models.trees.maps.bark, color: 0x9a9088, roughness: 0.95 });
+    const leaves = { trees: leafMaterial(models.trees.maps.leaves, snow), ash: leafMaterial(models.ash.maps.ash, snow) };
+    this.kinds = KINDS.map(([file, n], k) => {
+      const materials = { bark, leaves: leaves[file] };
+      const spots = map.trees.filter((_, i) => i % KINDS.length === k).map(([x, z]) => {
         const s = 0.8 + hash(x + z) * 0.55;
         return { x, z, matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(UP, hash(x) * 6.28), new THREE.Vector3(s, s * (0.92 + hash(z) * 0.25), s)) };
       });
       const make = (prefix, hasShadow) => ['bark', 'leaves'].map((part) => {
-        const mesh = instanced(meshes[`${prefix}${part}${k}`].geometry, materials[part], spots.length, this.group);
+        const mesh = instanced(models[file].meshes[`${prefix}${part}${n}`].geometry, materials[part], spots.length, this.group);
         mesh.receiveShadow = true;
         mesh.castShadow = hasShadow;
         return mesh;

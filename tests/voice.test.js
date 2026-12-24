@@ -9,7 +9,8 @@ const hasClip = ({ clip }) => existsSync(new URL(`../sounds/voice/${clip}.mp3`, 
 test('Her seferin her durağı için bir anons kaydı var', () => {
   ['Schloss', 'Hauptbahnhof'].forEach((x) => assert.ok(hasClip(welcome(x)), x));
   for (const { stops } of Object.values(map.routes)) {
-    stops.slice(1).forEach((s, i) => assert.ok(hasClip(nextStop(s.name, i === stops.length - 2)), `${s.name} ${i}`));
+    // Hauptbahnhof her zaman son duraktır; dönüş halkasının sonunda anons yoktur.
+    stops.slice(1).forEach((s, i) => assert.ok(hasClip(nextStop(s.name, s.name === 'Hauptbahnhof' || i === stops.length - 2)), `${s.name} ${i}`));
   }
 });
 

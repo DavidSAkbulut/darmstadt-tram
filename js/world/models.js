@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // Hazır modellerin dokuları ayrı webp dosyalarında durur; insanlarınki glb'nin içindedir.
-const FILES = { people: null, waiting: ['waiting'], trees: ['leaves', 'bark'], cars: ['cars'], wreck: ['wreck'] };
+const FILES = { people: null, waiting: ['waiting'], trees: ['leaves', 'bark'], cars: ['cars'], wreck: ['wreck'], ash: ['ash'], street: ['street'] };
 
 async function texture(loader, name, anisotropy) {
   const t = await loader.loadAsync(`textures/${name}.webp`);

@@ -14,10 +14,10 @@ export class Hud {
   showTrip(trip) {
     const last = trip.stops.at(-1).target; const first = trip.stops[0].target;
     this.line.classList.toggle('is-long', trip.stops.length > 5);
-    this.line.replaceChildren(...trip.stops.map((s) => {
+    this.line.replaceChildren(...trip.stops.map((s, i) => {
       const li = document.createElement('li');
       li.style.left = `${((s.target - first) / (last - first)) * 100}%`;
-      const name = document.createElement('span'); name.textContent = s.name;
+      const name = document.createElement('span'); name.textContent = i && trip.stops[i - 1].name === s.name ? '' : s.name;
       li.append(name);
       return li;
     }));

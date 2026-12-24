@@ -1,8 +1,12 @@
+import { DOOR_WARNING } from './sim/trip.js';
+
 // Motor, yağmur ve sinyal sesleri WebAudio ile üretilir; zil, kapı, fren, viraj ve araç içi sesi ile anonslar kayıttır.
 // Bir kayıt yüklenemezse üretilen ses ya da tarayıcının Almanca sesi devreye girer.
-const SAMPLES = ['bell', 'door_open', 'door_close', 'brake', 'ride', 'squeal'];
+const SAMPLES = ['bell', 'door_open', 'door_close', 'brake', 'pass', 'ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
+const LOOPS = ['ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
 const VOICES = ['welcome_schloss', 'welcome_hauptbahnhof', 'next_berliner', 'next_rhein', 'next_luisen', 'next_schloss', 'last_schloss', 'last_hauptbahnhof'];
 const VOICE_OF = { 'Berliner Allee': 'next_berliner', 'Rhein-/Neckarstraße': 'next_rhein', Luisenplatz: 'next_luisen', Schloss: 'next_schloss' };
+const WARNING = { tone: 1980, gap: 0.27, count: 8 }; // kapı kapanırken dit-dit-dit
 const LOOP = [0.1, 0.4]; // döngü kaydının başındaki ve sonundaki pay, saniye
 
 // Anonsun kaydı ve yazısı
@@ -14,7 +18,7 @@ export const nextStop = (name, isLast) => (isLast
 const MOTOR = { ST12: [38, 9.5, 'sawtooth'], ST13: [52, 12, 'triangle'], ST14: [58, 13, 'triangle'], ST15: [70, 15, 'sine'] };
 
 export class Audio {
-  constructor() { this.ctx = null; this.muted = false; this.clips = {}; this.pending = {}; this.turn = 0; this.braked = 0; }
+  constructor() { this.ctx = null; this.muted = false; this.clips = {}; this.pending = {}; this.turn = 0; this.braked = 0; this.passed = -99; this.quiet = 0; this.loops = {}; this.closing = []; }
 
   start(vehicleId) {
     try {
@@ -55,7 +59,7 @@ export class Audio {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
     this.clips[name] = await this.ctx.decodeAudioData(await r.arrayBuffer());
-    if (name === 'ride' || name === 'squeal') this[`${name}Loop`] = this.loop(this.clips[name]);
+    if (LOOPS.includes(name)) this.loops[name] = this.loop(this.clips[name]);
   }
 
   loop(buffer) {
@@ -76,12 +80,16 @@ export class Audio {
 
   setMuted(muted) { this.muted = muted; if (this.master) this.master.gain.setTargetAtTime(muted ? 0 : 0.75, this.ctx.currentTime, 0.05); if (muted) this.hush(); }
 
-  hush() { this.turn++; clearTimeout(this.speech); this.voice?.stop(); this.voice = null; globalThis.speechSynthesis?.cancel(); }
+  hush() { this.turn++; this.cancelDoors(); clearTimeout(this.speech); this.voice?.stop(); this.voice = null; globalThis.speechSynthesis?.cancel(); }
 
   // Gizli sekmede kareler durur; ses de bağlamıyla birlikte durdurulur.
   setHidden(hidden) { if (hidden) { this.hush(); this.ctx?.suspend(); } else this.ctx?.resume(); }
 
-  update({ v, effort, curvature, rain, active, inside = true }) {
+  // Anons ya da kapı uyarısı sürerken müzik kısılır.
+  get isTalking() { return Boolean(this.ctx) && this.ctx.currentTime < this.quiet; }
+  hold(seconds) { if (this.ctx) this.quiet = Math.max(this.quiet, this.ctx.currentTime + seconds); }
+
+  update({ v, effort, curvature, rain, active, inside = true, busy = 0, oncoming = Infinity }) {
     if (!this.master) return;
     const t = this.ctx.currentTime;
     const set = (p, x) => p.setTargetAtTime(x, t, 0.08);
@@ -90,19 +98,30 @@ export class Audio {
     set(this.motorGain.gain, on * Math.min(0.2, 0.012 + Math.abs(effort) * 0.085 * Math.min(1, v + 0.35) + v * 0.002));
     set(this.roll.g.gain, on * Math.min(0.5, v * 0.03)); set(this.roll.f.frequency, 120 + v * 26);
     const curve = Math.max(0, Math.abs(curvature) - 0.012) * v;
-    set(this.squeal.g.gain, this.squealLoop ? 0 : on * Math.min(0.09, curve * 0.55));
-    if (this.squealLoop) set(this.squealLoop.gain.gain, on * Math.min(0.16, curve * 0.9));
-    if (this.rideLoop) { set(this.rideLoop.gain.gain, on * (inside ? 0.42 : 0.2) * Math.min(1, v / 9)); set(this.rideLoop.source.playbackRate, 0.8 + Math.min(0.35, v * 0.022)); }
+    set(this.squeal.g.gain, this.loops.squeal ? 0 : on * Math.min(0.09, curve * 0.55));
+    const level = (name, x) => { if (this.loops[name]) set(this.loops[name].gain.gain, on * x); };
+    level('squeal', Math.min(0.16, curve * 0.9));
+    // Sürüş kayıtları hıza göre birbirine geçer; dururken yardımcı makinelerin uğultusu kalır.
+    const fast = Math.max(0, Math.min(1, (v - 6.5) / 5));
+    const near = inside ? 1 : 0.5;
+    level('ride', 0.42 * near * Math.min(1, v / 9) * (1 - fast * 0.7));
+    level('ride_fast', 0.4 * near * fast);
+    level('idle', 0.2 * near * Math.max(0, 1 - v / 4));
+    if (this.loops.ride) set(this.loops.ride.source.playbackRate, 0.8 + Math.min(0.35, v * 0.022));
+    const outside = inside ? 0.13 : 0.42;
+    level('city', outside * (1 - busy)); level('city_busy', outside * busy);
+    if (active && oncoming < 26 && t - this.passed > 25) { this.passed = t; this.play('pass', inside ? 0.28 : 0.5); }
     // Fren gıcırtısı: durağa girerken bir kez
     if (active && effort < -0.2 && v < 3.2 && v > 1.2 && t - this.braked > 12) { this.braked = t; this.play('brake', 0.22); }
     set(this.rain.g.gain, on * rain * 0.035); set(this.air.g.gain, on * 0.03);
   }
 
   tone(freq, start, length, volume, type = 'sine') {
-    if (!this.master) return;
+    if (!this.master) return null;
     const t = this.ctx.currentTime + start; const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
     o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(volume, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + length);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + length + 0.05);
+    return o;
   }
 
   bell() {
@@ -110,9 +129,16 @@ export class Audio {
     [0, 0.17].forEach((s) => [1180, 2370, 3560, 4890].forEach((f, i) => this.tone(f, s, 0.75 - i * 0.12, 0.17 / (i + 1))));
   }
 
+  // Uyarı sırasında vazgeçilirse kalan sesler çalmaz
+  cancelDoors() { this.closing.forEach((source) => source?.stop()); this.closing = []; }
+
+  // Kapanırken önce uyarı çalar, kapılar DOOR_WARNING sonra hareket eder.
   doors(opening) {
-    for (let i = 0; i < (opening ? 2 : 5); i++) this.tone(opening ? 880 + i * 220 : 1040, i * 0.2, 0.14, 0.05, 'triangle');
-    this.play(opening ? 'door_open' : 'door_close', 0.6, { delay: opening ? 0.15 : 0.7 });
+    this.cancelDoors();
+    if (opening) { [880, 1100].forEach((f, i) => this.tone(f, i * 0.2, 0.14, 0.05, 'triangle')); this.play('door_open', 0.6, { delay: 0.15 }); return; }
+    const beeps = Array.from({ length: WARNING.count }, (_, i) => this.tone(WARNING.tone, i * WARNING.gap, 0.13, 0.1, 'triangle'));
+    this.closing = [...beeps, this.play('door_close', 0.6, { delay: DOOR_WARNING })];
+    this.hold(DOOR_WARNING + 1.2);
   }
 
   alert() { [0, 0.16].forEach((s) => this.tone(420, s, 0.13, 0.1, 'square')); }
@@ -122,10 +148,12 @@ export class Audio {
     this.hush();
     [660, 528].forEach((f, i) => this.tone(f, i * 0.28, 0.7, 0.08));
     const { turn } = this;
+    this.hold(6);
     this.speech = setTimeout(async () => {
       await Promise.race([this.pending[clip], new Promise((done) => setTimeout(done, 4000))]);
       if (turn !== this.turn) return; // bu arada susturuldu ya da yeni anons geldi
       this.voice = this.play(clip, 0.85);
+      this.hold(this.voice ? this.voice.buffer.duration + 0.3 : 5);
       if (!this.voice) this.speak(text);
     }, 750);
   }

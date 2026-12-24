@@ -1,5 +1,5 @@
 // Klavye ve dokunmatik kol. Kol klavyede %10 adımlarla kayar.
-const KEYS = { KeyD: 'doors', KeyB: 'bell', KeyC: 'camera', KeyH: 'lights', KeyO: 'auto', KeyP: 'pause', Escape: 'pause', KeyM: 'sound' };
+const KEYS = { KeyD: 'doors', KeyB: 'bell', KeyC: 'camera', KeyH: 'lights', KeyO: 'auto', KeyP: 'pause', Escape: 'pause', KeyM: 'sound', KeyN: 'music' };
 const UP = new Set(['KeyW', 'ArrowUp']);
 const DOWN = new Set(['KeyS', 'ArrowDown']);
 

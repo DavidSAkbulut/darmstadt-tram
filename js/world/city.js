@@ -102,14 +102,15 @@ float slot(float x, float a, float b, float w){ w = max(w, 0.0005); return clamp
 `;
 const FACADE_MAIN = /* glsl */`
 #include <color_fragment>
-{ float st = floor(vInfo.x+0.5), seed = vInfo.y; float u = vWall.x, v = vWall.y, L = vWall.z, H = vWall.w;
+{ float st = floor(vInfo.x+0.5), seed = vInfo.y; float u = vWall.x, v = vWall.y, L = vWall.z, H = max(vWall.w, 0.1);
   vec3 gr = texture2D(uGrime, vec2(u/9.0+seed*3.1, v/9.0)).rgb; vec3 gr2 = texture2D(uGrime, vec2(u/31.0+seed, v/31.0)).rgb;
   // Adım 3: yağmur izi, genel leke, dip kiri, çatlak
   float dirt = gr.r*0.28*smoothstep(0.0,H,v+1.0) + (0.55-gr2.g)*0.5 + smoothstep(1.6,0.0,v)*0.32*(0.5+gr.g) + gr.b*0.22;
   diffuseColor.rgb *= clamp(1.0-dirt, 0.35, 1.15);
   float gh = vInfo.w>0.5 ? 4.2 : (st==3.0 ? 4.4 : 3.5), fh = st==3.0 ? 4.0 : 3.2; bool low = vInfo.z < 1.0;
   float bay = st==1.0 ? 2.4 : st==2.0 ? 1.7 : st==3.0 ? 3.1 : st==5.0 ? 5.0 : 2.75;
-  float n = max(1.0, floor((L-0.6)/bay)); float bw = (L-0.6)/n; float x = (u-0.3)/bw; float cx = fract(x);
+  float n = max(1.0, floor((L-0.6)/bay)); float bw = max((L-0.6)/n, 0.05); // kısa köşede sıfıra bölme tüm kareyi karartır
+  float x = (u-0.3)/bw; float cx = fract(x);
   bool ground = low && v < gh; float yy = ground ? v/gh : (v-(low?gh:0.0))/fh; float cy = fract(yy); float fl = ground ? -1.0 : floor(yy);
   float wx = fwidth(x), wy = fwidth(yy); float top = (low?gh:0.0)+(fl+1.0)*fh;
   float ok = (L > 1.5 && (ground || top < H+0.35) && x > 0.0 && x < n) ? 1.0 : 0.0;

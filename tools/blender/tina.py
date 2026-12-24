@@ -115,7 +115,7 @@ def shell(M, nose, levels, inset=0.0):
                 mat = "yellow" if is_low else paint(a[i + 1][1], z, glass)
                 if inset:
                     if mat.startswith("glass"): continue
-                    mat = "dark"
+                    mat = "cab_dark" if not nose.rear else "dark"
                 for s in (1, -1):
                     q = [nose.point(s * a[i + 1][0], z0), nose.point(s * a[i][0], z0), nose.point(s * b[i][0], z1), nose.point(s * b[i + 1][0], z1)]
                     if (s < 0) != nose.rear: q = q[::-1]

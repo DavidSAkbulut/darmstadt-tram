@@ -4,6 +4,7 @@ import { limitFor } from './limits.js';
 import { buildSignals, passSignals, stepSignals } from './signals.js';
 
 export const DOOR_TIME = 2.2;
+export const DOOR_WARNING = 1.8; // kapılar kapanmadan önceki uyarı sesi, saniye
 export const STOP_TOLERANCE = 6;
 const ELEVATION = { Hauptbahnhof: 129, 'Berliner Allee': 134, 'Rhein-/Neckarstraße': 139, Luisenplatz: 145, Schloss: 148 };
 const CRUISE = 6.4; // m/s, tarifenin ortalama hızı
@@ -18,17 +19,19 @@ export function buildTrip({ route, vehicle, limits, random = Math.random, wet = 
     if (i > 0) clock += (x.target - targets[i - 1].target) / CRUISE + (i > 1 ? DWELL : 0);
     const isLast = i === targets.length - 1;
     const isFirst = i === 0;
+    // Hauptbahnhof varış peronunda herkes iner; araç dönüş halkasından boş geçer.
+    const isEmptied = isLast || (i > 0 && x.name === 'Hauptbahnhof');
     return {
       ...x, due: Math.round(clock / 5) * 5, served: false, missed: false, error: null, departed: null, arrived: null,
-      waiting: isLast ? 0 : Math.round(10 + random() * (isFirst ? 22 : 14)),
-      leaving: 0, share: isFirst ? 0 : isLast ? 1 : x.name === 'Schloss' ? 0.85 : 0.15 + random() * 0.25,
+      waiting: isEmptied ? 0 : Math.round(10 + random() * (isFirst ? 22 : 14)),
+      leaving: 0, share: isFirst ? 0 : isEmptied ? 1 : x.name === 'Schloss' ? 0.85 : 0.15 + random() * 0.25,
     };
   });
   return {
     vehicle, limits, wet, stops, elevation: elevationProfile(route.stops),
     motion: initialMotion(targets[0].target),
     signals: buildSignals(route.crossings.filter(([a]) => a > targets[0].target + 5)),
-    time: 0, next: 0, passengers: 0, doors: 0, doorsWanted: false, boardTimer: 0,
+    time: 0, next: 0, passengers: 0, doors: 0, doorsWanted: false, warning: 0, boardTimer: 0,
     over: false, events: [], stats: { overspeed: 0, harsh: 0, signals: 0, missed: 0, emergency: 0, maxKmh: 0 }, harshCool: 0,
   };
 }
@@ -46,7 +49,7 @@ export function toggleDoors(trip) {
   if (trip.over) return trip;
   if (trip.doorsWanted) {
     if (trip.stops[trip.next]?.leaving > 0) return withEvent(trip, 'busy');
-    return { ...trip, doorsWanted: false };
+    return { ...trip, doorsWanted: false, warning: DOOR_WARNING };
   }
   if (trip.motion.v > 0.05) return withEvent(trip, 'moving');
   const stop = trip.stops[trip.next];
@@ -68,6 +71,7 @@ export function stepTrip(trip, { lever, emergency }, path, dt, random = Math.ran
 }
 
 function stepDoors(t, { dt }) {
+  if (!t.doorsWanted && t.warning > 0) return { ...t, warning: Math.max(0, t.warning - dt) };
   const doors = Math.max(0, Math.min(1, t.doors + (t.doorsWanted ? 1 : -1) * (dt / DOOR_TIME)));
   return doors === t.doors ? t : { ...t, doors };
 }

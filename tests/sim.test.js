@@ -114,7 +114,7 @@ test('Durağı atlamak ve sinyali çiğnemek puanı düşürür', () => {
 
 test('Tam tur Schloss halkasından dönüp Hauptbahnhof\'ta biter', () => {
   const { stops } = setup('round', 'ST15').trip;
-  assert.deepEqual(stops.map((x) => x.name), ['Hauptbahnhof', 'Berliner Allee', 'Rhein-/Neckarstraße', 'Luisenplatz', 'Schloss', 'Luisenplatz', 'Rhein-/Neckarstraße', 'Berliner Allee', 'Hauptbahnhof']);
+  assert.deepEqual(stops.map((x) => x.name), ['Hauptbahnhof', 'Berliner Allee', 'Rhein-/Neckarstraße', 'Luisenplatz', 'Schloss', 'Luisenplatz', 'Rhein-/Neckarstraße', 'Berliner Allee', 'Hauptbahnhof', 'Hauptbahnhof']);
   stops.forEach((x, i) => i && assert.ok(x.target > stops[i - 1].target));
   const { path } = setup('round', 'ST15');
   for (let s = 0; s < path.length; s += 4) assert.ok(Math.abs(path.curvature(s, 6)) < 1 / 13, `keskin viraj ${s}`);

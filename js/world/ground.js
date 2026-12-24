@@ -1,10 +1,13 @@
 import * as THREE from 'three';
-import { Batch, flatPolygon, ribbon } from './geo.js';
+import { Batch, flatPolygon, hash, ribbon } from './geo.js';
+import { textTexture } from './text.js';
 
 const LAYERS = [
   { keys: ['road'], tex: 'asphalt', scale: 9, tint: 0x8b8d90, rough: 0.88 },
   { keys: ['walk'], tex: 'paving', scale: 5.6, tint: 0xb9b1a6, rough: 0.8 },
   { keys: ['pave'], tex: 'paving', scale: 7.2, tint: 0x9d9a94, rough: 0.84 },
+  { keys: ['square'], tex: 'fan', scale: 3.2, tint: 0xa5a09a, rough: 0.82 },
+  { keys: ['yard'], tex: 'grass', scale: 8, tint: 0x9c9a80, rough: 0.95, soft: true },
   { keys: ['trackbed'], tex: 'cobble', scale: 3.4, tint: 0x9b9894, rough: 0.82 },
   { keys: ['ballast'], tex: 'cobble', scale: 2, tint: 0x6e655c, rough: 0.95 },
   { keys: ['green'], tex: 'grass', scale: 6, tint: 0xa9b09a, rough: 0.95, soft: true },
@@ -29,6 +32,7 @@ vec2 rings(vec2 p){ vec2 acc = vec2(0.0); for(int k=0;k<2;k++){ vec2 q = p*(k==0
 `;
 
 function patch(material, uniforms, isSoft) {
+  material.customProgramCacheKey = () => `ground-${isSoft}`; // iki biçimin gölgelendiricisi ayrı derlenir
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
@@ -57,7 +61,28 @@ function patch(material, uniforms, isSoft) {
   };
 }
 
-export function buildGround(map, textures, uniforms) {
+// Yelpaze dizili küçük parke: taş sıraları yay biçiminde kayar, doku her yöne dikişsiz yinelenir
+function fanTexture() {
+  const [SIZE, ARCS, ROWS] = [1024, 3, 26];
+  const [width, h] = [SIZE / ARCS, SIZE / ROWS];
+  const t = textTexture(SIZE, SIZE, (c) => {
+    c.fillStyle = '#4b4744'; c.fillRect(0, 0, SIZE, SIZE);
+    const n = 8; const w = width / n;
+    const bend = (x) => -Math.sin(((x % width) / width) * Math.PI) * h * 2.1;
+    for (let arc = 0; arc < ARCS; arc++) for (let row = -1; row < ROWS + 6; row++) for (let k = 0; k < n; k++) {
+      const x = arc * width + k * w; const [y0, y1] = [bend(x + 0.01), bend(x + w - 0.01)];
+      const tone = hash(((row + ROWS) % ROWS) * 37 + k * 5 + arc * 91);
+      const base = 128 + tone * 62; c.fillStyle = `rgb(${base + 7},${base + 1},${base - 3})`;
+      c.beginPath(); c.moveTo(x + 2.5, row * h + y0 + 2.5); c.lineTo(x + w - 2.5, row * h + y1 + 2.5); c.lineTo(x + w - 2.5, (row + 1) * h + y1 - 2.5); c.lineTo(x + 2.5, (row + 1) * h + y0 - 2.5); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(x + 6, row * h + (y0 + y1) / 2 + 6, w - 14, h * 0.3);
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+
+export function buildGround(map, images, uniforms) {
+  const textures = { ...images, fan: fanTexture() };
   const group = new THREE.Group();
   for (const layer of LAYERS) {
     const batch = new Batch({ uv: 2 });
@@ -76,10 +101,41 @@ export function buildGround(map, textures, uniforms) {
   const marks = new Batch({});
   map.marks.forEach((line) => dashes(line).forEach((d) => ribbon(marks, d, 0, 0.13, 0.008)));
   group.add(new THREE.Mesh(marks.build(), decal({ color: 0xb9bab5, roughness: 0.7 })));
-  const base = new THREE.Mesh(new THREE.CircleGeometry(2600, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3c4038, roughness: 1 }));
-  base.position.y = -0.4;
-  group.add(base);
+  group.add(kerbs(map.kerbs), horizon(map.tunnel.ramps));
   return group;
+}
+
+// Kaldırım taşı: yolun kenarında alçak, açık renk bir şerit
+function kerbs(lines) {
+  const [HEIGHT, WIDTH] = [0.09, 0.17];
+  const stone = new Batch({});
+  for (const line of lines) {
+    ribbon(stone, line, 0, WIDTH, HEIGHT);
+    for (let i = 0; i < line.length - 1; i++) {
+      const [a, b] = [line[i], line[i + 1]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const [nx, nz] = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+      for (const side of [-1, 1]) {
+        const [ox, oz] = [(nx * WIDTH * side) / 2, (nz * WIDTH * side) / 2];
+        const face = [[a[0] + ox, 0, a[1] + oz], [b[0] + ox, 0, b[1] + oz], [b[0] + ox, HEIGHT, b[1] + oz], [a[0] + ox, HEIGHT, a[1] + oz]];
+        stone.quad(side > 0 ? face : [face[1], face[0], face[3], face[2]], [nx * side, 0, nz * side], {});
+      }
+    }
+  }
+  const mesh = new THREE.Mesh(stone.build(), new THREE.MeshStandardMaterial({ color: 0x96948d, roughness: 0.85, side: THREE.DoubleSide }));
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Haritanın dışındaki düzlük; tünel rampalarının yeri açıktır
+function horizon(ramps) {
+  const circle = Array.from({ length: 48 }, (_, i) => [Math.cos((i / 48) * Math.PI * 2) * 2600, Math.sin((i / 48) * Math.PI * 2) * 2600]);
+  const holes = ramps.map(({ p, w }) => {
+    const [a, b] = [p[0], p.at(-1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const [ox, oz] = [(-(b[1] - a[1]) / l) * (w / 2 + 1), ((b[0] - a[0]) / l) * (w / 2 + 1)];
+    return [[a[0] + ox, a[1] + oz], [b[0] + ox, b[1] + oz], [b[0] - ox, b[1] - oz], [a[0] - ox, a[1] - oz]];
+  });
+  const base = new Batch({});
+  flatPolygon(base, [circle, ...holes], -0.4);
+  return new THREE.Mesh(base.build(), new THREE.MeshStandardMaterial({ color: 0x3c4038, roughness: 1 }));
 }
 
 export const decal = (options) => new THREE.MeshStandardMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...options });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { FONT, textTexture } from './world/track.js';
+import { FONT, textTexture } from './world/text.js';
+import { worn } from './world/worn.js';
 
 const loader = new GLTFLoader();
 const cache = new Map();
@@ -15,6 +16,7 @@ export async function loadTram(id) {
 const ROAD_LIGHT = Object.freeze({ cab: 480, outside: 90, snowDim: 0.88 });
 const PAINT = new Set(['white', 'orange', 'blue', 'yellow', 'black']);
 const GLOW = { inner: 0.42, floor: 0.12, seat: 0.3, pole: 0.35 };
+const DOUBLE = new Set(['inner', 'bellow_in', 'rubber']);
 
 // Adım 2-4: düz renk + kir dokusu + ıslaklığa göre parlaklık
 function paint(source, uniforms) {
@@ -37,10 +39,11 @@ function paint(source, uniforms) {
 function convert(source, uniforms, textures) {
   const { name } = source;
   if (PAINT.has(name)) return paint(source, uniforms);
-  if (name === 'glass') return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.04, transparent: true, opacity: 0.42, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
+  if (name === 'glass') return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.04, transparent: true, opacity: 0.56, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
   if (name === 'glass_front') return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.03, transparent: true, opacity: 0.36, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
+  if (name.startsWith('cab_') && name !== 'cab_blind') return worn(source, uniforms);
   const m = source.clone();
-  m.side = name === 'inner' ? THREE.DoubleSide : m.side;
+  m.side = DOUBLE.has(name) ? THREE.DoubleSide : m.side;
   if (name === 'metal') { m.map = textures.asphalt; m.color.multiplyScalar(1.6); }
   return m;
 }
@@ -87,6 +90,12 @@ export class TramView {
     this.lamps = 0;
     this.inCab = false;
     this.headOn = false;
+  }
+
+  // Yansımada ön gövde gizlenir; ışıklar açık kalır ki ışık sayısı kare içinde değişmesin
+  get frontMeshes() {
+    if (!this.front) { this.front = []; this.modules[0].node.traverse((o) => { if (o.isMesh) this.front.push(o); }); }
+    return this.front;
   }
 
   hinge(x) {

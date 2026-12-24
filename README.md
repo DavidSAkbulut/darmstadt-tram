@@ -27,6 +27,7 @@ Drive line 2 from Darmstadt Hauptbahnhof to the Schloss, in the browser. No inst
 | O | Autopilot |
 | P | Pause |
 | M | Sound |
+| N | Music |
 
 The lever and the buttons on screen also work by touch.
 
@@ -56,15 +57,16 @@ The same eight steps in Blender and in the game: model, base colour, texture, sh
 | `js/` | Session, cameras, cab, sound, HUD, input, languages |
 | `tools/serve.mjs` | Local web server |
 | `tools/build_map.py` | OpenStreetMap extract to `data/map.json` (needs shapely) |
+| `tools/streets.py` | Car lanes, junctions and kerbs for the map |
 | `tools/blender/build_trams.py` | Builds the four tram models |
-| `tools/blender/build_*.py` | Reduce the people, tree and car models |
-| `tools/cut_sounds.sh`, `tools/cut_voice.py` | Cut the sounds and announcements |
+| `tools/blender/build_*.py` | Reduce the people, tree, car, bus and shelter models |
+| `tools/cut_sounds.sh`, `tools/cut_music.sh`, `tools/cut_voice.py` | Cut the sounds, music and announcements |
 | `tools/blender/scene_steps.py` | Renders the eight-step scene |
 | `tools/blender/side_views.py` | Side elevations at one scale |
 
 ## What is real and what is assumed
 
-Track, stops, buildings and trees come from OpenStreetMap, heights from Open-Meteo. Vehicle length, weight, seats and power come from HEAG mobilo, Stadler and Wikipedia. Braking rates, boarding times and the acceleration of ST12 to ST14 were not found and are estimates; so is the power of ST15. `js/sim/vehicles.js` marks each one. Speed limits, signal timing, the timetable and the use of the Schloss loop by line 2 are made up for the game. The tram models are simplified and built from photographs and data sheets.
+Track, stops, buildings and trees come from OpenStreetMap, heights from Open-Meteo. Vehicle length, weight, seats and power come from HEAG mobilo, Stadler and Wikipedia. Braking rates, boarding times and the acceleration of ST12 to ST14 were not found and are estimates; so is the power of ST15. `js/sim/vehicles.js` marks each one. Shelters, buses and road traffic are typical, not exact. Speed limits, signal timing, the timetable and the use of the Schloss loop by line 2 are made up for the game. The tram models are simplified and built from photographs and data sheets.
 
 This is a private project. It is not affiliated with HEAG mobilo or Stadler.
 
@@ -77,7 +79,12 @@ This is a private project. It is not affiliated with HEAG mobilo or Stadler.
   - Walking and seated people: [Low Detail Animated Crowd](https://sketchfab.com/3d-models/low-detail-animated-crowd-4fe76fdec12d456f9b0db06b45cc53d6) by Shahriar Shahrabi
   - Waiting people: [WIP - Lowpoly People - 2](https://sketchfab.com/3d-models/wip-lowpoly-people-2-4cf6f452719c4363bab5faddbc221391) by Loïc Norgeot
   - Trees: [Trees (low-Poly, 4k Tris / Tree)](https://sketchfab.com/3d-models/trees-low-poly-4k-tris-tree-6fad6d1b2d7e4b2187ea6e6a721606ff) by Sereib
+  - Ash trees: [Low Poly Tree Scene Free](https://sketchfab.com/3d-models/low-poly-tree-scene-free-89daa5e21f0d4f08a59dba0d566e88bd) by Nicholas-3D
+  - Glass shelter: [Floating Garden Bus Shelter](https://sketchfab.com/3d-models/floating-garden-bus-shelter-cfdb4751ca884832bdc82977a9d4822f) by kruchu
+  - Small shelter: [Abribus, Bus stop, bus station](https://sketchfab.com/3d-models/abribus-bus-stop-bus-station-ab3c98bf93de498bb45c129afa4c3ab3) by Configcars / maxipub
+  - Buses: [City Bus - rigged](https://sketchfab.com/3d-models/city-bus-rigged-5236-36646fcf41da498ca24a02f4b6fb1d95) by Yo.Ri, [bus](https://sketchfab.com/3d-models/bus-c1371690104c47649df34180c0b5f7c1) by mamont nikita
   - Cars: [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280
   - Damaged car: [Destroyed Car 07 (Raw Scan)](https://sketchfab.com/3d-models/destroyed-car-07-raw-scan-916b51c7e5644eb2a6c9b3797ebb08cf) by Renafox
-- Sounds in `sounds/`: short, processed cuts from Pixabay, uploaded by freesound_community ([bell](https://pixabay.com/sound-effects/city-tram-bell-29757/) by AmazingRolo, [doors](https://pixabay.com/sound-effects/city-rattley-tram-doors-30714/) and [cornering](https://pixabay.com/sound-effects/city-tram-cornering-23879/) by BeeProductive, [interior](https://pixabay.com/sound-effects/city-tram-inside-01-59670/) by Kneeless, [brakes](https://pixabay.com/sound-effects/city-tram-sound-brakes-49352/) by semenov_nick), [Pixabay Content License](https://pixabay.com/service/license-summary/). Do not redistribute them on their own.
+- Sounds in `sounds/`: short, processed cuts from Pixabay, uploaded by freesound_community ([bell](https://pixabay.com/sound-effects/city-tram-bell-29757/) by AmazingRolo, [doors](https://pixabay.com/sound-effects/city-rattley-tram-doors-30714/) and [cornering](https://pixabay.com/sound-effects/city-tram-cornering-23879/) by BeeProductive, [interior](https://pixabay.com/sound-effects/city-tram-inside-01-59670/) by Kneeless, [brakes](https://pixabay.com/sound-effects/city-tram-sound-brakes-49352/) by semenov_nick; also Tram Inside 02, tram ambient and tram), city traffic by tanweraman and storegraphic, [Pixabay Content License](https://pixabay.com/service/license-summary/). Do not redistribute them on their own.
+- Music in `sounds/music/`: cuts of up to 100 seconds from Pixabay, by mfcc, monume, kulakovka, maksymmalko (two tracks), lnplusmusic and kulishov, same licence. Do not redistribute them on their own.
 - Announcements in `sounds/voice/`: generated with [elevenlabs.io](https://elevenlabs.io/), voice "Emily E.- Announcements & IVR", free plan, for non-commercial use only.

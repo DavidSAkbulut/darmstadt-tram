@@ -7,6 +7,7 @@ import { CameraRig } from './cameras.js';
 import { drawScreens } from './cab.js';
 import { Post } from './post.js';
 import { Audio, nextStop, welcome } from './audio.js';
+import { Music } from './music.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { language, setLanguage, t } from './i18n.js';
@@ -24,6 +25,8 @@ const options = {
 const state = { mode: 'loading', session: null, preview: null, clock: 0, slow: 0, previewToken: 0 };
 let renderer; let world; let post; let rig; let input;
 const audio = new Audio();
+const music = new Music();
+const BUSY_RANGE = Object.freeze([120, 330]); // Luisenplatz'a uzaklık, metre
 const hud = new Hud();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 1700);
 
@@ -32,9 +35,14 @@ function setMode(mode) {
   document.body.dataset.mode = mode;
   if (input) { input.active = mode === 'drive' || mode === 'pause'; input.paused = mode === 'pause'; }
   if (mode === 'pause' || mode === 'menu') audio.hush();
+  if (mode === 'menu') music.goTo('menu');
+  if (mode === 'drive' && music.place !== 'drive') music.goTo('drive');
+  showMusic();
   const focus = { menu: 'start', pause: 'btn-resume', result: 'btn-again' }[mode];
   if (focus) $(focus).focus({ preventScroll: true });
 }
+
+function showMusic() { document.querySelectorAll('[data-music]').forEach((b) => b.setAttribute('aria-pressed', String(music.isOn))); }
 
 function resize() {
   const [w, h] = [innerWidth, innerHeight];
@@ -98,7 +106,7 @@ async function start() {
   state.session.onEvent(onEvent);
   $('btn-auto').setAttribute('aria-pressed', 'false');
   input.reset();
-  state.announced = 0; state.wasOpen = true; state.hinted = false;
+  state.announced = 0; state.wasWanted = true; state.hinted = false;
   rig.mode = 'cab'; rig.look = { yaw: 0, pitch: 0 }; rig.street = null; rig.heading = undefined;
   hud.showTrip(state.session.player.trip);
   setMode('drive');
@@ -108,6 +116,7 @@ async function start() {
 
 function finish() {
   hud.result(state.session.player.trip);
+  $('btn-return').hidden = state.session.options.direction === 'round';
   setMode('result');
   document.exitPointerLock?.();
 }
@@ -126,7 +135,8 @@ const actions = {
   auto: () => { if (state.mode !== 'drive') return; const s = state.session; s.auto = !s.auto; $('btn-auto').setAttribute('aria-pressed', String(s.auto)); if (!s.auto) input.reset(); },
   manual: () => { const s = state.session; if (s?.auto) { s.auto = false; $('btn-auto').setAttribute('aria-pressed', 'false'); } },
   pause: () => { if (state.mode === 'drive') setMode('pause'); else if (state.mode === 'pause') setMode('drive'); },
-  sound: () => { audio.setMuted(!audio.muted); $('btn-sound').setAttribute('aria-pressed', String(!audio.muted)); },
+  music: () => { music.toggle(); showMusic(); },
+  sound: () => { audio.setMuted(!audio.muted); music.setMuted(audio.muted); $('btn-sound').setAttribute('aria-pressed', String(!audio.muted)); },
   emergency: () => input.trip(),
 };
 
@@ -139,19 +149,28 @@ function drive(dt) {
   const { trip } = session.player;
   hud.update(s);
   state.screenClock = (state.screenClock ?? 0) + dt;
-  if (rig.mode === 'cab' && state.screenClock > 0.09) { state.screenClock = 0; drawScreens(session.player.view.screens, s, session.options.vehicle === 'ST12'); }
-  if (s.doorsOpen !== state.wasOpen) {
-    audio.doors(s.doorsOpen);
-    if (!s.doorsOpen && !state.hinted) { state.hinted = true; hud.toast(t('hintClosed'), 'hint'); }
-    state.wasOpen = s.doorsOpen;
-  }
+  if (rig.mode === 'cab' && state.screenClock > 0.09) { state.screenClock = 0; drawScreens(session.player.view.screens, s, VEHICLES[session.options.vehicle].dash); }
+  if (s.doorsWanted !== state.wasWanted) { audio.doors(s.doorsWanted); state.wasWanted = s.doorsWanted; }
+  if (!s.doorsOpen && !state.hinted) { state.hinted = true; hud.toast(t('hintClosed'), 'hint'); }
   // Durak anonsu: kalkıştan sonra ve yaklaşırken bir kez
   const target = trip.stops[trip.next];
   if (trip.next > state.announced && target && !target.served && trip.motion.v > 3) {
     state.announced = trip.next;
-    audio.announce(nextStop(target.name, trip.next === trip.stops.length - 1));
+    // Hauptbahnhof'tan sonra yolcusuz dönüş halkası gelir; anons yerine sürücüye ipucu verilir.
+    if (trip.stops[trip.next - 1].name === target.name) hud.toast(t('loop'), 'hint');
+    else audio.announce(nextStop(target.name, target.name === 'Hauptbahnhof' || trip.next === trip.stops.length - 1));
   }
-  audio.update({ v: s.v, effort: s.effort, curvature: s.curvature, rain: world.weather.rain, active: true, inside: rig.mode === 'cab' || rig.mode === 'seat' });
+  audio.update({ v: s.v, effort: s.effort, curvature: s.curvature, rain: world.weather.rain, active: true, inside: rig.mode === 'cab' || rig.mode === 'seat', ...surroundings(session) });
+}
+
+// Şehir merkezine yakınlık (0..1) ve karşı tramvaya uzaklık
+function surroundings({ player, oncoming }) {
+  const here = player.path.at(player.trip.motion.s);
+  const distance = (p) => Math.hypot(p.x - here.x, p.z - here.z);
+  const [near, far] = BUSY_RANGE;
+  const centre = distance(world.centre);
+  const other = oncoming.view.group.visible && oncoming.trip.motion.v > 2 ? distance(oncoming.path.at(oncoming.trip.motion.s)) : Infinity;
+  return { busy: Math.max(0, Math.min(1, (far - centre) / (far - near))), oncoming: other };
 }
 
 function watchSpeed(dt) {
@@ -167,6 +186,7 @@ function watchSpeed(dt) {
 
 function frame(dt) {
   state.clock += dt;
+  music.update(dt, audio.isTalking);
   const runner = state.session?.player ?? state.preview;
   if (!runner) return;
   if (state.mode === 'drive') { drive(dt); watchSpeed(dt); } else audio.update({ v: 0, effort: 0, curvature: 0, rain: 0, active: false });
@@ -176,9 +196,9 @@ function frame(dt) {
   camera.updateMatrixWorld();
   const { trip, path } = runner;
   const c = path.at(trip.motion.s - 8);
-  const trams = state.session ? [...state.session.player.blocks(), ...state.session.oncoming.blocks()] : [];
+  const trams = state.session ? [...state.session.player.claimed(), ...state.session.oncoming.claimed()] : [];
   world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, runners: state.session ? [state.session.player, state.session.oncoming] : [runner] });
-  world.reflect(camera, inCab ? [runner.view.modules[0].node] : []);
+  world.reflect(camera, inCab ? runner.view.frontMeshes : []);
   post.render(state.clock);
 }
 
@@ -202,6 +222,12 @@ function bindMenu() {
   $('start').addEventListener('click', start);
   $('btn-resume').addEventListener('click', actions.pause);
   $('btn-again').addEventListener('click', () => { setMode('menu'); start(); });
+  $('btn-return').addEventListener('click', () => {
+    options.direction = options.direction === 'out' ? 'back' : 'out';
+    document.querySelector(`input[name="direction"][value="${options.direction}"]`).checked = true;
+    setMode('menu'); start();
+  });
+  document.querySelectorAll('[data-music]').forEach((b) => b.addEventListener('click', (e) => { actions.music(); e.currentTarget.blur(); }));
   document.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', toMenu));
   for (const name of ['doors', 'bell', 'camera', 'lights', 'auto', 'pause', 'sound', 'emergency']) $(`btn-${name}`).addEventListener('click', (e) => { actions[name](); e.currentTarget.blur(); });
 }
@@ -236,13 +262,14 @@ async function boot() {
   addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => {
     if (params.has('test')) return;
-    audio.setHidden(document.hidden);
+    audio.setHidden(document.hidden); music.setHidden(document.hidden);
     if (document.hidden && state.mode === 'drive') actions.pause();
   });
   applyQuality();
   bindMenu();
   describe();
   await showPreview();
+  if (!params.has('test')) music.attach();
   setMode('menu');
   const timer = new THREE.Timer();
   timer.connect(document);

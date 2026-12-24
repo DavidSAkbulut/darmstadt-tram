@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Batch, flatPolygon, ribbon, signedArea } from './geo.js';
 import { decal } from './ground.js';
+import { buildStops, place } from './stops.js';
+import { FONT, textTexture } from './text.js';
 
 const WIRE_Y = 5.55;
 const GAUGE = 1.0;
@@ -76,60 +78,6 @@ function catenary(map, paths) {
   return group;
 }
 
-export function textTexture(width, height, draw) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width; canvas.height = height;
-  draw(canvas.getContext('2d'), width, height);
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-export const FONT = 'Bahnschrift, "DIN Alternate", "Barlow", "Arial Narrow", sans-serif';
-
-const beside = (path, s, off, y = 0) => {
-  const p = path.at(s);
-  return { position: new THREE.Vector3(p.x - p.dz * off, y, p.z + p.dx * off), yaw: Math.atan2(-p.dx, -p.dz) };
-};
-export const place = (object, path, s, off, y = 0) => {
-  const at = beside(path, s, off, y);
-  object.position.copy(at.position);
-  object.rotation.y = at.yaw;
-  return object;
-};
-
-function stopFurniture(stop, path) {
-  const g = new THREE.Group();
-  const board = textTexture(1024, 160, (c, w, h) => {
-    c.fillStyle = '#12233f'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#f2b21b'; c.fillRect(0, h - 14, w, 14);
-    c.fillStyle = '#fff'; c.font = `600 96px ${FONT}`; c.textBaseline = 'middle'; c.fillText(stop.name, 40, h / 2 - 4, w - 80);
-  });
-  const hSign = textTexture(128, 128, (c) => {
-    c.fillStyle = '#f7c915'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.lineWidth = 9; c.strokeStyle = '#0a7a3c'; c.beginPath(); c.arc(64, 64, 55, 0, 7); c.stroke();
-    c.fillStyle = '#0a7a3c'; c.font = `700 88px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', 64, 68);
-  });
-  const [glass, frame] = [new THREE.MeshStandardMaterial({ color: 0x9fb6bd, roughness: 0.05, transparent: true, opacity: 0.28 }), std(0x30363a, 0.4, 0.6)];
-  const box = (w, h, d, x, y, z, material) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); mesh.position.set(x, y, z); mesh.castShadow = material !== glass; g.add(mesh); return mesh; };
-  // yerel eksen: x = raydan uzaklık, z = geriye
-  box(1.6, 0.09, 7, 0.1, 2.6, 0, frame);
-  for (const z of [-3.3, 0, 3.3]) box(0.07, 2.6, 0.07, 0.75, 1.3, z, frame);
-  box(0.03, 2, 6.6, 0.78, 1.3, 0, glass);
-  box(0.42, 0.06, 4.6, 0.45, 0.48, 0, std(0x7a5534, 0.7));
-  const light = box(0.12, 0.04, 6, 0.1, 2.53, 0, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeaff, emissiveIntensity: 0 }));
-  const name = (x, turn) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.62), new THREE.MeshStandardMaterial({ map: board, emissiveMap: board, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.6 })); p.position.set(x, 2.24, 0); p.rotation.y = turn; g.add(p); return p; };
-  const boards = [name(-0.72, -Math.PI / 2), name(0.86, Math.PI / 2)];
-  const middle = (stop.a + stop.b) / 2;
-  place(g, path, middle, 3.7, PLATFORM_Y);
-  const pole = new THREE.Group();
-  pole.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3, 8).translate(0, 1.5, 0), frame));
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 28), new THREE.MeshStandardMaterial({ map: hSign, side: THREE.DoubleSide, emissiveMap: hSign, emissive: 0xffffff, emissiveIntensity: 0.3 }));
-  disc.position.y = 3.34; disc.rotation.y = 0;
-  pole.add(disc);
-  place(pole, path, stop.b - 1.5, 2.35, PLATFORM_Y);
-  return { objects: [g, pole], lights: [light, ...boards, disc] };
-}
-
 function speedBoard(limit, path, s) {
   const t = textTexture(128, 128, (c) => {
     c.fillStyle = '#111'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#f4d21f'; c.fillRect(7, 7, 114, 114);
@@ -164,22 +112,13 @@ function signalPost(path, s) {
   return { group: g, set: (aspect) => { lamps[0].material.color.setScalar(aspect === 'F0' ? 3.2 : 0.05); lamps[1].material.color.setScalar(aspect === 'F1' ? 3.2 : 0.05); } };
 }
 
-export function buildTrack(map, textures, paths) {
+export function buildTrack(map, textures, paths, models) {
   const group = new THREE.Group();
   const deck = platforms(map, textures);
   group.add(rails(map), deck.group, catenary(map, paths));
-  const glow = [];
-  for (const stop of map.routes.round.stops) {
-    if (stop.a === undefined) continue;
-    const f = stopFurniture(stop, paths.round);
-    f.objects.forEach((o) => group.add(o));
-    glow.push(...f.lights);
-  }
-  return {
-    group,
-    deck: deck.deck,
-    setLamps(level) { glow.forEach((m) => { m.material.emissiveIntensity = (m.material.emissiveMap ? 0.12 + level * 0.75 : level * 5); }); },
-  };
+  const stops = buildStops(map, paths.round, models);
+  group.add(stops.group);
+  return { group, deck: deck.deck, setLamps: stops.setLamps };
 }
 
 // Sefere özel işaretler: seçilen yönün hız levhaları ve sinyalleri

@@ -31,8 +31,8 @@
   <p id="maker"></p>
   <dl id="facts"></dl>
   <fieldset class="seg"><legend data-t="direction">Direction</legend>
-    <label><input type="radio" name="direction" value="out"><span>→ Schloss</span></label>
-    <label><input type="radio" name="direction" value="back"><span>→ Hbf</span></label>
+    <label><input type="radio" name="direction" value="out"><span>Hbf → Schloss</span></label>
+    <label><input type="radio" name="direction" value="back"><span>Schloss → Hbf</span></label>
     <label><input type="radio" name="direction" value="round"><span data-t="round"></span></label></fieldset>
   <fieldset class="seg"><legend data-t="time">Time</legend>
     <label><input type="radio" name="time" value="day"><span data-t="day"></span></label>
@@ -49,7 +49,7 @@
     <label><input type="radio" name="quality" value="low"><span data-t="low"></span></label></fieldset>
   <button id="start" class="primary" type="button" data-t="start">Start</button>
   <footer>
-    <p class="langs"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">English</button><button type="button" data-lang="tr">Türkçe</button><a href="./" data-t="back">Back</a></p>
+    <p class="langs"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">English</button><button type="button" data-lang="tr">Türkçe</button><button type="button" data-music aria-pressed="true" data-t="music"></button><a href="./" data-t="back">Back</a></p>
     <p class="legal" data-t="legal"></p>
   </footer>
 </main>
@@ -68,12 +68,13 @@
     <button id="btn-lights" type="button"><kbd>H</kbd><span data-t="lights"></span></button>
     <button id="btn-auto" type="button" aria-pressed="false"><kbd>O</kbd><span data-t="auto"></span></button>
     <button id="btn-sound" type="button" aria-pressed="true"><kbd>M</kbd><span data-t="sound"></span></button>
+    <button id="btn-music" type="button" aria-pressed="false" data-music><kbd>N</kbd><span data-t="music"></span></button>
     <button id="btn-pause" type="button"><kbd>P</kbd><span data-t="pause"></span></button>
     <button id="btn-emergency" class="danger" type="button"><kbd>Space</kbd><span data-t="emergency"></span></button>
   </nav>
 </section>
 
 <section id="pause" class="sheet small" aria-label="Pause"><h2 data-t="pause">Pause</h2><p data-t="keys"></p><button id="btn-resume" class="primary" type="button" data-t="resume"></button><button type="button" data-menu data-t="menu"></button></section>
-<section id="result" class="sheet small" aria-label="Result"><h2 data-t="result"></h2><p class="score"><b id="result-total"></b><span id="result-stars" role="img"></span></p><ul id="result-parts"></ul><button id="btn-again" class="primary" type="button" data-t="again"></button><button type="button" data-menu data-t="menu"></button></section>
+<section id="result" class="sheet small" aria-label="Result"><h2 data-t="result"></h2><p class="score"><b id="result-total"></b><span id="result-stars" role="img"></span></p><ul id="result-parts"></ul><button id="btn-again" class="primary" type="button" data-t="again"></button><button id="btn-return" type="button" data-t="returnTrip"></button><button type="button" data-menu data-t="menu"></button></section>
 </body>
 </html>

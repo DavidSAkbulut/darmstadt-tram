@@ -1,0 +1,157 @@
+import * as THREE from 'three';
+import { FONT, textTexture } from './text.js';
+import { Parts } from './parts.js';
+
+const BASE = 0.25; // peron yüksekliği
+const TINTS = [0x62b81e, 0x1b8fc4, 0xa8c81c]; // Hauptbahnhof'taki renkli cam kutular
+const glass = (color, opacity) => new THREE.MeshStandardMaterial({ color, roughness: 0.06, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
+const std = (color, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+// Küçük duraktaki afiş: gökyüzü önünde Ludwigsmonument
+const posterTexture = () => textTexture(256, 384, (c, w, h) => {
+  const sky = c.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#22406e'); sky.addColorStop(1, '#e9b36a');
+  c.fillStyle = sky; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#7d3f33'; c.fillRect(118, 120, 20, 190); c.fillRect(108, 108, 40, 14); c.fillRect(94, 300, 68, 34);
+  c.fillStyle = '#2d5a4a'; c.fillRect(122, 74, 12, 34); c.beginPath(); c.arc(128, 68, 7, 0, 7); c.fill();
+  c.fillStyle = '#1b2338'; c.fillRect(0, 334, w, 50); c.fillStyle = '#fff'; c.font = `700 34px ${FONT}`; c.textAlign = 'center'; c.fillText('Darmstadt', w / 2, 370);
+});
+
+function materials() {
+  return {
+    frame: std(0x3a4146, 0.4, 0.6), roof: std(0x4c5357, 0.5, 0.4), wood: std(0x7a5534, 0.7), pillar: std(0x101d3c, 0.4), clear: glass(0x9fb6bd, 0.22),
+    navy: glass(0x1a2352, 0.75), blue: glass(0x1b5c9c, 0.72), green: glass(0x5a9a2c, 0.72), poster: new THREE.MeshStandardMaterial({ map: posterTexture(), roughness: 0.35 }),
+    tints: TINTS.map((c) => std(c, 0.12)), stone: std(0x77777a, 0.8), paper: std(0xc9c6ac, 0.6), screen: std(0x0b0d10, 0.2), lamp: std(0x46504f, 0.5, 0.4),
+    warm: new THREE.MeshStandardMaterial({ color: 0xf4ead2, emissive: 0xffd9a0, emissiveIntensity: 0 }), post: std(0x8b9094, 0.4, 0.6),
+    light: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeaff, emissiveIntensity: 0 }),
+  };
+}
+
+const [GLASS_LENGTH, SMALL_LENGTH, LIFT] = [8.84, 4.4, 0.05];
+const GLASS = { glassFrame: 'frame', glassClear: 'clear', glassNavy: 'navy', glassBlue: 'blue', glassGreen: 'green', glassWood: 'wood' };
+const SMALL = { smallFrame: 'frame', smallAccent: 'roof', smallClear: 'clear' };
+
+// Şehir durağı: cam gövde, renkli çatı camları, bank; önü raya açıktır. Dar yerde küçük durak durur.
+function shelter(parts, m, models, [x, z, nx, nz, length]) {
+  const isSmall = length < 6;
+  const [pieces, size] = isSmall ? [SMALL, SMALL_LENGTH] : [GLASS, GLASS_LENGTH];
+  const count = Math.max(1, Math.floor((length + 1.5) / size));
+  for (let i = 0; i < count; i++) {
+    const off = (i - (count - 1) / 2) * size;
+    parts.at(x + nz * off, BASE - LIFT, z - nx * off, nx, nz);
+    Object.entries(pieces).forEach(([name, material]) => parts.add(m[material], models.street.meshes[name].geometry.clone()));
+    if (isSmall) parts.box(m.poster, 0.13, 1.72, 1.18, -2.06, 1.32, 0.04); // yandaki ışıklı pano
+    parts.box(m.light, size * 0.8, 0.03, 0.09, 0, isSmall ? 2.42 : 2.72, 0);
+  }
+}
+
+// Hauptbahnhof meydanı: raya dik duran ışıklı cam duvar, içinden geçen kalın gri saçak, blok bank, ilan panosu
+function glassBox(parts, m, [x, z, nx, nz, length, width], index) {
+  const [w, roofY] = [Math.min(width, 4), 3.25];
+  const tint = m.tints[index % m.tints.length];
+  const at = -length / 2 + 1.5;
+  parts.at(x, 0.04, z, nx, nz);
+  parts.box(tint, 0.62, 4.7, w - 0.5, at, 2.4, 0);
+  for (const s of [-1, 1]) parts.box(m.frame, 0.7, 4.8, 0.05, at, 2.4, s * (w / 2 - 0.24));
+  for (const k of [-0.25, 0, 0.25]) for (const s of [-1, 1]) parts.box(m.frame, 0.012, 4.7, 0.02, at + s * 0.315, 2.4, k * w);
+  parts.box(m.frame, 0.7, 0.06, w - 0.45, at, 4.78, 0);
+  parts.box(m.roof, length, 0.72, 0.08, 0, roofY, w / 2 + 0.1).box(m.roof, length, 0.72, 0.08, 0, roofY, -w / 2 - 0.1);
+  for (const s of [-1, 1]) parts.box(m.roof, 0.08, 0.72, w + 0.28, (s * length) / 2, roofY, 0);
+  parts.box(m.roof, length, 0.08, w + 0.2, 0, roofY + 0.2, 0).box(m.frame, length - 0.1, 0.04, w + 0.1, 0, roofY - 0.28, 0);
+  for (const s of [-1, 1]) parts.box(m.light, length - 1, 0.03, 0.12, 0.3, roofY - 0.31, s * (w / 2 - 0.35));
+  parts.box(m.stone, 2.6, 0.46, 0.85, length * 0.18, 0.23, -w / 2 + 0.55).box(m.wood, 2.5, 0.05, 0.75, length * 0.18, 0.48, -w / 2 + 0.55);
+  parts.box(m.clear, 0.03, 2.1, w * 0.6, length / 2 - 0.5, 1.45, -0.3).box(m.frame, 1.3, 0.95, 0.07, length * 0.18, 1.75, -w / 2 + 0.05).box(m.paper, 1.18, 0.83, 0.08, length * 0.18, 1.75, -w / 2 + 0.05);
+  parts.box(m.frame, 0.06, 2.0, 0.95, at + 0.33, 1.05, w * 0.12).box(m.screen, 0.07, 0.3, 0.85, at + 0.34, 2.35, w * 0.12);
+}
+
+// Meydandaki çift kollu fenerler
+function lanterns(parts, m, map) {
+  const boxes = map.shelters.filter((s) => s[6]);
+  boxes.forEach(([x, z, nx, nz, length]) => {
+    parts.at(x, 0, z, nx, nz);
+    const at = length / 2 + 2.5;
+    parts.tube(m.lamp, 0.13, 1.2, at, 0, -0.6).tube(m.lamp, 0.075, 6.6, at, 1.2, -0.6);
+    for (const s of [-1, 1]) {
+      const curve = new THREE.CatmullRomCurve3([[0, 7], [0.5, 7.75], [1.05, 7.6], [1.15, 7.05]].map(([a, y]) => new THREE.Vector3(at + a * s, y, -0.6)));
+      parts.add(m.lamp, new THREE.TubeGeometry(curve, 12, 0.035, 6)).add(m.lamp, new THREE.CylinderGeometry(0.07, 0.27, 0.34, 14).translate(at + 1.15 * s, 6.9, -0.6)).add(m.warm, new THREE.SphereGeometry(0.17, 12, 8).translate(at + 1.15 * s, 6.72, -0.6));
+    }
+  });
+}
+
+// Haritadaki açık çatılar: ince plaka, kenarda dikmeler
+function openRoof(parts, m, [ring, height]) {
+  parts.frame.identity();
+  const shape = new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z)));
+  parts.add(m.roof, new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, height - 0.16, 0));
+  let last = null;
+  ring.forEach(([x, z]) => { if (last && Math.hypot(x - last[0], z - last[1]) < 3.5) return; last = [x, z]; parts.tube(m.post, 0.07, height - 0.1, x, 0, z); });
+}
+
+const discTexture = () => textTexture(128, 128, (c) => {
+  c.fillStyle = '#f7c915'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.lineWidth = 9; c.strokeStyle = '#0a7a3c'; c.beginPath(); c.arc(64, 64, 55, 0, 7); c.stroke();
+  c.fillStyle = '#0a7a3c'; c.font = `700 88px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', 64, 68);
+});
+
+// Koyu mavi bilgi direği: H işareti, durak adı ve hat
+const pillarTexture = (name) => textTexture(192, 640, (c, w, h) => {
+  c.fillStyle = '#101d3c'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#f7c915'; c.beginPath(); c.arc(96, 104, 66, 0, 7); c.fill(); c.lineWidth = 9; c.strokeStyle = '#0a7a3c'; c.beginPath(); c.arc(96, 104, 58, 0, 7); c.stroke();
+  c.fillStyle = '#0a7a3c'; c.font = `700 90px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', 96, 109);
+  c.fillStyle = '#fff'; c.font = `600 30px ${FONT}`; c.fillText(name, 96, 204, w - 20);
+  c.fillStyle = '#e8a412'; c.fillRect(66, 232, 60, 44); c.fillStyle = '#101d3c'; c.font = `700 36px ${FONT}`; c.fillText('2', 96, 256);
+  c.fillStyle = '#dfe3ea'; c.fillRect(24, 306, 144, 250); c.fillStyle = '#5b6472'; for (let i = 0; i < 13; i++) c.fillRect(34, 320 + i * 18, 60 + ((i * 37) % 60), 5);
+});
+
+function pillar(stop, path, glow) {
+  const map = pillarTexture(stop.name);
+  const face = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.2, roughness: 0.4 });
+  const side = std(0x101d3c, 0.4);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.78, 2.6, 0.2).translate(0, 1.3, 0), [side, side, side, side, face, face]);
+  mesh.castShadow = true;
+  glow.push(face);
+  return place(mesh, path, stop.b - 6.5, 3.35, BASE);
+}
+
+const sign = (map, path, stop, glow) => {
+  const g = new THREE.Group();
+  const face = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.3 });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 28), face);
+  disc.position.y = 3.34;
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3, 8).translate(0, 1.5, 0), std(0x3a4146, 0.4, 0.6)), disc);
+  glow.push(face);
+  return place(g, path, stop.b - 1.5, 2.35, BASE);
+};
+
+const beside = (path, s, off, y = 0) => {
+  const p = path.at(s);
+  return { position: new THREE.Vector3(p.x - p.dz * off, y, p.z + p.dx * off), yaw: Math.atan2(-p.dx, -p.dz) };
+};
+export const place = (object, path, s, off, y = 0) => {
+  const at = beside(path, s, off, y);
+  object.position.copy(at.position);
+  object.rotation.y = at.yaw;
+  return object;
+};
+
+export function buildStops(map, path, models) {
+  const group = new THREE.Group();
+  const [parts, m, glow] = [new Parts(), materials(), []];
+  let boxes = 0;
+  map.shelters.forEach((s) => (s[6] ? glassBox(parts, m, s, boxes++) : shelter(parts, m, models, s)));
+  map.roofs.forEach((r) => openRoof(parts, m, r));
+  lanterns(parts, m, map);
+  m.tints.forEach((t) => t.emissive.copy(t.color));
+  const disc = discTexture();
+  map.routes.round.stops.forEach((stop, i, all) => {
+    if (stop.a === undefined) return;
+    // Tur, kalkış peronunda biter; aynı peron iki kez döşenmez
+    if (i > 0 && i === all.length - 1) return;
+    const middle = (stop.a + stop.b) / 2;
+    const { position: p } = beside(path, middle, 3.4);
+    const hasShelter = [...map.shelters.map(([x, z]) => [x, z]), ...map.roofs.map(([ring]) => ring[0])].some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 26);
+    const at = path.at(middle);
+    if (!hasShelter) shelter(parts, m, models, [p.x, p.z, at.dz, -at.dx, 7, 1.8]);
+    group.add(pillar(stop, path, glow), sign(disc, path, stop, glow));
+  });
+  group.add(parts.build());
+  return { group, setLamps(level) { glow.forEach((f) => { f.emissiveIntensity = 0.12 + level * 0.75; }); m.light.emissiveIntensity = level * 5; m.warm.emissiveIntensity = level * 4; m.tints.forEach((t) => { t.emissiveIntensity = 0.18 + level * 0.75; }); } };
+}
