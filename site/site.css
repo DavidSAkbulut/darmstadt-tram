@@ -36,6 +36,18 @@ body { line-height: 1.5; }
 .seg input:checked + label { background: var(--color-accent-soft); box-shadow: inset 0 -2px 0 var(--color-accent); }
 .seg input:focus-visible + label { outline: 2px solid var(--color-focus); outline-offset: 2px; z-index: var(--z-base); }
 .head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: end; margin-bottom: var(--space-2xl); }
+.film { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: center; padding-top: var(--section-gap-s); }
+.film h2 { margin-bottom: var(--space-md); }
+.film-links { display: grid; margin: var(--space-xl) 0 0; padding: 0; list-style: none; }
+.film-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-lg); text-decoration-color: var(--color-accent); }
+.film-links a:hover { color: var(--color-accent); }
+.film-frame { justify-self: center; width: min(100%, 360px); aspect-ratio: 9 / 16; overflow: clip; border-radius: var(--radius-card); background: var(--color-paper-2); box-shadow: var(--shadow-panel); }
+.film-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.film-play { position: relative; display: block; height: 100%; text-decoration: none; }
+.film-play img { width: 100%; height: 100%; object-fit: cover; }
+.film-play .btn { position: absolute; inset: auto var(--space-lg) var(--space-lg); width: auto; }
+.film-play:hover .btn { filter: brightness(1.08); }
+.film-play:focus-visible { outline-offset: -4px; border-radius: var(--radius-card); }
 #bahnen { padding-top: var(--section-gap-s); }
 #sonderfahrt { padding-top: var(--space-2xl); }
 .fleet { display: grid; gap: var(--space-xl); margin: 0; padding: 0; list-style: none; }
@@ -90,7 +102,7 @@ kbd { display: inline-block; min-width: 2.6em; padding: var(--space-2xs) var(--s
   .bar { flex-wrap: wrap; gap: 0 var(--space-lg); padding-block: var(--space-xs); }
   .bar nav { display: none; }
   .langs { margin-left: auto; }
-  .hero, .head, .drive, .foot { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+  .hero, .head, .drive, .foot, .film { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
   .head { gap: var(--space-md); margin-bottom: var(--space-xl); }
   .hero { min-height: 0; padding-top: var(--space-md); }
   .view { order: -1; } .view img { height: 38svh; }

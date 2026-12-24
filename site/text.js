@@ -3,6 +3,7 @@ export const TEXT = Object.freeze({
   en: {
     title: 'Darmstadt Tram: simulator in your browser', skip: 'Skip to content', nav: 'Page', langs: 'Language', navTrams: 'Trams', navLine: 'Route', navMade: 'Making of',
     h1: 'Drive line 2 or 3 yourself', lead: 'From Hauptbahnhof to Schloss, free in your browser.', time: 'Time', day: 'Day', blue: 'Blue hour', night: 'Night', weather: 'Weather', clear: 'Clear', fog: 'Fog', rain: 'Rain', snow: 'Snow', start: 'Start driving', heroAlt: 'Yellow ST15 at Hauptbahnhof, picture from the game',
+    filmHead: 'The trailer in 28 seconds', filmLead: 'Rain, fog and night on Luisenplatz. The video loads from YouTube only after you click.', filmPlay: 'Play trailer',
     tramsHead: 'Four trams, one scale', tramsLead: 'Each of the four drives differently. Pick yours.', year: 'Built', length: 'Length', places: 'Capacity', mass: 'Weight',
     freeHead: 'Free drive with 57 and ST7', freeLead: 'Roam the network in two historic trams: at every switch you choose left, straight or right.', oneTrailer: '57 with one trailer', kSwitch: 'Set the switch (free drive)',
     lineHead: 'Real tracks to the Schloss', lineLead: 'Route, buildings and stops come from OpenStreetMap. Both lines share the tracks between Luisenplatz and Schloss.', line2: 'Line 2', line3: 'Line 3', startAt: 'Start',
@@ -15,6 +16,7 @@ export const TEXT = Object.freeze({
   tr: {
     title: 'Darmstadt Tramvayı: tarayıcıda simülatör', skip: 'İçeriğe geç', nav: 'Sayfa', langs: 'Dil', navTrams: 'Tramvaylar', navLine: 'Hat', navMade: 'Yapım',
     h1: 'Hat 2 veya 3’ü sen sür', lead: 'Hauptbahnhof’tan Schloss’a, tarayıcıda ücretsiz.', time: 'Saat', day: 'Gündüz', blue: 'Mavi saat', night: 'Gece', weather: 'Hava', clear: 'Açık', fog: 'Sis', rain: 'Yağmur', snow: 'Kar', start: 'Sefere başla', heroAlt: 'Hauptbahnhof durağında sarı ST15, oyundan görüntü',
+    filmHead: '28 saniyede fragman', filmLead: 'Luisenplatz’da yağmur, sis ve gece. Video, sen tıklayınca YouTube’dan yüklenir.', filmPlay: 'Fragmanı oynat',
     tramsHead: 'Dört tramvay, tek ölçek', tramsLead: 'Dördü de farklı sürülür. Birini seç.', year: 'Yapım', length: 'Uzunluk', places: 'Yolcu', mass: 'Ağırlık',
     freeHead: '57 ve ST7 ile serbest sürüş', freeLead: 'İki tarihi tramvayla ağda serbestçe dolaş: her makasta sol, düz ya da sağ senin seçimin.', oneTrailer: '57, bir römorklu', kSwitch: 'Makası çevir (serbest sürüş)',
     lineHead: 'Schloss’a kadar gerçek raylar', lineLead: 'Hat, binalar ve duraklar OpenStreetMap’ten. İki hat Luisenplatz ile Schloss arasında aynı rayı kullanır.', line2: 'Hat 2', line3: 'Hat 3', startAt: 'Başlangıç',

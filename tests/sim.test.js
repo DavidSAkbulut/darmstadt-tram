@@ -231,3 +231,22 @@ test('Kaygan rayda oto sürüş kaydırmadan bütün duraklara yanaşır; kayan 
   for (let i = 0; i < 90; i++) { trip = stepTrip(trip, { lever: 1, emergency: false }, path, DT, seeded(9)); events.push(...trip.events.map((e) => e.type)); }
   assert.equal(events.filter((e) => e === 'slip').length, 1);
 });
+
+test('Oto sürüşte kol titremez', () => {
+  for (const [id, surface] of [['ST15', 'dry'], ['ST12', 'rain'], ['ST13', 'snow']]) {
+    const route = map.routes.round;
+    const own = new Path(route.pts);
+    let trip = toggleDoors(buildTrip({ route, vehicle: VEHICLES[id], limits: buildLimits(own, zonesFor(route)), surface, random: () => 0.5 }));
+    let [lever, way, turns, ticks] = [0, 0, 0, 0];
+    while (!trip.over && ticks < 60 * 1200) {
+      const pilot = autopilot(trip);
+      trip = stepTrip(pilot.toggle ? toggleDoors(trip) : trip, pilot, own, 1 / 60, () => 0.5);
+      const step = pilot.lever - lever;
+      if (Math.abs(step) > 0.02) { if (Math.sign(step) === -way) turns++; way = Math.sign(step); }
+      lever = pilot.lever;
+      ticks++;
+    }
+    assert.ok(trip.over, id);
+    assert.ok(turns < 60, `${id}: kol ${turns} kez sıçrayıp yön değiştirdi`);
+  }
+});

@@ -19,6 +19,7 @@ const NEAR = 6; // metre; çarpma bundan yakında denenir
 const HELD = 14; // metre; bu kadar yakınında durulan tramvay bekletir
 const LOCKED = 15; // saniye; burun buruna kalan karşı tramvay bundan sonra hattın ucuna alınır
 const STUCK = Object.freeze({ hidden: 150, seen: 300, range: 220 }); // saniye ve metre; bu kadar bekleyen tramvay hattın ucuna alınır, göz önündeyse daha geç
+const LEVER_RATE = 3; // kol/saniye; oto sürüşte kol bundan hızlı oynamaz
 const LOOK_EVERY = 6; // öteki tramvaylar bu kadar adımda bir çevresine bakar
 const AWAY = [25, 50]; // saniye; haritadan çıkan tramvay bundan sonra geri gelir
 const SEEN = 480; // metre; daha uzaktaki tramvay çizilmez
@@ -114,7 +115,9 @@ export class Session {
     if (this.auto && !this.player.trip.over) {
       const pilot = autopilot(this.player.trip, this.player.room);
       if (pilot.toggle) this.doors();
-      this.controls = { lever: pilot.lever, emergency: false };
+      const { lever } = this.controls;
+      const most = LEVER_RATE * STEP;
+      this.controls = { lever: lever + Math.max(-most, Math.min(most, pilot.lever - lever)), emergency: false };
     }
     this.emit(this.player.step({ ...this.controls, isHeld: this.player.room < HELD && this.player.trip.motion.v < 0.5 }));
     if (this.player.follow?.()) this.showSigns();

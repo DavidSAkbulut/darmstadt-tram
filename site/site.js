@@ -13,7 +13,28 @@ const attributes = [
 const numbers = all('[data-num]').map((el) => ({ el, de: el.textContent }));
 const germanTitle = document.title;
 
+// Fragman sayfanın dilinde gösterilir; YouTube'a tıklanmadan bağlanılmaz
+const filmFrame = document.querySelector('#film-frame');
+const poster = filmFrame.firstElementChild;
+function showPoster(lang) {
+  poster.href = document.querySelector(`[data-film="${lang}"]`).href;
+  poster.querySelector('img').src = `site/img/film_${lang}.webp`;
+  filmFrame.replaceChildren(poster);
+}
+poster.addEventListener('click', (event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return; // yeni sekmede açmak isteyen YouTube'a gider
+  event.preventDefault();
+  const player = document.createElement('iframe');
+  player.src = `https://www.youtube-nocookie.com/embed/${poster.href.split('/').at(-1)}?autoplay=1&rel=0`;
+  player.title = poster.textContent;
+  player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  player.referrerPolicy = 'strict-origin-when-cross-origin';
+  filmFrame.replaceChildren(player);
+  player.focus();
+});
+
 function setLanguage(lang) {
+  showPoster(lang);
   const dict = TEXT[lang] ?? {};
   texts.forEach(({ el, key, de }) => { el.textContent = dict[key] ?? de; });
   attributes.forEach(({ el, name, key, de }) => el.setAttribute(name, dict[key] ?? de));

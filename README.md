@@ -2,7 +2,9 @@
 
 Drive line 2 or 3 from Darmstadt Hauptbahnhof to the Schloss, in the browser. No install, no build step.
 
-**[Website](https://davidsakbulut.github.io/darmstadt-tram/)** · **[Play](https://davidsakbulut.github.io/darmstadt-tram/play.html)** · German, English, Turkish
+**[Website](https://davidsakbulut.github.io/darmstadt-tram/)** · **[Play](https://davidsakbulut.github.io/darmstadt-tram/play.html)** · Trailer: [Deutsch](https://www.youtube.com/shorts/-jPi071NyvM), [English](https://www.youtube.com/shorts/ekHUkeEnc8A), [Türkçe](https://www.youtube.com/shorts/WCuOeRHHn1U)
+
+The game speaks German, English and Turkish.
 
 ![ST15 on Luisenplatz at the blue hour](site/img/step8.webp)
 
