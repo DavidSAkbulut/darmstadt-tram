@@ -7,6 +7,7 @@ import bpy, bmesh
 from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).parent))
 from tram_specs import SPECS, COLORS
+import tina
 
 ROOT = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -68,26 +69,30 @@ class Mesh:
         return ob
 
 
+def width(z): return HALF - 0.035 * max(0, (z - 1.6) / 1.6) ** 2 - 0.06 * max(0, (0.7 - z) / 0.5) ** 2
+
+
 def body(sp, front, rear, first, last, inset=0.0):
     """Modül kabuğu: her yükseklikte dış hat + hücre hücre malzeme."""
     M = Mesh(); L = sp["livery"]; H = sp["height"]; cy = lambda d: -d
     g0, g1 = sp["glass"]; d0, d1 = sp["door_z"]; s0, s1 = sp["screen"]; t0, t1 = sp["dest"]
     zs = sorted({0.24, sp["skirt"], d0, sp["belt"], g0, g1, d1, s0, s1, t0, t1, sp["cove"], (sp["belt"] + sp["skirt"]) / 2, (g0 + g1) / 2, sp["skirt"] + 0.12})
+    bands = sp.get("bands", [])
+    zs = sorted({*zs, *(z for b in bands for z in b[2:])})
     zs = [z for i, z in enumerate(zs) if i == 0 or z - zs[i - 1] > 0.004 or z in (g0, g1)]
     roof = [(sp["cove"] + (H - 0.12 - sp["cove"]) * f, w) for f, w in ((0.35, 0.985), (0.7, 0.94), (0.92, 0.85), (1.0, 0.7), (1.02, 0.0))]
     levels = [(z, 1.0) for z in zs] + roof
     wins = [w for w in sp["windows"] if front - .01 <= w[0] and w[1] <= rear + .01]
     doors = [(c - w / 2, c + w / 2) for c, w in sp["doors"] if front <= c <= rear]
-    nose = sp["nose"]; back = nose * 0.62
+    is_tina = bool(bands); nose = tina.NOSE if is_tina else sp["nose"]; back = nose * (tina.REAR_SCALE if is_tina else 0.62)
     ys0 = front + (nose if first else 0); ys1 = rear - (back if last else 0)
-    cab = (ys0 + 0.06, sp["doors"][0][0] - sp["doors"][0][1] / 2 - 0.07) if first else None
+    cab = (ys0 + 0.06, sp["doors"][0][0] - sp["doors"][0][1] / 2 - 0.07) if first and not is_tina else None
     brk = {ys0, ys1}
-    for a, b in wins + doors + ([cab] if cab and cab[1] - cab[0] > .15 else []): brk |= {a, b}
+    for a, b in wins + doors + [(a, b) for a, b, *_ in bands] + ([cab] if cab and cab[1] - cab[0] > .15 else []): brk |= {a, b}
     brk = sorted(b for b in brk if ys0 - 1e-6 <= b <= ys1 + 1e-6)
     ys = [brk[0]]
     for b in brk[1:]:
         n = max(1, round((b - ys[-1]) / 1.2)); a = ys[-1]; ys += [a + (b - a) * (i + 1) / n for i in range(n)]
-    def width(z): return HALF - 0.035 * max(0, (z - 1.6) / 1.6) ** 2 - 0.06 * max(0, (0.7 - z) / 0.5) ** 2
     def lean(z, r): return r * max(0, (z - sp["skirt"] - 0.25) / (H - sp["skirt"])) ** 1.25 + 0.1 * max(0, (0.5 - z) / 0.3)
     n = sp["boxy"]
     def outline(z, k):
@@ -99,11 +104,11 @@ def body(sp, front, rear, first, last, inset=0.0):
             return out
         R = [(w, cy(y), ("side", 1, y)) for y in reversed(ys)]
         pts += R
-        if first:
+        if first and not is_tina:
             q = nose_pts(cy(ys0), nose, 1, sp["rake"])
             pts += [(x, y, ("nose", 1, xf)) for x, y, xf in q[1:]] + [(-x, y, ("nose", -1, xf)) for x, y, xf in reversed(q[1:-1])]
         pts += [(-w, cy(y), ("side", -1, y)) for y in ys]
-        if last:
+        if last and not is_tina:
             q = nose_pts(cy(ys1), back, -1, sp["rake"] * .45)
             pts += [(-x, y, ("tail", -1, xf)) for x, y, xf in q[1:]] + [(x, y, ("tail", 1, xf)) for x, y, xf in reversed(q[1:-1])]
         return pts
@@ -136,8 +141,8 @@ def body(sp, front, rear, first, last, inset=0.0):
             if cab and cab[0] < y < cab[1]: return "glass"
             if any(p < y < q for p, q in wins): return "glass"
             if dr and side < 0 and not (first and y < 3.0): return "glass"
+        if any(p < y < q and lo < z < hi for p, q, lo, hi in bands): return "black"
         return paint(z)
-    closed = first or last
     for li in range(len(levels) - 1):
         z = (levels[li][0] + levels[li + 1][0]) / 2
         for i in range(N):
@@ -152,6 +157,10 @@ def body(sp, front, rear, first, last, inset=0.0):
             else: q = [grids[li][i], grids[li][j], grids[li + 1][j], grids[li + 1][i]]
             if (Vector(q[0]) - Vector(q[1])).length < 1e-4 or (Vector(q[2]) - Vector(q[3])).length < 1e-4 and (Vector(q[0]) - Vector(q[1])).length < 1e-4: continue
             M.quad(q, mt)
+    if is_tina and (first or last):
+        half = lambda z: tina.lerp([(h, width(h) * k) for h, k in levels], z)
+        for is_on, end, rear_end in ((first, front, False), (last, rear, True)):
+            if is_on: tina.shell(M, tina.Nose(half, end, rear_end, inset), levels, inset)
     # tavan ucu: iki yakayı ortada birleştir
     if not inset:
         z = H - 0.12 + 0.0
@@ -178,9 +187,11 @@ def interior(sp, front, rear, first, last):
                     M.box((sx * dx + sx * 0.02, -y - 0.2, f + 0.75), (0.42, 0.07, 0.62), "seat")
                     M.box((sx * dx + sx * 0.02, -y, f + 0.2), (0.1, 0.25, 0.4), "dark")
         y += 0.82
+    rod = "metal" if sp["lights"] == "slit" else "pole"
     for c, w in doors:
-        for s in (-1, 1): M.tube((0.95, -(c + s * (w / 2 + 0.1)), f), (0.95, -(c + s * (w / 2 + 0.1)), top), 0.018, "pole", 6)
-        M.tube((0, -c, f), (0, -c, top), 0.018, "pole", 6)
+        if c < sp["eye"][1]: continue  # sürücünün önündeki kapıda direk yok
+        for s in (-1, 1): M.tube((0.95, -(c + s * (w / 2 + 0.1)), f), (0.95, -(c + s * (w / 2 + 0.1)), top), 0.018, rod, 6)
+        M.tube((0, -c, f), (0, -c, top), 0.018, rod, 6)
     return M
 
 
@@ -222,19 +233,16 @@ def front_details(sp, root):
             r = R(-s * 0.42, 3, "Z")
             M.box((s * 0.84, -0.13, 1.1), (0.4, 0.12, 0.22), "black", r); M.tube((s * 0.79, -0.09, 1.1), (s * 0.81, -0.03, 1.1), 0.085, "lamp_head", 16); M.tube((s * 0.95, -0.17, 1.1), (s * 0.98, -0.12, 1.1), 0.065, "lamp_head", 16)
             M.tube((s * 0.86, -0.16, 0.42), (s * 0.89, -0.08, 0.42), 0.05, "lamp_head", 12)
-    else:
-        for s in (-1, 1):
-            r = R(-s * 0.72, 3, "Z"); M.box((s * 0.74, -0.36, 0.86), (0.52, 0.09, 0.075), "lamp_head", r); M.box((s * 0.74, -0.375, 0.86), (0.66, 0.09, 0.17), "black", r)
-        M.box((0, -0.12, 0.36), (0.7, 0.16, 0.07), "black")
+    nose = tina.Nose(width, 0)
+    if k == "slit": tina.front_lights(M, nose); tina.front_extras(M, nose)
     zm = sp["screen"][1] - 0.1; ym = -sp["nose"] - 0.05
     for s in ((1, -1) if k != "slit" else ()):
         M.tube((s * 1.15, ym, zm + .2), (s * 1.42, ym + 0.25, zm + .16), 0.018, "black", 6); M.box((s * 1.43, ym + 0.25, zm - 0.12), (0.2, 0.1, 0.46), "black")
-    if k == "slit":
-        for s in (1, -1): M.box((s * 1.3, ym - .15, zm - .1), (0.16, 0.22, 0.1), "black")
     ob = M.build("details_front", root)
     lean = sp["rake"] * ((sum(sp["dest"]) / 2 - sp["skirt"] - .25) / (sp["height"] - sp["skirt"])) ** 1.25
-    tilt = Matrix.Rotation(0.12 if k != "slit" else 0.5, 3, "X")
-    plane("dest_front", root, (0, -lean + (0.02 if k != "slit" else -0.06), sum(sp["dest"]) / 2), 1.35, 0.26, Matrix.Rotation(math.pi, 3, "Z") @ tilt.inverted(), "dest")
+    at, tilt = (0, -lean + 0.02, sum(sp["dest"]) / 2), Matrix.Rotation(-0.12, 3, "X")
+    if k == "slit": at, tilt = tina.destination(nose)
+    plane("dest_front", root, at, 1.35, 0.26, Matrix.Rotation(math.pi, 3, "Z") @ tilt, "dest")
     return ob
 
 
@@ -251,7 +259,7 @@ def cab(sp, root):
     for i, c in enumerate(("red", "pole", "metal", "metal", "white", "blue", "metal", "orange")):
         M.tube((-0.52 + i * 0.075 + (0.42 if i > 3 else 0), y - 0.08, d - 0.055), (-0.52 + i * 0.075 + (0.42 if i > 3 else 0), y - 0.085, d - 0.03), 0.018, c, 12)
     M.tube((0.82, y - 0.2, d - 0.08), (0.82, y - 0.2, d - 0.02), 0.045, "pole", 14); M.tube((0.82, y - 0.2, d - 0.02), (0.82, y - 0.2, d + 0.015), 0.034, "red", 14)
-    M.tube((0.35, -.35 if sp["lights"] != "slit" else -.6, d - .02), (-0.3, -.2 if sp["lights"] != "slit" else -.75, d + .42), 0.01, "black", 6)
+    if sp["lights"] != "slit": M.tube((0.35, -.35, d - .02), (-0.3, -.2, d + .42), 0.01, "black", 6)
     M.box((0, -(ey + 1.0), (sp["floor"] + 2.6) / 2), (2.2, 0.04, 2.6 - sp["floor"]), "inner")
     M.box((0, -(ey + .12), ez - .78), (0.5, 0.5, 0.1), "dark"); M.box((0, -(ey + .4), ez - .4), (0.48, 0.1, 0.75), "dark")
     M.build("cab_desk", root)
@@ -298,11 +306,12 @@ def build(name):
         X = Mesh(); H = sp["height"]
         for y0, y1, w, h in ([(f + 5.6, r - 1.2, 1.5, .22)] if first and r - f > 6 else [(f + 1.0, r - 3.4, 1.5, .22)] if last else [(f + .7, r - .7, 1.3, .16)]):
             if sp["panto"] > y0 - 1.3 and sp["panto"] < y1 + 1.3 and not first: continue
-            X.box((0, -(y0 + y1) / 2, H - .12 + h / 2), (w, y1 - y0, h), "roofbox")
+            X.box((0, -(y0 + y1) / 2, H - .12 + h / 2), (w, y1 - y0, h), "dark" if sp["lights"] == "slit" else "roofbox")
             for q in range(int((y1 - y0) / 1.1)): X.box((0, -(y0 + .5 + q * 1.1), H - .1 + h), (w * .8, .5, .04), "dark")
-        if last:
-            z = 1.1 if sp["lights"] != "slit" else .8
-            for s in (-1, 1): X.box((s * .86, -r + (.05 if sp["lights"] != "slit" else .28), z), (.22, .14, .16), "lamp_tail")
+        if last and sp["lights"] == "slit": tina.rear_lights(X, tina.Nose(width, r, True))
+        elif last:
+            for s in (-1, 1): X.box((s * .86, -r + .05, 1.1), (.22, .14, .16), "lamp_tail")
+        if sp["lights"] == "slit": tina.hatches(X, sp["bogies"], f, r, width)
         if X.f: X.build(f"roof{i}", root)
         for di, (c, w) in enumerate(sp["doors"]):
             if not f <= c <= r: continue
@@ -315,7 +324,7 @@ def build(name):
         if f <= sp["panto"] <= r: pantograph(sp, -sp["panto"], root)
         if first: front_details(sp, root); cab(sp, root)
         for sx in (-1, 1):
-            y = (f + r) / 2; z = sp["glass"][1] - .14
+            z = sp.get("sign_z", sp["glass"][1] - .14)
             rot = Matrix.Rotation(-math.pi / 2 * -sx, 3, "Z")
             win = [w for w in sp["windows"] if f <= w[0] and w[1] <= r and w[1] - w[0] > 1.2]
             if win and (first or last or len(sp["modules"]) == 5): plane(f"dest_side{i}{'r' if sx > 0 else 'l'}", root, (sx * 1.2, -sum(win[0]) / 2, z), 1.0, .2, rot, "dest_side")

@@ -12,6 +12,7 @@ export async function loadTram(id) {
   return { scene: (await cache.get(id)).scene, layout: layouts[id] };
 }
 
+const ROAD_LIGHT = Object.freeze({ cab: 480, outside: 90 });
 const PAINT = new Set(['white', 'orange', 'blue', 'yellow', 'black']);
 const GLOW = { inner: 0.42, floor: 0.12, seat: 0.3, pole: 0.35 };
 
@@ -75,7 +76,7 @@ export class TramView {
     cabin.node.add(this.seat);
     this.spot = new THREE.SpotLight(0xfff0d6, 0, 75, 0.42, 0.75, 1.3);
     this.spot.position.set(0, 1.3, -this.modules[0].mid - 0.4);
-    this.spot.target.position.set(0, -0.2, -this.modules[0].mid - 20);
+    this.spot.target.position.set(0, 0.1, -this.modules[0].mid - 20);
     this.modules[0].node.add(this.spot, this.spot.target);
     this.cabLight = new THREE.PointLight(0xffe3bd, 0, 3.4, 1.4);
     this.cabLight.position.set(0.35, layout.eye[1] + 0.32, this.eye.position.z + 0.15);
@@ -84,6 +85,8 @@ export class TramView {
     this.setDestination(destination);
     this.screens = [0, 1, 2].map((i) => this.makeScreen(`screen${i}`));
     this.lamps = 0;
+    this.inCab = false;
+    this.headOn = false;
   }
 
   hinge(x) {
@@ -159,7 +162,7 @@ export class TramView {
   setHeadlights(on) {
     this.headOn = on;
     this.materials.lamp_head.emissiveIntensity = on ? 1.5 + this.lamps * 5 : 0;
-    this.spot.intensity = on ? this.lamps * 480 : 0;
+    this.aimLight();
     this.beam.material.uniforms.uPower.value = on ? this.lamps * Math.min(0.05, this.fogDensity * 4) : 0;
     this.beam.visible = this.beam.material.uniforms.uPower.value > 0.01;
   }
@@ -199,7 +202,12 @@ export class TramView {
 
   setLever(value) { if (this.lever) this.lever.rotation.x = -value * 0.5; }
 
+  // Dışarıdan bakınca yola vuran ışık kameraya yansıyıp patlar; bu yüzden orada ve karşı tramvayda kısılır.
+  aimLight() { this.spot.intensity = this.headOn ? this.lamps * (this.inCab ? ROAD_LIGHT.cab : ROAD_LIGHT.outside) : 0; }
+
   setCabView(on) {
+    this.inCab = on;
+    this.aimLight();
     this.materials.glass_front.opacity = on ? 0.05 : 0.36;
     this.beam.scale.setScalar(on ? 0.001 : 1);
     this.cabLight.intensity = on ? 0.5 + this.lamps * 0.35 : 0;

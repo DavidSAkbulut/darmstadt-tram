@@ -28,9 +28,13 @@ SPECS = {
     "ST15": dict(
         length=43.95, height=3.6, floor=0.3, livery=dict(body="yellow", window="yellow", skirt="yellow", roof="yellow", cove="yellow"), seat=(0.12, 0.13, 0.15),
         modules=[(0, 11.95), (12.8, 16.45), (17.25, 26.65), (27.45, 31.05), (31.85, 43.95)], bogies=[4.6, 11.0, 19.5, 25.2, 33.1, 39.6],
-        doors=[(2.55, 0.8), (7.4, 1.3), (14.4, 1.3), (22.0, 1.3), (28.9, 1.3), (36.7, 1.3), (41.75, 0.8)],
+        doors=[(2.3, 0.8), (7.4, 1.3), (14.4, 1.3), (22.0, 1.3), (28.9, 1.3), (36.7, 1.3), (41.75, 0.8)],
         windows=[(3.1, 6.45), (8.35, 11.6), (13.0, 13.55), (15.4, 16.2), (17.6, 21.0), (23.0, 26.3), (27.7, 28.0), (29.8, 30.8), (32.2, 35.7), (37.7, 41.1)],
-        glass=(1.05, 2.62), door_z=(0.28, 2.62), belt=0.98, cove=2.86, skirt=0.42, nose=1.9, rake=1.15, boxy=2.6,
+        glass=(1.05, 2.5), door_z=(0.28, 2.6), belt=0.98, cove=2.9, skirt=0.42, nose=1.9, sign_z=2.69,
+        # burnun biçimi tina.py'dedir; nose, boxy ve pillar bu araçta kullanılmaz
+        # siyah kuşaklar: (baş, son, alt, üst); camlar ve kapılar bunların içinde kalır
+        bands=[(1.85, 2.78, .68, 2.88), (3.0, 11.7, .88, 2.88), (12.92, 16.28, .88, 2.88), (17.5, 26.4, .88, 2.88), (27.6, 30.9, .88, 2.88), (32.1, 41.2, .88, 2.88), (41.28, 42.38, .68, 2.88)],
+        rake=1.15, boxy=2.6,
         screen=(1.0, 2.95), dest=(2.5, 2.8), lights="slit", panto=4.4, pillar=0.9, eye=(0.0, 2.35, 1.92), desk=1.12, dash="screens"),
 }
 COLORS = {
