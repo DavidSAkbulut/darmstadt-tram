@@ -33,6 +33,10 @@ export function roomAhead(path, s, points) {
   return Infinity;
 }
 
+// İkisi de ötekini durma mesafesinde görüyorsa burun buruna kalmışlardır; değmeden de ilerleyemezler
+const FACING = SPACE + 1.5;
+export const isNoseToNose = (roomA, roomB) => roomA < FACING && roomB < FACING;
+
 // Yol veren tramvay ötekinin geçeceği rayı da boş bırakır; o raya çoktan girdiyse beklemeden çıkar.
 export function roomFor(runner, other, mustYield) {
   const { path, trip } = runner;

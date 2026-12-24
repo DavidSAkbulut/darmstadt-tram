@@ -59,7 +59,7 @@ function strike(car, tram) {
   const impulse = closing > 0 ? ((1 + BOUNCE) * closing) / (1 / mass + (arm * arm) / inertia + (push * push) / tram.mass) : 0;
   const rest = impulse > 0 ? 0 : (car.wreck?.rest ?? 0);
   const wreck = { vx: vx + (impulse / mass) * nx, vz: vz + (impulse / mass) * nz, spin: spin + (arm * impulse) / inertia, rest };
-  return { car: { ...car, x: car.x + nx * depth, z: car.z + nz * depth, v: Math.hypot(wreck.vx, wreck.vz), wreck }, slow: (impulse * push) / tram.mass, closing: Math.max(0, closing) };
+  return { car: { ...car, x: car.x + nx * depth, z: car.z + nz * depth, v: Math.hypot(wreck.vx, wreck.vz), wreck }, slow: (impulse * push) / tram.mass, closing: Math.max(0, closing), isFault: tram.v * push > closing / 2 }; // kusur, hızın çoğunu getirendedir
 }
 
 // trams: [{points, v, mass}] → araçların yeni hali ve her tramvayın gördüğü vuruşlar
@@ -70,7 +70,7 @@ export function strikeCars(cars, trams) {
     if (c.isGone || Math.abs(c.y) > LEVEL || Math.hypot(c.x - nose.x, c.z - nose.z) > REACH) return c;
     const hit = strike(c, tram);
     if (!hit) return c;
-    hits.push({ tram: i, slow: hit.slow, closing: hit.closing });
+    hits.push({ tram: i, slow: hit.slow, closing: hit.closing, isFault: hit.isFault });
     return hit.car;
   }, car));
   return { cars: next, hits };

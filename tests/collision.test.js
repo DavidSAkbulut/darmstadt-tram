@@ -7,7 +7,7 @@ import { zonesFor } from '../js/sim/route.js';
 import { buildTrip, rateTrip, stepTrip, strikeTrip, toggleDoors } from '../js/sim/trip.js';
 import { autopilot } from '../js/sim/autopilot.js';
 import { VEHICLES } from '../js/sim/vehicles.js';
-import { SPACE, bodyPoints, roomAhead, roomFor } from '../js/sim/ahead.js';
+import { SPACE, bodyPoints, isNoseToNose, roomAhead, roomFor } from '../js/sim/ahead.js';
 import { stepCars } from '../js/sim/traffic.js';
 import { collideTrams, stepWreck, strikeCars, wreckPoints } from '../js/sim/collision.js';
 
@@ -147,4 +147,28 @@ test('Savrulan araba başka şeritteki aracı da durdurur', () => {
   let cars = [{ ...car, x: 40, dx: 1, dz: 0, s: 40, v: 11, top: 12 }, wreck];
   for (let i = 0; i < 30 * 12; i++) cars = stepCars(cars, [lane], [], 1 / 30);
   assert.ok(cars[0].v < 0.1 && cars[0].x + cars[0].half < 80 - 2.2, String(cars[0].x));
+});
+
+test('Tramvayın yanına savrulan araba oyuncunun kusuru sayılmaz', () => {
+  const tram = { ...tramAt(3), v: 3 };
+  const slid = { ...car, x: -8, z: 1.9, dx: 1, dz: 0, v: 8, wreck: { vx: 0, vz: -8, spin: 0, rest: 0 } };
+  const { hits } = strikeCars([slid], [tram]);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].isFault, false);
+});
+
+test('Kazalı araç kavşağın hemen arkasındaysa çizgide beklenir', () => {
+  const lane = { path: new Path([[0, 0], [200, 0]]), x: [[40, 55, 0, 0, 1]], y: null };
+  const node = { t: 0, hold: 0, release: 0 };
+  const wreck = { ...car, li: 9, x: 59, z: 1, wreck: { vx: 0, vz: 0, spin: 0, rest: -100 } };
+  let cars = [{ ...car, x: 10, z: 0, dx: 1, dz: 0, s: 10, v: 9, top: 11 }, wreck];
+  for (let i = 0; i < 30 * 12; i++) cars = stepCars(cars, [lane], [node], 1 / 30);
+  assert.ok(cars[0].s + cars[0].half <= 40.9, String(cars[0].s));
+});
+
+test('değmeden burun buruna duran tramvaylar kilitli sayılır, arka arkaya duranlar sayılmaz', () => {
+  assert.equal(isNoseToNose(5.6, 5.1), true);
+  assert.equal(isNoseToNose(0.2, 0.4), true);
+  assert.equal(isNoseToNose(5.1, Infinity), false);
+  assert.equal(isNoseToNose(9, 9), false);
 });

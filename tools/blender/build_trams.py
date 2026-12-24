@@ -267,6 +267,9 @@ def lettering(sp, nose, root):
     done.location = nose.point(x, z, .012); done.rotation_euler = (math.pi / 2, 0, math.pi)
 
 
+SOLE = 1.17  # metre: göz ile kabin döşemesi arası
+
+
 def cab(sp, root):
     """Sürücü yeri: konsol, kumanda kolu, göstergeler, koltuk. eye = (x, burundan uzaklık, z)"""
     ex, ey, ez = sp["eye"]; d = sp["desk"]; M = Mesh(True); R = Matrix.Rotation
@@ -285,7 +288,10 @@ def cab(sp, root):
         for i, c in enumerate(("red", "pole", "metal", "metal", "white", "blue", "metal", "orange")):
             M.tube((-0.52 + i * 0.075 + (0.42 if i > 3 else 0), y - 0.08, d - 0.055), (-0.52 + i * 0.075 + (0.42 if i > 3 else 0), y - 0.085, d - 0.03), 0.018, c, 12)
         M.tube((0.82, y - 0.2, d - 0.08), (0.82, y - 0.2, d - 0.02), 0.045, "pole", 14); M.tube((0.82, y - 0.2, d - 0.02), (0.82, y - 0.2, d + 0.015), 0.034, "red", 14)
-    # kapalı döşeme: burnun iç yüzeyinden bölmeye kadar
+    # kapalı döşeme: burnun iç yüzeyinden bölmeye kadar; sürücünün ayağı yere bassın diye yolcu bölümünden yüksektir
+    f0, f = f, max(f, round(ez - SOLE, 3))
+    if f > f0:
+        for s in (-1, 1): M.box((s * 1.1, -(ey + wall_at(sp, s * 1.12)) / 2, (f + f0) / 2), (.03, wall_at(sp, s * 1.12) - ey, f - f0), "cab_dark")
     rim = [nose.point(t, max(f, .3)) for t in (0, .3, .6, .85, 1.05, nose_end(nose))]
     side = [Vector((p.x, p.y, f + .005)) for p in rim] + [Vector((1.12, -wall_at(sp, 1.12) - .02, f + .005))]
     M.quad([*[Vector((-p.x, p.y, p.z)) for p in side[:0:-1]], *side][::-1], "cab_floor")
@@ -299,12 +305,15 @@ def cab(sp, root):
     M.box((0, -(ey + .15), roof - .015), (.5, .16, .02), "ceiling_light")
     # kabin bölmesi: altı dolu, üstü camlı
     left, right = Vector((-1.12, -wall_at(sp, -1.12), 0)), Vector((1.12, -wall_at(sp, 1.12), 0)); top = sp["glass"][1] + .22
-    for z0, z1, mat in ((f, f + 1.05, "cab_dark"), (f + 1.05, top - .12, "glass"), (top - .12, top, "cab_dark")):
+    for z0, z1, mat in ((f0, f0 + 1.05, "cab_dark"), (f0 + 1.05, top - .12, "glass"), (top - .12, top, "cab_dark")):
         p = [left + Vector((0, 0, z0)), right + Vector((0, 0, z0)), right + Vector((0, 0, z1)), left + Vector((0, 0, z1))]
         M.quad(p, mat)
         if mat != "glass": M.quad([q + Vector((0, -.03, 0)) for q in p[::-1]], "inner")
     for k in (0, .5, 1): c = left.lerp(right, k); M.tube(c + Vector((0, 0, f)), c + Vector((0, 0, top)), .022, "metal", 6)
     if not is_classic and not is_mixed: M.box((0, -(ey + .12), ez - .78), (0.5, 0.5, 0.1), "cab_dark"); M.box((0, -(ey + .4), ez - .4), (0.48, 0.1, 0.75), "cab_dark")
+    # kolçak ve üstündeki küçük kumanda kolu
+    a = ez - .52
+    M.box((-.34, -(ey + .1), a - .03), (.09, .44, .05), "black"); M.box((-.34, -(ey + .3), a - .2), (.05, .06, .36), "cab_dark"); M.tube((-.34, -(ey - .15), a - .01), (-.34, -(ey - .16), a + .05), .012, "metal", 8); M.tube((-.34, -(ey - .16), a + .045), (-.34, -(ey - .16), a + .085), .022, "black", 10)
     M.build("desk", root)
     tilt = R(-0.38, 3, "X")
     if is_classic: cab12.screens(root, Mesh, plane, material)

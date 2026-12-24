@@ -3,7 +3,7 @@ import { zonesFor } from './sim/route.js';
 import { buildTrip, stepTrip, strikeTrip, toggleDoors } from './sim/trip.js';
 import { autopilot } from './sim/autopilot.js';
 import { claimedPoints } from './sim/traffic.js';
-import { bodyPoints, roomAhead, roomFor } from './sim/ahead.js';
+import { bodyPoints, isNoseToNose, roomAhead, roomFor } from './sim/ahead.js';
 import { collideTrams } from './sim/collision.js';
 import { massOf } from './sim/physics.js';
 import { nextSignal } from './sim/signals.js';
@@ -17,6 +17,7 @@ const SHOW_TRAM = 150; // metre; öndeki tramvay bundan yakınsa gösterilir
 const MOVING = 0.05; // m/s
 const NEAR = 6; // metre; çarpma bundan yakında denenir
 const HELD = 14; // metre; bu kadar yakınında durulan tramvay bekletir
+const LOCKED = 15; // saniye; burun buruna kalan karşı tramvay bundan sonra hattın ucuna alınır
 const SCHLOSS = 4; // tam turda durağın sırası
 export const terminal = (direction) => (direction === 'back' ? 'Hauptbahnhof' : 'Schloss');
 
@@ -88,6 +89,7 @@ export class Session {
     const from = options.direction === 'back' ? 0 : SCHLOSS;
     oncoming.reset(from);
     this.otherSign = null;
+    this.locked = 0;
     this.look();
     this.sign = terminal(options.direction);
     this.accumulator = 0;
@@ -131,17 +133,29 @@ export class Session {
       if (pilot.toggle) this.doors();
       this.controls = { lever: pilot.lever, emergency: false };
     }
-    this.emit(this.player.step({ ...this.controls, isHeld: this.room < HELD && this.player.trip.motion.v < 0.5 }));
+    this.emit(this.player.step({ ...this.controls, isHeld: this.tramRoom < HELD && this.player.trip.motion.v < 0.5 }));
     const o = this.oncoming;
     const pilot = autopilot(o.trip, this.otherRoom);
     if (pilot.toggle) o.toggleDoors();
     o.step(pilot);
     if (o.trip.over) o.loop();
     if (this.room < NEAR || this.otherRoom < NEAR) { this.collide(this.player, o); this.collide(o, this.player); }
+    this.unlock();
     const otherSign = signOf(o.trip, o.trip.stops[0].name === 'Schloss' ? 'back' : 'out');
     if (otherSign !== this.otherSign) { this.otherSign = otherSign; o.view.setDestination(otherSign); }
     const sign = signOf(this.player.trip, this.options.direction);
     if (sign !== this.sign) { this.sign = sign; this.player.view.setDestination(sign); }
+  }
+
+  // Tramvay geri gidemez: burun buruna çarpışanlardan karşıdaki, oyuncuya uzak uçtan yeniden başlar.
+  unlock() {
+    const [a, b] = [this.player.trip.motion, this.oncoming.trip.motion];
+    this.locked = isNoseToNose(this.tramRoom, this.otherRoom) && this.player.trip.doors === 0 && a.v < MOVING && b.v < MOVING ? this.locked + STEP : 0;
+    if (this.locked < LOCKED) return;
+    this.locked = 0;
+    const me = this.player.path.at(a.s);
+    const far = (k) => { const p = this.oncoming.path.at(this.oncoming.route.stops[k].s); return Math.hypot(p.x - me.x, p.z - me.z); };
+    this.oncoming.reset(far(0) > far(SCHLOSS) ? 0 : SCHLOSS);
   }
 
   // Önündeki boş yer: öteki tramvay ve raydaki kazalı araçlar. Karşı tramvay kesişen rayda oyuncuya yol verir.
@@ -175,10 +189,9 @@ export class Session {
 
   // Arabalara çarpma: dünya adımının bulduğu vuruşlar
   strikeAll(hits) {
-    hits.forEach(({ tram, slow, closing }) => {
+    hits.forEach(({ tram, slow, closing, isFault }) => {
       const runner = [this.player, this.oncoming][tram];
-      const { v } = runner.trip.motion;
-      this.strike(runner, Math.max(0, v - slow), closing, v > MOVING);
+      this.strike(runner, Math.max(0, runner.trip.motion.v - slow), closing, isFault);
     });
   }
 

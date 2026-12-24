@@ -101,16 +101,17 @@ function gapToWrecks(car, wrecks) {
 }
 
 // Öndeki engele kalan boşluk: aynı şeritteki ve birleşen şeritteki araç, kırmızı ışık, dolu kavşak
-function gapAhead(car, index, cars, lane, nodes) {
+function gapAhead(car, index, cars, lane, nodes, wreckGap) {
   const front = car.s + car.half;
   const lead = leadOf(car, index, cars);
-  const gap = Math.min(gapOnLinks(car, index, cars, lane.links ?? []), lead ? lead.s - car.s - car.half - lead.half - SPACE : Infinity);
+  const gap = Math.min(wreckGap, gapOnLinks(car, index, cars, lane.links ?? []), lead ? lead.s - car.s - car.half - lead.half - SPACE : Infinity);
   for (const [stop, exit, k, phase, crosses] of lane.x) {
     if (stop < front - 0.8) continue;
     if (stop - front > LOOK) break;
     const aspect = aspectOf(nodes[k], phase, crosses === 1);
     const canStop = stop - front > (car.v * car.v) / (2 * HARD);
-    const isBlocked = lead && lead.v < 1.5 && lead.s > stop && lead.s - lead.half < exit + 2 * car.half + 1;
+    const isWreckBehind = front + wreckGap + SPACE > stop && front + wreckGap < exit + 2 * car.half + 1;
+    const isBlocked = isWreckBehind || lead && lead.v < 1.5 && lead.s > stop && lead.s - lead.half < exit + 2 * car.half + 1;
     if (aspect === 'red' || aspect === 'ready' || (aspect === 'amber' && canStop) || isBlocked) return Math.min(gap, stop - front);
   }
   return gap;
@@ -143,10 +144,10 @@ export function stepCars(cars, lanes, nodes, dt) {
     // Yolun sonuna varan araç, şeridin başı boşalınca yeniden yola çıkar.
     if (car.isGone) {
       const fresh = locate({ ...car, s: 0, v: 8, isGone: false }, lane);
-      const isFree = !cars.some((o) => !o.isGone && isOverlapping(o, fresh, 11));
+      const isFree = !cars.some((o) => !o.isGone && (o.wreck ? Math.hypot(o.x - fresh.x, o.z - fresh.z) < 16 : isOverlapping(o, fresh, 11)));
       return isFree && !cars.some((o, j) => j < i && o.isGone) ? fresh : car;
     }
-    const gap = Math.min(gapAhead(car, i, cars, lane, nodes), gapToWrecks(car, wrecks));
+    const gap = gapAhead(car, i, cars, lane, nodes, gapToWrecks(car, wrecks));
     const goal = Math.min(car.top, Math.sqrt(Math.max(0, 2 * BRAKE * (gap - 0.4))));
     const v = Math.max(0, car.v + Math.max(-6 * dt, Math.min(1.8 * dt, goal - car.v)));
     const s = car.s + v * dt;

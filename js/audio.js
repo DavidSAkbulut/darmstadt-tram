@@ -147,10 +147,10 @@ export class Audio {
   // Kapanırken önce uyarı çalar, kapılar DOOR_WARNING sonra hareket eder.
   doors(opening) {
     this.cancelDoors();
-    if (opening) { [880, 1100].forEach((f, i) => this.tone(f, i * 0.2, 0.14, 0.05, 'triangle')); this.play('door_open', 0.6, { delay: 0.15 }); return; }
+    if (opening) { [880, 1100].forEach((f, i) => this.tone(f, i * 0.2, 0.14, 0.05, 'triangle')); this.play('door_open', 0.9, { delay: 0.15 }); return; }
     const beeps = Array.from({ length: WARNING.count }, (_, i) => this.tone(WARNING.tone, i * WARNING.gap, 0.13, 0.1, 'triangle'));
-    this.closing = [...beeps, this.play('door_close', 0.6, { delay: DOOR_WARNING })];
-    this.hold(DOOR_WARNING + 1.2);
+    this.closing = [...beeps, this.play('door_close', 0.9, { delay: DOOR_WARNING })];
+    this.hold(DOOR_WARNING + 2.4);
   }
 
   alert() { [0, 0.16].forEach((s) => this.tone(420, s, 0.13, 0.1, 'square')); }

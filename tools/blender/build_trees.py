@@ -1,95 +1,81 @@
-"""İki ıhlamuru hafifletip tek yaprak dokusuyla models/trees.glb'ye yazar.
-blender -b -P tools/blender/build_trees.py -- <trees.glb>
-Kaynak: "Trees (low-Poly, 4k Tris / Tree)", Sereib, CC BY 4.0. Doku: tools/leaf_atlas.py (3 x 2 göz)."""
-import sys
+"""Üretilen ağaçları oyun için hafifletip models/trees.glb'ye, yaprak ve kabuk dokularını textures/ altına yazar.
+blender -b --factory-startup -P tools/blender/build_trees.py -- <ez.json> <ez-tree assets klasörü> <ara çıktı klasörü>
+Kaynak: tools/tree_shapes.mjs (EZ-Tree, MIT). Ara çıktılar leaves.png ve bark.png, webp'ye çevrilir.
+Her tür için yakın (barkN, leavesN), uzak (far…) ve çok uzak (dot…) model; doku gözü sırası: meşe, dişbudak, ıhlamur."""
+import json, sys
 from pathlib import Path
-import bmesh, bpy
+import bpy
+import numpy as np
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
-source = sys.argv[sys.argv.index("--") + 1]
-SPLIT_X, HEIGHT, CLEAR = 7.5, 7.6, 2.5
+source, assets, out = (Path(p) for p in sys.argv[sys.argv.index("--") + 1:][:3])
+HEIGHT, CLEAR, CELL = 9.6, 2.7, 1024  # metre: ağacın boyu, taç altı boşluğu; doku gözü
+SLOTS = {"oak": 0, "ash": 1, "limeA": 2, "limeB": 2}
+# Uzak modeller: kaç karttan biri kalır, kart kaç kat büyür, gövdenin kalan payı
+LEVELS = dict(far=(4, 1.8, .07), dot=(16, 3.2, .012))
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=source)
-parts = sorted((o for o in bpy.context.scene.objects if o.type == "MESH"), key=lambda o: o.name)
 mats = {n: bpy.data.materials.new(n) for n in ("bark", "leaves")}
 
 
-def faces(ob, slot, is_right):
-    """Bir ağacın yüzleri: (dünya köşeleri, uv)."""
-    me, uv = ob.data, ob.data.uv_layers[0].data
-    for p in me.polygons:
-        pts = [ob.matrix_world @ me.vertices[i].co for i in p.vertices]
-        if (sum(q.x for q in pts) / len(pts) > SPLIT_X) != is_right: continue
-        coords = [uv[i].uv.copy() for i in p.loop_indices]
-        if slot is not None: coords = [Vector(((slot % 3 + min(.998, max(.002, c.x))) / 3, (1 - slot // 3 + min(.998, max(.002, c.y))) / 2)) for c in coords]
-        yield pts, coords
+def mesh(name, kind, points, faces, uvs, normals=None):
+    me = bpy.data.meshes.new(name); me.from_pydata(points.tolist(), [], faces.tolist()); me.materials.append(mats[kind])
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", uvs[faces.ravel()].astype(np.float32).ravel())
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    if normals is not None: me.normals_split_custom_set_from_vertices(normals.tolist())
+    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); return ob
+
+
+def thin(ob, ratio):
+    bpy.context.view_layer.objects.active = ob; mod = ob.modifiers.new("less", "DECIMATE"); mod.ratio = ratio; bpy.ops.object.modifier_apply(modifier="less")
+
+
+def arrays(part, scale):
+    p, uv = np.array(part["p"]).reshape(-1, 3) * scale, np.array(part["uv"], np.float64).reshape(-1, 2)
+    return np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1), uv, np.array(part["i"]).reshape(-1, 3)
+
+
+def crown(n, name, cards, uv, slot, middle):
+    """cards: (k, 4, 3). Yaprak yönleri taçtan dışarı bakar; ışık yumuşak dağılır."""
+    points = cards.reshape(-1, 3); quads = np.arange(len(points)).reshape(-1, 4)[:, [0, 1, 2, 3]]
+    out = points - middle; out /= np.linalg.norm(out, axis=1, keepdims=True); out[:, 2] += 1.1; out /= np.linalg.norm(out, axis=1, keepdims=True)  # göğe doğru yatık: arka yüz kararmaz
+    flat = uv.reshape(-1, 2).copy(); flat[:, 0] = (slot + np.clip(flat[:, 0], .004, .996)) / 3
+    return mesh(name, "leaves", points, quads, flat, out)
+
+
+def leaf_atlas():
+    """Üç dalı yan yana koyar; kavak yaprağı yeşile döner, saydam yerlere komşu renk yayılır."""
+    sheet = np.zeros((CELL, CELL * 3, 4), np.float32)
+    for k, name in enumerate(("oak", "ash", "aspen")):
+        image = bpy.data.images.load(str(assets / f"leaves/{name}_color.png")); image.alpha_mode = "CHANNEL_PACKED"; image.scale(CELL, CELL)
+        px = np.empty(CELL * CELL * 4, np.float32); image.pixels.foreach_get(px); px = px.reshape(CELL, CELL, 4)
+        if name == "aspen":
+            light = px[..., :3] @ np.array([.45, .5, .05], np.float32)
+            px[..., :3] = light[..., None] * np.array([.56, .78, .27], np.float32)
+        solid = px[..., 3] > .5; px[~solid, :3] = px[solid, :3].mean(0); sheet[:, k * CELL:(k + 1) * CELL] = px
+    save("leaves", sheet)
+
+
+def save(name, px):
+    h, w = px.shape[:2]; image = bpy.data.images.new(name, w, h, alpha=True); image.alpha_mode = "CHANNEL_PACKED"
+    image.pixels.foreach_set(px.ravel()); image.filepath_raw = str(out / f"{name}.png"); image.file_format = "PNG"; image.save()
 
 
 made = []
-for n, is_right in enumerate((False, True)):
-    bark = list(faces(parts[0], None, is_right)); leaves = [f for k, o in enumerate(parts[1:]) for f in faces(o, k, is_right)]
-    low = min(p.z for f, _ in bark for p in f)
-    foot = [p for f, _ in bark for p in f if p.z < low + .4]; c = sum(foot, Vector()) / len(foot)
-    top = max(p.z for f, _ in leaves for p in f); size = HEIGHT / (top - low)
-    crown = Vector((0, 0, HEIGHT * .58))
-    leaves = [(f, q) for f, q in leaves if (min(p.z for p in f) - low) * size > CLEAR]
-    for kind, data in (("bark", bark), ("leaves", leaves)):
-        verts, polys, uvs = [], [], []
-        for pts, coords in data:
-            polys.append(tuple(range(len(verts), len(verts) + len(pts)))); uvs += coords
-            verts += [((p.x - c.x) * size, (p.y - c.y) * size, (p.z - low) * size) for p in pts]
-        me = bpy.data.meshes.new(f"{kind}{n}"); me.from_pydata(verts, [], polys); me.materials.append(mats[kind])
-        layer = me.uv_layers.new(name="UVMap")
-        for i, q in enumerate(uvs): layer.data[i].uv = q
-        if kind == "bark":
-            bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.002); bm.to_mesh(me); bm.free()
-            for p in me.polygons: p.use_smooth = True
-        else:
-            for p in me.polygons: p.use_smooth = True
-            # Yaprak yönleri taçtan dışarı bakar; ışık yumuşak dağılır
-            me.normals_split_custom_set_from_vertices([(Vector(v) - crown).normalized() for v in verts])
-        ob = bpy.data.objects.new(f"{kind}{n}", me); bpy.context.collection.objects.link(ob); made.append(ob)
-        print("AGAC", kind, n, len(polys), "yüz", [round(max(v[a] for v in verts) - min(v[a] for v in verts), 1) for a in range(3)])
-
-
-def islands(me):
-    """Birbirine bağlı yaprak kartları."""
-    root = list(range(len(me.vertices)))
-    def find(i):
-        while root[i] != i: root[i] = root[root[i]]; i = root[i]
-        return i
-    where = {}
-    for v in me.vertices:
-        k = tuple(round(c, 3) for c in v.co); j = where.setdefault(k, v.index); root[find(v.index)] = find(j)
-    for p in me.polygons:
-        for v in p.vertices: root[find(v)] = find(p.vertices[0])
-    out = {}
-    for p in me.polygons: out.setdefault(find(p.vertices[0]), []).append(p)
-    return list(out.values())
-
-
-# Uzaktaki ağaç: kartların üçte biri büyütülür, gövde seyreltilir
-for n in (0, 1):
-    leaves, bark = (next(o for o in made if o.name == f"{k}{n}") for k in ("leaves", "bark"))
-    cards = islands(leaves.data); verts, polys, uvs, normals = [], [], [], []
-    for card in cards[::3]:
-        ids = {i for p in card for i in p.vertices}; c = sum((leaves.data.vertices[i].co for i in ids), Vector()) / len(ids)
-        for p in card:
-            polys.append(tuple(range(len(verts), len(verts) + len(p.vertices))))
-            for li, vi in zip(p.loop_indices, p.vertices):
-                v = c + (leaves.data.vertices[vi].co - c) * 1.55
-                verts.append(v); uvs.append(leaves.data.uv_layers[0].data[li].uv.copy()); normals.append((v - Vector((0, 0, HEIGHT * .58))).normalized())
-    me = bpy.data.meshes.new(f"farleaves{n}"); me.from_pydata(verts, [], polys); me.materials.append(mats["leaves"]); layer = me.uv_layers.new(name="UVMap")
-    for i, q in enumerate(uvs): layer.data[i].uv = q
-    for p in me.polygons: p.use_smooth = True
-    me.normals_split_custom_set_from_vertices(normals)
-    ob = bpy.data.objects.new(f"farleaves{n}", me); bpy.context.collection.objects.link(ob); made.append(ob)
-    thin = bpy.data.objects.new(f"farbark{n}", bark.data.copy()); bpy.context.collection.objects.link(thin)
-    m = thin.modifiers.new("d", "DECIMATE"); m.ratio = .16; made.append(thin)
-    print("UZAK", n, len(cards), "kart", len(polys), "yüz")
-bpy.ops.object.select_all(action="DESELECT")
+for n, tree in enumerate(json.loads(source.read_text())):
+    scale = HEIGHT / tree["h"]; slot = SLOTS[tree["name"]]
+    p, uv, faces = arrays(tree["branches"], scale); near = mesh(f"bark{n}", "bark", p, faces, uv); thin(near, .42)
+    trunks = [mesh(f"{name}bark{n}", "bark", p, faces, uv) for name in LEVELS]
+    for trunk, (_, _, ratio) in zip(trunks, LEVELS.values()): thin(trunk, ratio)
+    p, uv, _ = arrays(tree["leaves"], scale); cards, uv = p.reshape(-1, 4, 3), uv.reshape(-1, 4, 2)
+    keep = cards[..., 2].min(1) > CLEAR; cards, uv = cards[keep], uv[keep]
+    middle = np.array([0, 0, HEIGHT * .5])
+    made += [near, *trunks, crown(n, f"leaves{n}", cards, uv, slot, middle)]
+    for name, (step, grow, _) in LEVELS.items():
+        some = cards[::step]; c = some.mean(1, keepdims=True); made.append(crown(n, f"{name}leaves{n}", c + (some - c) * grow, uv[::step], slot, middle))
+    print("AGAC", tree["name"], [len(o.data.polygons) for o in made[-6:]], "taç", [round(float(np.ptp(cards[..., a])), 1) for a in range(3)])
+leaf_atlas()
 for o in made: o.select_set(True)
-out = ROOT / "models/trees.glb"
-bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB", use_selection=True, export_yup=True, export_animations=False, export_apply=True)
-print("YAZILDI", out.stat().st_size // 1024, "KB")
+path = ROOT / "models/trees.glb"
+bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True, export_yup=True, export_animations=False, export_tangents=False)
+print("YAZILDI", path.stat().st_size // 1024, "KB")

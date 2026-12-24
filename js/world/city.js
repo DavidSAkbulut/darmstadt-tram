@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Batch, flatPolygon, hash, signedArea } from './geo.js';
 
-// Cephe türleri: 0 sıvalı konut, 1 şerit pencereli ofis, 2 cam cephe, 3 taş çerçeveli tarihi, 4 penceresiz, 5 otopark
+// Cephe türleri: 0 sıvalı konut, 1 şerit pencereli ofis, 2 cam cephe, 3 taş çerçeveli tarihi, 4 penceresiz, 5 otopark, 6 kule
 const STYLE = { office: 1, commercial: 1, hotel: 1, university: 1, hospital: 1, retail: 2, government: 3, church: 3, castle: 3, train_station: 3, public: 3, industrial: 4, garage: 4, garages: 4, shed: 4, service: 4, substation: 4, roof: 4, carport: 4, bridge: 4, parking: 5 };
 const PLASTER = [0xcfc6b2, 0xd8d2c4, 0xc9b99a, 0xbfb8ab, 0xd6c3a4, 0xc4a98a, 0xb9bdb9, 0xcdbfb4, 0xd9cfae, 0xa9b0ad];
 const OFFICE = [0x9ea3a3, 0xb4b2ab, 0x8d9496, 0xc3beb4, 0xa79c8e];
@@ -108,13 +108,13 @@ const FACADE_MAIN = /* glsl */`
   float dirt = gr.r*0.28*smoothstep(0.0,H,v+1.0) + (0.55-gr2.g)*0.5 + smoothstep(1.6,0.0,v)*0.32*(0.5+gr.g) + gr.b*0.22;
   diffuseColor.rgb *= clamp(1.0-dirt, 0.35, 1.15);
   float gh = vInfo.w>0.5 ? 4.2 : (st==3.0 ? 4.4 : 3.5), fh = st==3.0 ? 4.0 : 3.2; bool low = vInfo.z < 1.0;
-  float bay = st==1.0 ? 2.4 : st==2.0 ? 1.7 : st==3.0 ? 3.1 : st==5.0 ? 5.0 : 2.75;
+  float bay = st==1.0 ? 2.4 : st==2.0 ? 1.7 : st==3.0 ? 3.1 : st==5.0 ? 5.0 : st==6.0 ? 2.3 : 2.75;
   float n = max(1.0, floor((L-0.6)/bay)); float bw = max((L-0.6)/n, 0.05); // kısa köşede sıfıra bölme tüm kareyi karartır
   float x = (u-0.3)/bw; float cx = fract(x);
   bool ground = low && v < gh; float yy = ground ? v/gh : (v-(low?gh:0.0))/fh; float cy = fract(yy); float fl = ground ? -1.0 : floor(yy);
   float wx = fwidth(x), wy = fwidth(yy); float top = (low?gh:0.0)+(fl+1.0)*fh;
   float ok = (L > 1.5 && (ground || top < H+0.35) && x > 0.0 && x < n) ? 1.0 : 0.0;
-  vec4 r = st==1.0 ? vec4(0.05,0.95,0.3,0.86) : st==2.0 ? vec4(0.03,0.97,0.05,0.95) : st==3.0 ? vec4(0.29,0.71,0.2,0.8) : st==5.0 ? vec4(0.03,0.97,0.38,0.92) : vec4(0.27,0.73,0.28,0.82);
+  vec4 r = st==1.0 ? vec4(0.05,0.95,0.3,0.86) : st==2.0 ? vec4(0.03,0.97,0.05,0.95) : st==3.0 ? vec4(0.29,0.71,0.2,0.8) : st==5.0 ? vec4(0.03,0.97,0.38,0.92) : st==6.0 ? vec4(0.13,0.87,0.22,0.84) : vec4(0.27,0.73,0.28,0.82);
   if(ground) r = vInfo.w>0.5 ? vec4(0.04,0.96,0.1,0.8) : st==3.0 ? vec4(0.28,0.72,0.24,0.78) : vec4(0.27,0.73,0.32,0.78);
   if(st==4.0) ok = 0.0;
   float g = slot(cx,r.x,r.y,wx)*slot(cy,r.z,r.w,wy)*ok; float avg = (r.y-r.x)*(r.w-r.z)*ok; float far = smoothstep(0.25,0.7,max(wx,wy)); g = mix(g,avg,far);
@@ -175,10 +175,10 @@ export function buildCity(map, textures) {
     const seed = hash(i + 1);
     const [x, z] = source.r[0][0];
     const isCentral = Math.hypot(x - cx, z - cz) < 420;
-    const style = source.mat === 'glass' ? 2 : STYLE[source.t] ?? (source.h < 4.6 ? 4 : 0);
+    const style = source.look?.s ?? (source.mat === 'glass' ? 2 : STYLE[source.t] ?? (source.h < 4.6 ? 4 : 0));
     const b = { ...source, shop: source.h > 7 && (style === 2 || (style < 2 && isCentral && seed < 0.72) || (style === 1 && seed < 0.3)) };
     const palette = style === 1 || style === 5 ? OFFICE : PLASTER;
-    const rgb = color(b.c, palette[Math.floor(seed * palette.length)]).multiplyScalar(0.86).toArray();
+    const rgb = source.look ? new THREE.Color(source.look.c).multiplyScalar(0.92).toArray() : color(b.c, palette[Math.floor(seed * palette.length)]).multiplyScalar(0.86).toArray();
     const isPitched = b.rs && b.rs !== 'flat' && b.r.length === 1;
     const isDome = isPitched && ['dome', 'round', 'onion'].includes(b.rs);
     const canPitch = isDome || (isPitched && convexity(b.r[0]) > 0.72);

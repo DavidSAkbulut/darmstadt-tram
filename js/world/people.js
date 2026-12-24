@@ -8,21 +8,22 @@ import { PLATFORM_Y } from './track.js';
 const UP = new THREE.Vector3(0, 1, 0);
 const LOOKS = 8;
 const STANDING = 6;
-const FRAMES = 6;
-const CYCLE = 1.45; // bir tam yürüyüş döngüsünde alınan yol, metre
-const SEAT_TOP = 0.46;
-const DRIVER = 1; // sürücü: açık mavi gömlekli kişi
+const FRAMES = 8;
+const CYCLES = [1.6, 1.5]; // bir tam yürüyüş döngüsünde alınan yol, metre: kadın, erkek (sırayla dizili)
+const SEAT_TOP = 0.44;
+const SITTERS = [0, 2, 3, 4, 5, 6, 7]; // açık mavi gömlekli kişi sürücüdür, yolcu olarak oturmaz
 const HAIR = 0.45; // saç tellerinin saydamlık eşiği
-const DRIVER_SEAT = [0.73, 0.16]; // koltuk, göz noktasının bu kadar altında ve arkasında
+const DRIVER_SEAT = [0.75, 0.21]; // koltuk, göz noktasının bu kadar altında ve arkasında
 const LIMIT = Object.freeze({ walk: 60, sit: 44, stand: 30 });
 const TINTS = [0xffffff, 0xd9dde6, 0xe6d8cc, 0xc9d2c6, 0xf1e4e4, 0xb9bfcc];
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 // Aynı kişinin bütün kopyalarını tek çizimde tutan havuz
 class Pool {
-  constructor(source, material, limit, group, shadow) {
+  constructor(source, material, limit, group, shadow, cycle = 1) {
     this.mesh = instanced(source.geometry, material, limit, group, shadow);
     this.limit = limit;
+    this.cycle = cycle;
     this.used = 0;
     this.hasMorph = Boolean(source.geometry.morphAttributes.position);
     if (this.hasMorph) { this.pose = { morphTargetInfluences: new Array(FRAMES).fill(0) }; this.mesh.setMorphAt(0, this.pose); }
@@ -35,7 +36,7 @@ class Pool {
     this.mesh.setColorAt(this.used, tint);
     if (this.hasMorph) {
       const w = this.pose.morphTargetInfluences.fill(0);
-      if (gait !== null) { const f = ((gait / CYCLE) % 1) * FRAMES; const k = Math.floor(f); w[k % FRAMES] = 1 - (f - k); w[(k + 1) % FRAMES] = f - k; }
+      if (gait !== null) { const f = ((gait / this.cycle) % 1) * FRAMES; const k = Math.floor(f); w[k % FRAMES] = 1 - (f - k); w[(k + 1) % FRAMES] = f - k; }
       this.mesh.setMorphAt(this.used, this.pose);
     }
     this.used++;
@@ -70,7 +71,7 @@ export class People {
     this.reach = 170;
     this.walked = 0;
     this.isOnDeck = deckTest(map.platforms);
-    this.walkers = map.walkers.map((w, i) => ({ w, speed: 1 + hash(i) * 0.6, phase: hash(i * 7) * 200, len: Math.hypot(w[2] - w[0], w[3] - w[1]) }));
+    this.walkers = map.walkers.map((w, i) => ({ w, speed: 1.15 + hash(i) * 0.4, phase: hash(i * 7) * 200, len: Math.hypot(w[2] - w[0], w[3] - w[1]) }));
     const people = models.people.meshes;
     const skin = models.people.maps.people;
     const cloth = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.8, alphaTest: HAIR, side: THREE.DoubleSide });
@@ -79,11 +80,11 @@ export class People {
     const range = (n) => Array.from({ length: n }, (_, i) => i);
     range(STANDING).forEach((i) => models.waiting.meshes[`waiting${i}`].geometry.rotateY(Math.PI));
     this.pools = {
-      walk: range(LOOKS).map((i) => new Pool(people[`person${i}`], cloth, LIMIT.walk, this.group, true)),
-      sit: range(LOOKS).map((i) => new Pool(people[`sit${i}`], this.inside, LIMIT.sit, this.group, false)),
+      walk: range(LOOKS).map((i) => new Pool(people[`person${i}`], cloth, LIMIT.walk, this.group, true, CYCLES[i % 2])),
+      sit: SITTERS.map((i) => new Pool(people[`sit${i}`], this.inside, LIMIT.sit, this.group, false)),
       stand: range(STANDING).map((i) => new Pool(models.waiting.meshes[`waiting${i}`], scan, LIMIT.stand, this.group, true)),
     };
-    this.driver = new Pool(people[`sit${DRIVER}`], this.inside, 4, this.group, false);
+    this.driver = new Pool(people.driver, this.inside, 4, this.group, false);
     this.tints = TINTS.map((c) => new THREE.Color(c));
     this.bystanders = map.routes.round.stops.flatMap((stop, k) => this.waitersFor(stop, k, paths.round));
     this.places = new Map();
@@ -184,7 +185,7 @@ export class People {
       const [c, s, z] = [Math.cos(node.rotation.y), Math.sin(node.rotation.y), y - mid];
       this.put(kind, look, node.position.x + c * x + s * z, layout.floor + height, node.position.z - s * x + c * z, node.rotation.y + turn, 0.95, null, i);
     };
-    seats.slice(0, Math.max(0, count - upright)).forEach((seat, i) => place(seat, SEAT_TOP, 'sit', (i * 5 + 3) % LOOKS, (hash(i * 9) - 0.5) * 0.25, i));
+    seats.slice(0, Math.max(0, count - upright)).forEach((seat, i) => place(seat, SEAT_TOP, 'sit', (i * 5 + 3) % SITTERS.length, (hash(i * 9) - 0.5) * 0.25, i));
     standing.slice(0, upright).forEach((spot, i) => place(spot, 0, 'stand', (i * 5 + 1) % STANDING, hash(i * 4) * 6.28, 0));
   }
 }
