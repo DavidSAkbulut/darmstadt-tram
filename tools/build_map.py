@@ -410,12 +410,20 @@ for k, r in routes.items():
 ends = []
 for r in routes.values():
     whole = LineString(r["pts"]); ends += [(st, whole.interpolate(st["b"]), whole.interpolate(st["b"] - 3)) for st in r["stops"] if "b" in st]
+def lone_stop(ls):
+    """Hiçbir hattın geçmediği parçanın sağındaki peron (Luisenplatz'ın iki virajı); adını en yakın duraktan alır"""
+    best = []
+    for q in (q for p in plats for q in polys(p.intersection(ls.buffer(6)))):
+        at = [ls.project(Point(c)) for c in q.exterior.coords]; a, b = min(at), max(at); m, n = ls.interpolate((a + b) / 2), ls.interpolate((a + b) / 2 + 1); c = q.centroid
+        name, far = min(((st["name"], c.distance(o)) for st, o, _ in ends), key=lambda x: x[1])
+        if b - a >= 18 and far < 90 and (n.x - m.x) * (c.y - m.y) - (n.y - m.y) * (c.x - m.x) > 0: best.append((b - a, dict(name=name, a=round(a, 1), b=round(b, 1), side="R")))
+    return [max(best, key=lambda x: x[0])[1]] if best else []
 for e in free:
     ls = LineString(e["p"]); found = []
     for st, q, before in ends:
         b = ls.project(q)
         if ls.distance(q) < 1 and b > 3 and ls.project(before) < b and all(abs(b - x["b"]) > 25 for x in found): found.append(dict(name=st["name"], a=round(b - st["b"] + st["a"], 1), b=round(b, 1), side=st["side"]))
-    e |= dict(stops=sorted(found, key=lambda x: x["b"]), x=crossings_of(ls)); e["p"] = [[round(a, 2), round(b, 2)] for a, b in e["p"]]
+    e |= dict(stops=sorted(found or lone_stop(ls), key=lambda x: x["b"]), x=crossings_of(ls)); e["p"] = [[round(a, 2), round(b, 2)] for a, b in e["p"]]
     print("serbest", free.index(e), round(ls.length), e["next"], e["stops"], e["x"])
 track_lines = [[[round(a, 2), round(b, 2)] for a, b in t] for t in track_all]
 heavy = [[[round(a, 1), round(b, 1)] for a, b in line(w)] for w in ways.values() if tag(w, "railway") == "rail" and not under(w) and LineString(line(w)).intersects(zone)]

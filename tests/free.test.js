@@ -25,15 +25,17 @@ test('Ağ haritanın içinde kalır', () => {
   net.forEach((e) => e.p.filter((_, i) => i % 8 === 0).forEach((q) => assert.ok(far(q) < 60, `${q}`)));
 });
 
-test('Luisenplatz’tan Schloss’a uğramadan Willy-Brandt-Platz’a dönülür', () => {
+test('Luisenplatz’ta durup Schloss’a uğramadan Willy-Brandt-Platz’a dönülür', () => {
   const list = [START.edge, 0];
   const plan = buildPlan(net, [...list, 10]);
   const s = plan.ends[1] - 60;
   const ahead = switchAhead(net, plan, s);
-  assert.deepEqual(ahead.options.map((o) => o.to), ['Willy-Brandt-Platz', 'Luisenplatz']);
+  assert.deepEqual(ahead.options.map((o) => o.to), ['Willy-Brandt-Platz', 'Schloss']);
   const other = ahead.options.find((o) => o.side !== ahead.side);
   const turned = choose(net, plan, s, other.side);
-  assert.equal(turned.stops.find((x) => x.b > s).name, 'Willy-Brandt-Platz');
+  assert.deepEqual(turned.stops.filter((x) => x.b > s).slice(0, 2).map((x) => x.name), ['Luisenplatz', 'Willy-Brandt-Platz']);
+  const west = buildPlan(net, [12, 11]);
+  assert.equal(west.stops[0].name, 'Luisenplatz', 'ters yönde de durulur');
   assert.equal(choose(net, plan, s, ahead.side), plan, 'seçili yön planı değiştirmez');
 });
 

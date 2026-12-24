@@ -1,6 +1,6 @@
 // tools/stamp.mjs üretir; elle değiştirilmez.
 const VERSIONS = Object.freeze({
-  'data/map.json': '90c57a22',
+  'data/map.json': '0f8f3a1a',
   'models/ST12.glb': 'cb718da2',
   'models/ST13.glb': '3fef98a3',
   'models/ST14.glb': '3914143f',

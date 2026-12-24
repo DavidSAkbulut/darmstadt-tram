@@ -1,4 +1,5 @@
 import { WHOLE_ROUTES } from '../sim/lines.js';
+import { Path } from '../sim/path.js';
 import * as THREE from 'three';
 import { FONT, textTexture } from './text.js';
 import { Parts } from './parts.js';
@@ -139,11 +140,12 @@ export const place = (object, path, s, off, y = 0) => {
 
 // Aynı perona gelen hatlar tek durakta toplanır; tur, kalkış peronunda bittiği için o da bir kez kurulur.
 function platformsOf(map, paths) {
+  const lone = map.free.flatMap((e) => { const path = new Path(e.p); return e.stops.map((x) => ({ ...x, path, at: path.at((x.a + x.b) / 2) })); }); // yalnız Sonderfahrt'ın durduğu peronlar
   const all = WHOLE_ROUTES.flatMap((key) => map.routes[key].stops.filter((s) => s.a !== undefined).map((s) => ({ ...s, path: paths[key], line: map.routes[key].line, at: paths[key].at((s.a + s.b) / 2) })));
-  return all.reduce((list, s) => {
+  return [...all, ...lone].reduce((list, s) => {
     const k = list.findIndex((o) => o.name === s.name && Math.hypot(o.at.x - s.at.x, o.at.z - s.at.z) < SAME && o.at.dx * s.at.dx + o.at.dz * s.at.dz > 0);
-    if (k < 0) return [...list, { ...s, lines: [s.line] }];
-    return list.map((o, i) => (i === k ? { ...o, lines: [...new Set([...o.lines, s.line])].sort((a, b) => a - b) } : o));
+    if (k < 0) return [...list, { ...s, lines: s.line ? [s.line] : [] }];
+    return list.map((o, i) => (i === k ? { ...o, lines: [...new Set([...o.lines, ...(s.line ? [s.line] : [])])].sort((a, b) => a - b) } : o));
   }, []);
 }
 

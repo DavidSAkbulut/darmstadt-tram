@@ -45,10 +45,18 @@ export function choicesAfter(net, edge) {
 
 const pick = (choices, side) => (choices.find((c) => c.side === side) ?? choices.find((c) => c.side === 'straight')).edge;
 
-// Bir yön seçilince ilk gelinecek durak
+// Bir yön seçilince sırayla gelinecek duraklar
 function leadsTo(net, edge) {
-  for (let e = edge, k = 0; k < 8; k++, e = pick(choicesAfter(net, e), 'straight')) if (net[e].stops.length) return net[e].stops[0].name;
-  return '';
+  const names = [];
+  for (let e = edge, k = 0; k < 8; k++, e = pick(choicesAfter(net, e), 'straight')) names.push(...net[e].stops.map((x) => x.name));
+  return names;
+}
+
+// Yönler, adları ayrılan ilk durakla anılır: Luisenplatz iki yönde de varsa sonraki durak yazılır
+function nameSides(net, choices) {
+  const ways = choices.map((c) => leadsTo(net, c.edge));
+  const depth = ways[0].findIndex((_, k) => new Set(ways.map((w) => w[k])).size === ways.length);
+  return choices.map((c, i) => ({ ...c, to: ways[i][Math.max(0, depth)] ?? '' }));
 }
 
 // Parça listesinden yol, duraklar, sinyaller ve hız sınırları
@@ -76,7 +84,7 @@ export const startPlan = (net) => grow(net, [START.edge], net[START.edge].stops[
 export function switchAhead(net, plan, s) {
   const index = plan.list.findIndex((e, i) => net[e].next.length > 1 && plan.ends[i] > s + LOCKED && i < plan.list.length - 1);
   if (index < 0) return null;
-  const options = choicesAfter(net, plan.list[index]).map((o) => ({ ...o, to: leadsTo(net, o.edge) }));
+  const options = nameSides(net, choicesAfter(net, plan.list[index]));
   return { index, distance: plan.ends[index] - s, options, side: options.find((o) => o.edge === plan.list[index + 1]).side };
 }
 
