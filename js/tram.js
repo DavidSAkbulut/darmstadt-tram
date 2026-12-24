@@ -4,6 +4,7 @@ import { FONT, textTexture } from './world/text.js';
 import { worn } from './world/worn.js';
 import { upholstery } from './world/seats.js';
 import { Windscreen } from './world/windscreen.js';
+import { asset } from './assets.js';
 import { VEHICLES } from './sim/vehicles.js';
 
 const loader = new GLTFLoader();
@@ -11,8 +12,8 @@ const cache = new Map();
 let layouts = null;
 
 export async function loadTram(id) {
-  layouts ??= await fetch('models/trams.json').then((r) => { if (!r.ok) throw new Error('models/trams.json yüklenemedi'); return r.json(); });
-  if (!cache.has(id)) cache.set(id, loader.loadAsync(`models/${id}.glb`).catch((error) => { cache.delete(id); throw error; }));
+  layouts ??= await fetch(asset('models/trams.json')).then((r) => { if (!r.ok) throw new Error('models/trams.json yüklenemedi'); return r.json(); });
+  if (!cache.has(id)) cache.set(id, loader.loadAsync(asset(`models/${id}.glb`)).catch((error) => { cache.delete(id); throw error; }));
   return { scene: (await cache.get(id)).scene, layout: layouts[id] };
 }
 
@@ -43,7 +44,7 @@ function paint(source, uniforms) {
 
 function convert(source, uniforms, textures, id) {
   const { name } = source;
-  if (WOODEN.has(name)) return upholstery(source, id === 'ST15' || Boolean(VEHICLES[id].isHistoric));
+  if (WOODEN.has(name)) return upholstery(source, id === 'ST15' || id === 'W57');
   if (PAINT.has(name)) return paint(source, uniforms);
   if (name === 'glass') return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.04, transparent: true, opacity: 0.56, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
   if (FRONT_GLASS.includes(name)) return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.03, transparent: true, opacity: 0.36, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
@@ -84,13 +85,6 @@ export class TramView {
     const cabin = this.modules[Math.min(2, this.modules.length - 1)];
     this.seat.position.set(layout.sitX ?? 0.5, layout.floor + 1.3, -(cabin.rear - cabin.front) / 2 + (layout.sit ?? 2.6));
     cabin.node.add(this.seat);
-    this.spot = new THREE.SpotLight(0xfff0d6, 0, 75, 0.42, 0.75, 1.3);
-    this.spot.position.set(0, 1.3, -this.modules[0].mid - 0.4);
-    this.spot.target.position.set(0, 0.1, -this.modules[0].mid - 20);
-    this.modules[0].node.add(this.spot, this.spot.target);
-    this.cabLight = new THREE.PointLight(0xffe3bd, 0, 3.4, 1.4);
-    this.cabLight.position.set(0.35, layout.eye[1] + 0.32, this.eye.position.z + 0.15);
-    this.modules[0].node.add(this.cabLight);
     this.beam = this.makeBeam();
     this.windscreen = new Windscreen(this.group, this.modules[0].node);
     this.setDestination(destination);
@@ -98,6 +92,13 @@ export class TramView {
     this.lamps = 0;
     this.inCab = false;
     this.headOn = false;
+  }
+
+  // Gerçek ışıkları yalnız oyuncunun tramvayı taşır (js/world/tramlights.js)
+  carry(lights) {
+    const [front, eye] = [-this.modules[0].mid, this.eye.position];
+    this.lights = lights;
+    lights.attach(this, this.modules[0].node, [0, 1.3, front - 0.4], [0, 0.1, front - 20], [0.35, eye.y + 0.32, eye.z + 0.15]);
   }
 
   // Yansımada ön gövde gizlenir; ışıklar açık kalır ki ışık sayısı kare içinde değişmesin
@@ -245,18 +246,21 @@ export class TramView {
     this.lever.rotation[isCranked ? 'y' : 'x'] = -value * (isCranked ? 1.7 : 0.5);
   }
 
-  // Dışarıdan bakınca yola vuran ışık kameraya yansıyıp patlar; bu yüzden orada ve karşı tramvayda kısılır. Beyaz kar da ışığı geri verir.
-  aimLight() { this.spot.intensity = this.headOn ? this.lamps * (this.inCab ? ROAD_LIGHT.cab : ROAD_LIGHT.outside) * (1 - this.uniforms.uSnow.value * ROAD_LIGHT.snowDim) : 0; }
+  get isLit() { return this.lights?.owner === this; }
+
+  // Dışarıdan bakınca yola vuran ışık kameraya yansıyıp patlar; bu yüzden orada kısılır. Beyaz kar da ışığı geri verir.
+  aimLight() { if (this.isLit) this.lights.spot.intensity = this.headOn ? this.lamps * (this.inCab ? ROAD_LIGHT.cab : ROAD_LIGHT.outside) * (1 - this.uniforms.uSnow.value * ROAD_LIGHT.snowDim) : 0; }
 
   setCabView(on) {
     this.inCab = on;
     this.aimLight();
     FRONT_GLASS.forEach((n) => { if (this.materials[n]) this.materials[n].opacity = on ? 0.05 : 0.36; });
     this.beam.scale.setScalar(on ? 0.001 : 1);
-    this.cabLight.intensity = on ? 0.5 + this.lamps * 0.35 : 0;
+    if (this.isLit) this.lights.cab.intensity = on ? 0.5 + this.lamps * 0.35 : 0;
   }
 
   dispose() {
+    this.lights?.release(this);
     this.group.removeFromParent();
     this.windscreen.dispose();
     this.beam.geometry.dispose();

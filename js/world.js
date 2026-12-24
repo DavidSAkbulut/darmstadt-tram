@@ -7,6 +7,8 @@ import { buildTrack } from './world/track.js';
 import { buildProps } from './world/props.js';
 import { People } from './world/people.js';
 import { Traffic } from './world/traffic.js';
+import { TramLights } from './world/tramlights.js';
+import { asset } from './assets.js';
 import { buildLandmarks } from './world/landmarks.js';
 import { buildTunnel } from './world/tunnel.js';
 import { buildWreck } from './world/wreck.js';
@@ -18,7 +20,7 @@ const TEXTURES = { asphalt: true, asphalt_n: false, paving: true, paving_n: fals
 export async function loadTextures(renderer) {
   const loader = new THREE.TextureLoader();
   const entries = await Promise.all(Object.entries(TEXTURES).map(async ([name, isColor]) => {
-    const t = await loader.loadAsync(`textures/${name}.webp`);
+    const t = await loader.loadAsync(asset(`textures/${name}.webp`));
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -31,6 +33,7 @@ export class World {
   constructor(map, textures, models, renderer) {
     this.renderer = renderer;
     this.scene = new THREE.Scene();
+    this.tramLights = new TramLights(this.scene);
     this.map = map;
     this.textures = textures;
     this.paths = Object.fromEntries(Object.entries(map.routes).map(([k, r]) => [k, new Path(r.pts)]));

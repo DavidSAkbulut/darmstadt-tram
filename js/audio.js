@@ -1,3 +1,4 @@
+import { asset } from './assets.js';
 import { DOOR_WARNING } from './sim/trip.js';
 
 // Motor, yağmur ve sinyal sesleri WebAudio ile üretilir; zil, kapı, fren, viraj ve araç içi sesi ile anonslar kayıttır.
@@ -18,7 +19,7 @@ export const nextStop = (name, isLast) => (isLast
   ? { clip: `last_${name.toLowerCase()}`, text: `Nächste Haltestelle: ${name}. Endstation. Bitte alle aussteigen.` }
   : { clip: VOICE_OF[name], text: `Nächste Haltestelle: ${name}.` });
 
-const MOTOR = { ST12: [38, 9.5, 'sawtooth'], ST13: [52, 12, 'triangle'], ST14: [58, 13, 'triangle'], ST15: [70, 15, 'sine'], W57: [31, 8, 'sawtooth'], W57B: [31, 8, 'sawtooth'] };
+const MOTOR = { ST12: [38, 9.5, 'sawtooth'], ST13: [52, 12, 'triangle'], ST14: [58, 13, 'triangle'], ST15: [70, 15, 'sine'], W57: [31, 8, 'sawtooth'], ST7: [36, 9, 'sawtooth'] };
 
 export class Audio {
   constructor() { this.ctx = null; this.muted = false; this.clips = {}; this.pending = {}; this.turn = 0; this.braked = 0; this.passed = -99; this.arrived = -99; this.quiet = 0; this.loops = {}; this.closing = []; }
@@ -52,7 +53,7 @@ export class Audio {
 
   // Kayıtlar arka planda gelir; inemeyen kayıt sonraki seferde yeniden denenir.
   load() {
-    const files = [...SAMPLES.map((n) => [n, `sounds/${n}.mp3`]), ...VOICES.map((n) => [n, `sounds/voice/${n}.mp3`])];
+    const files = [...SAMPLES.map((n) => [n, asset(`sounds/${n}.mp3`)]), ...VOICES.map((n) => [n, asset(`sounds/voice/${n}.mp3`)])];
     files.filter(([name]) => !this.clips[name] && !this.pending[name]).forEach(([name, url]) => {
       this.pending[name] = this.fetchClip(name, url).catch((error) => console.warn('Ses kaydı yüklenemedi:', error)).finally(() => { delete this.pending[name]; });
     });

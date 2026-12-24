@@ -1,5 +1,5 @@
 """blender -b -P tools/blender/build_w57.py -- [--render KLASÖR]
-Darmstadt'ın 1925 yapımı Triebwagen 57'si, römorkuyla: models/W57.glb. İki römorklu sürüm build_w57b.py'dedir. Fotoğraflardan kuruldu; ölçüler tahmindir.
+Darmstadt'ın 1925 yapımı Triebwagen 57'si, römorkuyla: models/W57.glb. Fotoğraflardan kuruldu; ölçüler tahmindir.
 Eksenler build_trams.py'deki gibidir: x sağ, y ileri (araçta geriye uzaklık = -y), z yukarı."""
 import math, sys
 from pathlib import Path

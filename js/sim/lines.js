@@ -17,11 +17,35 @@ export const lapKey = (line) => (line === '2' ? 'round' : `${line}lap`);
 export const isThrough = (key) => THROUGH.includes(key);
 export const terminalOf = (key, line) => LINES[line].ends[key.endsWith('back') ? 0 : 1];
 
-// Tabela, uç duraktan ayrılınca öteki ucu gösterir.
-export function signOf(trip, key, line) {
-  const { ends } = LINES[line];
-  const left = trip.stops.slice(1, trip.next).findLast((x) => ends.includes(x.name));
-  return left ? ends[1 - ends.indexOf(left.name)] : terminalOf(key, line);
+const LOOK = 5; // metre; halka girişi bu adımla aranır
+const APART = 10; // metre; gidiş ve dönüş rayı bundan uzaklaşınca halka başlar
+
+// from noktasından geriye giderek halkanın girişini bulur: orada gidiş ve dönüş rayı yeniden yan yanadır.
+function loopEntry(path, from, others) {
+  let isInside = false;
+  for (let s = from; s > 0; s -= LOOK) {
+    const p = path.at(s);
+    const isBeside = others.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < APART);
+    if (isInside && isBeside) return s;
+    isInside ||= !isBeside;
+  }
+  return Infinity; // halka yok, tabela değişmez
+}
+
+// Tur atan hattın dönüş halkalarının girişleri: önce uçtaki, sonra baştaki. Tek yönlü seferde halka yoktur.
+export function turnsOf(path, { line, stops }) {
+  const end = stops.find((x) => x.name === LINES[line].ends[1])?.s;
+  if (end === undefined || stops.at(-1).s <= end || stops[0].s >= end) return [];
+  const points = Array.from({ length: Math.floor(path.length / LOOK) }, (_, i) => ({ s: i * LOOK, ...path.at(i * LOOK) }));
+  const [out, back] = [points.filter((p) => p.s < end), points.filter((p) => p.s >= end)];
+  const comesHome = stops.at(-1).name === LINES[line].ends[0]; // Linie 9 haritadan çıkar, baştaki halkaya girmez
+  return [loopEntry(path, end, back), ...(comesHome ? [loopEntry(path, path.length, out)] : [])];
+}
+
+// Tabela, dönüş halkasının girişinde öteki ucu göstermeye başlar.
+export function signOf(s, turns, key, line) {
+  const passed = turns.filter((t) => s >= t).length;
+  return passed % 2 ? LINES[line].ends[0] : terminalOf(key, line);
 }
 
 const ENTRY = 4; // metre; tramvay haritanın kenarında bütünüyle görünür başlar

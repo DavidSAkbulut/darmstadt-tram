@@ -3,8 +3,6 @@
  * axes: dark/din-sans/chromatic-amber · posture: committed · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, trams drawn to one scale instead of equal cards */
 /* waive 1, 37: the display face is DIN, the lettering of German transport signs and of the game itself; no web font is fetched from a third party */
-@import url("./tokens.css");
-@import url("./base.css");
 .skip { position: absolute; left: var(--space-md); top: calc(-1 * var(--space-3xl)); z-index: var(--z-toast); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
 .skip:focus-visible { top: var(--space-md); }
 body { line-height: 1.5; }
@@ -54,10 +52,14 @@ body { line-height: 1.5; }
 .map { width: 100%; height: auto; overflow: visible; }
 .houses { fill: var(--color-paper-2); }
 .line { fill: none; stroke: var(--color-accent); stroke-width: 9; stroke-linejoin: round; }
+.line-3 { stroke: var(--color-line-3); } .line-3.is-shared { stroke-width: 21; }
 .stop { fill: var(--color-band); stroke: var(--color-ink); stroke-width: 7; }
 .map text { fill: var(--color-ink); font: 500 34px var(--font-body); paint-order: stroke; stroke: var(--color-band); stroke-width: 10px; }
-.stops { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--gap-columns); margin: var(--space-2xl) 0 0; padding: 0; list-style: none; }
-.stops li { display: grid; padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
+.route-name { margin: var(--space-2xl) 0 var(--space-sm); font-weight: 500; font-size: var(--text-xl); }
+.stops.stops-3 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.stops li { --stroke: var(--color-accent); } .stops-3 li { --stroke: var(--color-line-3); }
+.stops { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--gap-columns); margin: 0; padding: 0; list-style: none; }
+.stops li { display: grid; padding-top: var(--space-md); border-top: 3px solid var(--stroke); }
 .stops b { font-weight: 500; font-size: var(--text-lg); overflow-wrap: anywhere; }
 .stops span { color: var(--color-muted); font-variant-numeric: tabular-nums; }
 #entstehung { padding-top: var(--section-gap-l); }
@@ -93,7 +95,7 @@ kbd { display: inline-block; min-width: 2.6em; padding: var(--space-2xs) var(--s
   .hero { min-height: 0; padding-top: var(--space-md); }
   .view { order: -1; } .view img { height: 38svh; }
   .fleet li { grid-template-columns: minmax(0, 1fr); } .fleet dl { grid-column: 1; justify-content: flex-start; gap: var(--space-2xs) var(--space-lg); }
-  .stops { grid-template-columns: minmax(0, 1fr); gap: 0; } .stops li { grid-template-columns: minmax(0, 1fr) auto; padding-block: var(--space-sm); }
-  .map text { font-size: 62px; } .map text:nth-of-type(even) { display: none; } .line { stroke-width: 14; }
+.stops, .stops.stops-3 { grid-template-columns: minmax(0, 1fr); gap: 0; } .stops li { grid-template-columns: minmax(0, 1fr) auto; padding-block: var(--space-sm); }
+  .map text { font-size: 62px; } .map .minor { display: none; } .line { stroke-width: 14; }
 }
 @media (max-width: 40rem) { .langs { margin-left: calc(-1 * var(--space-xs)); } .mark { width: 100%; } .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .seg label { padding: 0 var(--space-sm); } .btn--primary { width: 100%; } }

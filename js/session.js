@@ -50,7 +50,7 @@ export class Session {
     this.count = 0;
     const all = [player, ...others];
     all.forEach((a) => all.forEach((b) => { if (a !== b) sectionsOf(a, b); })); // sefer sırasında takılmasın diye önceden
-    others.forEach((r) => { r.view.cabLight.visible = false; }); // kabin ışığı yalnız oyuncunun kabininde görülür
+    player.view.carry(world.tramLights);
     this.deploy();
     this.look();
     this.accumulator = 0;

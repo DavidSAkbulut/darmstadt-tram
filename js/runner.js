@@ -4,7 +4,7 @@ import { buildTrip, stepTrip, toggleDoors } from './sim/trip.js';
 import { claimOf } from './sim/yielding.js';
 import { bodyPoints } from './sim/ahead.js';
 import { choose, extend, replan, startPlan, switchAhead } from './sim/free.js';
-import { FREE, enter, isThrough, signOf, terminalOf, throughRoute } from './sim/lines.js';
+import { FREE, enter, isThrough, signOf, terminalOf, throughRoute, turnsOf } from './sim/lines.js';
 import { massOf } from './sim/physics.js';
 import { VEHICLES } from './sim/vehicles.js';
 import { loadTram, TramView } from './tram.js';
@@ -34,6 +34,7 @@ export class Runner {
     this.route = this.isThrough ? throughRoute(route, this.path.length, VEHICLES[this.id].length) : route;
     this.limits = buildLimits(this.path, zonesFor(this.route));
     this.sign = terminalOf(this.key, route.line);
+    this.turns = turnsOf(this.path, route);
   }
 
   reset(from = 0) {
@@ -63,7 +64,7 @@ export class Runner {
 
   showSign() {
     const { line } = this.route;
-    const sign = signOf(this.trip, this.key, line);
+    const sign = signOf(this.trip.motion.s, this.turns, this.key, line);
     if (sign === this.sign) return;
     this.sign = sign;
     this.view.setDestination({ line, name: sign });

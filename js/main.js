@@ -12,6 +12,7 @@ import { Audio, nextStop, welcome } from './audio.js';
 import { Music } from './music.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
+import { asset } from './assets.js';
 import { language, setLanguage, t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -87,6 +88,7 @@ async function showPreview() {
   state.preview?.dispose();
   runner.riders = 26; // menüdeki tramvay boş durmasın
   state.preview = runner;
+  runner.view.carry(world.tramLights);
   applyConditions();
 }
 
@@ -302,7 +304,7 @@ async function boot() {
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const [map, textures, models] = await Promise.all([
-    fetch('data/map.json').then((r) => { if (!r.ok) throw new Error(`map.json: ${r.status}`); return r.json(); }),
+    fetch(asset('data/map.json')).then((r) => { if (!r.ok) throw new Error(`map.json: ${r.status}`); return r.json(); }),
     loadTextures(renderer),
     loadModels(renderer),
   ]);

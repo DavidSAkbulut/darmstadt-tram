@@ -1,5 +1,6 @@
 // Menü müziği: yedi parça sırayla çalar. Sefer başlayınca susar; sürüşte müzik düğmesiyle yeniden açılır.
-const TRACKS = Array.from({ length: 7 }, (_, i) => `sounds/music/m${i + 1}.mp3`);
+import { asset } from './assets.js';
+const TRACKS = Array.from({ length: 7 }, (_, i) => asset(`sounds/music/m${i + 1}.mp3`));
 const LEVEL = Object.freeze({ menu: 0.5, drive: 0.32 });
 const DUCKED = 0.25; // anons ve kapı uyarısında kalan pay
 const KEY = 'music';

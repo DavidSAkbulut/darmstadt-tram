@@ -13,7 +13,7 @@ Drive line 2 or 3 from Darmstadt Hauptbahnhof to the Schloss, in the browser. No
 - The real track from OpenStreetMap. Drive one way or the full round trip.
   - Line 2: Hauptbahnhof, Berliner Allee, Rhein-/Neckarstraße, Luisenplatz, Schloss.
   - Line 3: Hauptbahnhof, Kirschenallee, Kasinostraße, Klinikum, Willy-Brandt-Platz, Luisenplatz, Schloss. It runs the loops at both ends the other way round. For that the game adds one switch east of the Schloss that OpenStreetMap does not show.
-- Free drive (Sonderfahrt) with the historic car 57, with one or two trailers: at each switch you choose left, straight or right. Tracks that leave the map are closed.
+- Free drive (Sonderfahrt) with two historic trams: car 57 (1925) with its trailer and the articulated ST7 (1961): at each switch you choose left, straight or right. Tracks that leave the map are closed.
 - Lines 1 and 9 cross the map with their own trams. Line 1 runs between Eberstadt and Maulbeerallee via Hauptbahnhof, line 9 to Griesheim.
 - Day, blue hour or night; clear, fog, rain or snow. Wet and snowy rails lengthen the braking distance.
 - Tram signals, speed boards, passengers, traffic, a timetable and a score out of 100.
@@ -67,7 +67,10 @@ The same eight steps in Blender and in the game: model, base colour, texture, sh
 | `tools/build_map.py` | OpenStreetMap extract to `data/map.json` (needs shapely) |
 | `tools/streets.py` | Car lanes, junctions and kerbs for the map |
 | `tools/blender/build_trams.py` | Builds the four line trams |
-| `tools/blender/build_w57.py`, `tools/blender/build_w57b.py` | Build car 57 with one and with two trailers |
+| `tools/blender/build_w57.py` | Build car 57 with its trailer |
+| `tools/blender/build_st7.py` | Build the articulated ST7 |
+| `tools/site_map.mjs` | Draw the route map on the website |
+| `tools/stamp.mjs` | Add content versions to file addresses, run before every release |
 | `tools/free_net.py` | Track network and switches for the free drive |
 | `tools/blender/build_*.py` | Reduce the people, tree, car, bus and shelter models |
 | `tools/stop_sheet.py` | Draws the timetable and poster on the stop sign texture (needs Pillow) |
@@ -93,7 +96,7 @@ Track, stops, buildings and trees come from OpenStreetMap, heights from Open-Met
   - Small shelter: [Abribus, Bus stop, bus station](https://sketchfab.com/3d-models/abribus-bus-stop-bus-station-ab3c98bf93de498bb45c129afa4c3ab3) by Configcars / maxipub
   - Buses: [City Bus - rigged](https://sketchfab.com/3d-models/city-bus-rigged-5236-36646fcf41da498ca24a02f4b6fb1d95) by Yo.Ri, [bus](https://sketchfab.com/3d-models/bus-c1371690104c47649df34180c0b5f7c1) by mamont nikita
   - Articulated bus: [A long City Bus (FULL INTERIOR)](https://sketchfab.com/3d-models/a-long-city-bus-full-interior-43d21ebcf51f45da9da0ccb0e6aad19a) by Mixmamo.studio, exterior only
-  - Car 57 with two trailers: uses the body of [Tatra t3 tram](https://sketchfab.com/3d-models/tatra-t3-tram-479379ebb46e452ab9b1d8afc61b6faa) by Randonavt, rebuilt and repainted
+  - ST7: uses the body of [Tatra t3 tram](https://sketchfab.com/3d-models/tatra-t3-tram-479379ebb46e452ab9b1d8afc61b6faa) by Randonavt, cut into two sections, rebuilt and repainted
   - Cars: [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280
   - Damaged car: [Destroyed Car 07 (Raw Scan)](https://sketchfab.com/3d-models/destroyed-car-07-raw-scan-916b51c7e5644eb2a6c9b3797ebb08cf) by Renafox
 - Sounds in `sounds/`: short, processed cuts from Pixabay, uploaded by freesound_community ([bell](https://pixabay.com/sound-effects/city-tram-bell-29757/) by AmazingRolo and [cornering](https://pixabay.com/sound-effects/city-tram-cornering-23879/) by BeeProductive, [brakes](https://pixabay.com/sound-effects/city-tram-sound-brakes-49352/) by semenov_nick; also tram ambient, tram, Inside Train Between Two Stations, Jubilee Line Train Arriving and Train Door Closing Signal), city traffic by tanweraman and storegraphic, [Pixabay Content License](https://pixabay.com/service/license-summary/). Do not redistribute them on their own.

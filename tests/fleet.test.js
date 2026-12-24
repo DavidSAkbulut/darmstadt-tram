@@ -10,7 +10,7 @@ import { VEHICLES } from '../js/sim/vehicles.js';
 import { bodyPoints, roomAhead } from '../js/sim/ahead.js';
 import { opposing } from '../js/sim/blocks.js';
 import { isFree, roomOf } from '../js/sim/fleet.js';
-import { enter, isThrough, routeKey, signOf, terminalOf, throughRoute } from '../js/sim/lines.js';
+import { enter, isThrough, routeKey, signOf, terminalOf, throughRoute, turnsOf } from '../js/sim/lines.js';
 
 const map = JSON.parse(readFileSync(new URL('../data/map.json', import.meta.url)));
 const paths = Object.fromEntries(Object.entries(map.routes).map(([k, r]) => [k, new Path(r.pts)]));
@@ -49,14 +49,29 @@ test('Karşılıklı tek ray kesimleri iki hatta da aynı yeri gösterir', () =>
 });
 
 test('Tabela hattın iki ucu arasında değişir', () => {
-  const { trip } = runner('1', 'ST13');
   assert.equal(terminalOf('1', 1), 'Maulbeerallee');
-  assert.equal(signOf(trip, '1', 1), 'Maulbeerallee');
+  assert.equal(signOf(900, turnsOf(paths['1'], map.routes['1']), '1', 1), 'Maulbeerallee');
   assert.equal(terminalOf('1back', 1), 'Eberstadt');
-  const lap = runner('3lap', 'ST13');
-  assert.equal(signOf(lap.trip, '3lap', 3), 'Schloss');
-  const schloss = lap.route.stops.findIndex((x) => x.name === 'Schloss');
-  assert.equal(signOf({ ...lap.trip, next: schloss + 1 }, '3lap', 3), 'Hauptbahnhof');
+  for (const key of ['round', '3lap', '3round']) {
+    const route = map.routes[key];
+    const turns = turnsOf(paths[key], route);
+    const stop = (name) => route.stops.filter((x) => x.name === name).map((x) => x.s);
+    const [schloss] = stop('Schloss');
+    const [arrive, leave] = stop('Luisenplatz');
+    assert.equal(turns.length, 2, key);
+    assert.ok(turns[0] > arrive && turns[0] < schloss, `${key}: Schloss halkası Luisenplatz ile Schloss arasında başlar`);
+    assert.ok(turns[1] > stop('Kirschenallee').concat(stop('Berliner Allee')).at(-1), `${key}: Hauptbahnhof halkası son ara duraktan sonra başlar`);
+    const sign = (s) => signOf(s, turns, key, route.line);
+    assert.equal(sign(stop('Hauptbahnhof')[0]), 'Schloss');
+    assert.equal(sign(arrive), 'Schloss');
+    assert.equal(sign(schloss), 'Hauptbahnhof');
+    assert.equal(sign(leave), 'Hauptbahnhof');
+    assert.equal(sign(paths[key].length - 1), 'Schloss');
+  }
+  const nine = turnsOf(paths['9'], map.routes['9']);
+  assert.equal(signOf(1000, nine, '9', 9), 'Schloss');
+  assert.equal(signOf(4900, nine, '9', 9), 'Griesheim');
+  assert.deepEqual(turnsOf(paths.out, map.routes.out), []);
   assert.equal(terminalOf(routeKey({ line: '3', direction: 'back' }), 3), 'Hauptbahnhof');
 });
 

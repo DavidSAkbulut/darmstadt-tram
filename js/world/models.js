@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { asset } from '../assets.js';
 
 // Hazır modellerin dokuları ayrı webp dosyalarında durur.
 const FILES = { people: ['people'], waiting: ['waiting'], trees: ['leaves', 'bark'], cars: ['cars'], wreck: ['wreck'], street: ['street'], stop: ['stop'], bus18: [] };
 
 async function texture(loader, name, anisotropy) {
-  const t = await loader.loadAsync(`textures/${name}.webp`);
+  const t = await loader.loadAsync(asset(`textures/${name}.webp`));
   t.flipY = false; // glTF UV'leri üstten başlar
   t.wrapS = t.wrapT = name === 'bark' ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -18,7 +19,7 @@ export async function loadModels(renderer) {
   const [gltf, images] = [new GLTFLoader(), new THREE.TextureLoader()];
   const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const entries = await Promise.all(Object.entries(FILES).map(async ([name, maps]) => {
-    const [file, ...textures] = await Promise.all([gltf.loadAsync(`models/${name}.glb`), ...maps.map((m) => texture(images, m, anisotropy))]);
+    const [file, ...textures] = await Promise.all([gltf.loadAsync(asset(`models/${name}.glb`)), ...maps.map((m) => texture(images, m, anisotropy))]);
     const meshes = {};
     file.scene.updateMatrixWorld(true);
     file.scene.traverse((o) => { if (o.isMesh) meshes[o.name] = o; });

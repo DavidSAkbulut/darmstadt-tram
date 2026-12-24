@@ -4,6 +4,7 @@ import { heightAt, linkLanes } from '../sim/lanes.js';
 import { strikeCars, wreckPoints } from '../sim/collision.js';
 import { buildNodes, isDemanded, placeCars, stepCars, stepNode } from '../sim/traffic.js';
 import { blockers, streetPoints } from '../sim/yielding.js';
+import { busSign } from './bussigns.js';
 import { hash } from './geo.js';
 import { lampPatches } from './lamps.js';
 import { instanced } from './models.js';
@@ -56,9 +57,11 @@ export class Traffic {
       const body = meshes[`paint${k}`];
       const shell = [body.geometry, meshes[`rest${k}`].geometry];
       const { front, back } = body.userData;
+      const sign = k < KINDS ? null : busSign(k - KINDS);
       return [
         instanced(body.geometry, paint, count, this.group), instanced(meshes[`rest${k}`].geometry, rest, count, this.group),
         instanced(lampPatches(shell, front, 0.26, 0.1), this.headMat, count, this.group, false), instanced(lampPatches(shell, back, 0.24, 0.09), this.tailMat, count, this.group, false),
+        ...(sign ? [instanced(sign.geometry, sign.material, count, this.group, false)] : []),
       ];
     });
     this.kinds = [...this.kinds, this.bendy(models.bus18.meshes, this.cars.filter((c) => c.isLong).length)];
@@ -70,11 +73,12 @@ export class Traffic {
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.25, side: THREE.DoubleSide });
     const rest = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: THREE.DoubleSide });
     const [front, back] = ['7', '7b'].map((n) => [meshes[`paint${n}`].geometry, meshes[`rest${n}`].geometry]);
-    const make = (shell, lamp, material) => [
+    const make = (shell, lamp, material, sign) => [
       instanced(shell[0], paint, count, this.group), instanced(shell[1], rest, count, this.group),
       instanced(lampPatches(shell, lamp, 0.24, 0.12), material, count, this.group, false),
+      instanced(sign.geometry, sign.material, count, this.group, false),
     ];
-    return Object.assign(make(front, [0.98, 0.72, -1], this.headMat), { tail: make(back, [1.14, 1.05, 1], this.tailMat) });
+    return Object.assign(make(front, [0.98, 0.72, -1], this.headMat, busSign(BUSES, ['front', 'side'])), { tail: make(back, [1.14, 1.05, 1], this.tailMat, busSign(BUSES, ['rear'])) });
   }
 
   setLamps(level) { this.headMat.emissiveIntensity = 0.6 + level * 9; this.tailMat.emissiveIntensity = 0.4 + level * 3; this.lights.setLamps(level); }
