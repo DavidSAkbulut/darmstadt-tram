@@ -36,7 +36,7 @@ function setMode(mode) {
   state.mode = mode;
   document.body.dataset.mode = mode;
   if (input) { input.active = mode === 'drive' || mode === 'pause'; input.paused = mode === 'pause'; }
-  if (mode === 'pause' || mode === 'menu') audio.hush();
+  if (mode === 'pause' || mode === 'menu') audio.rest();
   if (mode === 'menu') music.goTo('menu');
   if (mode === 'drive' && music.place !== 'drive') music.goTo('drive');
   showMusic();
@@ -178,7 +178,10 @@ function surroundings({ player, oncoming }) {
   const [near, far] = BUSY_RANGE;
   const centre = distance(world.centre);
   const other = oncoming.trip.motion.v > 2 ? distance(oncoming.path.at(oncoming.trip.motion.s)) : Infinity;
-  return { busy: Math.max(0, Math.min(1, (far - centre) / (far - near))), oncoming: other };
+  const { trip } = player;
+  const stop = trip.stops[trip.next];
+  const toStop = stop && !stop.served && stop.target > trip.motion.s ? stop.target - trip.motion.s : Infinity;
+  return { busy: Math.max(0, Math.min(1, (far - centre) / (far - near))), oncoming: other, toStop };
 }
 
 // Uzaktaki tramvayın sileceği yeniden çizilmez

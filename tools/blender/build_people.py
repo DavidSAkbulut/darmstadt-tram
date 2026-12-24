@@ -1,6 +1,6 @@
 """Yürüyen ve oturan insanları tek dosyada toplar.
 blender -b -P tools/blender/build_people.py -- <Rocketbox dosyalarının klasörü> <doku çıktısı .png>
-Kişi: temel biçim ayakta duruş, 8 morph hedefi yürüyüşün kareleri.
+Kişi: temel biçim ayakta duruş, 16 morph hedefi yürüyüşün kareleri.
 Oturanlar: sitN, aynı kişinin oturma pozu; DRIVER sırasındaki kişi sürücüdür (driver); sıfır noktası koltuk yüzeyi. Herkes +Y yönüne bakar (three.js'te -Z).
 Kaynak: Microsoft Rocketbox Avatar Library, MIT."""
 import math, sys
@@ -15,7 +15,7 @@ from pose_sit import copy_pose, drive, facing, head, sit, stand  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 folder, sheet = sys.argv[sys.argv.index("--") + 1:][:2]
 PEOPLE = ("Female_Adult_02", "Male_Adult_08", "Female_Adult_04", "Male_Adult_12", "Female_Adult_06", "Male_Adult_03", "Female_Adult_14", "Male_Adult_05")
-FRAMES, DRIVER = 8, 1
+FRAMES, DRIVER = 16, 1
 WIDTH, HEIGHT = 3072, 2560
 KEEP = {"head": .42, "body": .34, "opacity": 1}  # kalan üçgen payı
 

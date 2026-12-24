@@ -83,25 +83,11 @@ export class StreetLamps {
   }
 }
 
-// Luisenplatz'ın simgesi Ludwigsmonument ("Langer Ludwig"), 39,15 m
-function monument([x, z]) {
-  const stone = new THREE.MeshStandardMaterial({ color: 0xa5644a, roughness: 0.85 });
-  const bronze = new THREE.MeshStandardMaterial({ color: 0x3f6f62, roughness: 0.5, metalness: 0.6 });
-  const g = new THREE.Group();
-  const add = (geo, y, mat = stone) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; m.receiveShadow = true; g.add(m); };
-  add(new THREE.BoxGeometry(9, 0.5, 9), 0.25); add(new THREE.BoxGeometry(7.6, 0.5, 7.6), 0.75); add(new THREE.BoxGeometry(5.4, 5, 5.4), 3.4); add(new THREE.BoxGeometry(6, 0.5, 6), 6.1);
-  const shaft = [[2.1, 0], [2.1, 0.5], [1.75, 1], [1.62, 1.4], [1.6, 10], [1.42, 23.4], [1.7, 23.8], [2.0, 24.6], [2.3, 25]].map(([r, y]) => new THREE.Vector2(r, y));
-  add(new THREE.LatheGeometry(shaft, 28), 6.35); add(new THREE.BoxGeometry(4.6, 0.45, 4.6), 31.5); add(new THREE.CylinderGeometry(1.1, 1.3, 1.9, 20), 32.7);
-  add(new THREE.CylinderGeometry(0.62, 0.95, 3.2, 12), 35.2, bronze); add(new THREE.CapsuleGeometry(0.75, 1.0, 4, 12), 37, bronze); add(new THREE.SphereGeometry(0.42, 14, 10), 38.7, bronze);
-  g.position.set(x, 0, z);
-  return g;
-}
-
 export function buildProps(map, clearOf, models) {
   const snow = { value: 0 };
   const group = new THREE.Group();
   const lamps = new StreetLamps(map, clearOf);
   const trees = new Trees(map, models, snow);
-  group.add(trees.group, lamps.group, monument(map.monument));
+  group.add(trees.group, lamps.group);
   return { group, lamps, snow, trees };
 }

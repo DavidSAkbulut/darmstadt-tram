@@ -31,9 +31,11 @@ function sheet(batch, points, edgeA, edgeB) {
     const at = (o, [off, y]) => new THREE.Vector3(o.x + o.rx * off, y, o.z + o.rz * off);
     const [a, b, c, d] = [at(p, edgeA(p)), at(q, edgeA(q)), at(q, edgeB(q)), at(p, edgeB(p))];
     const n = b.clone().sub(a).cross(d.clone().sub(a)).normalize();
-    if (n.y < -0.5) n.negate();
     const v = a.distanceTo(d);
-    batch.quad([a, b, c, d].map((x) => x.toArray()), n.toArray(), { uv: [[p.s, 0], [q.s, 0], [q.s, v], [p.s, v]] });
+    const corners = [[a, [p.s, 0]], [b, [q.s, 0]], [c, [q.s, v]], [d, [p.s, v]]];
+    // Yatay yüzey hep yukarı bakar; köşe sırası da dönmezse arka yüzden ışık alıp kararır
+    if (n.y < -0.5) { n.negate(); corners.reverse(); }
+    batch.quad(corners.map(([x]) => x.toArray()), n.toArray(), { uv: corners.map(([, uv]) => uv) });
   }
 }
 

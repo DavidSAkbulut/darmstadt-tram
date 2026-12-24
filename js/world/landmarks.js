@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildCastle, GATE } from './castle.js';
 import { buildFuel } from './fuel.js';
+import { buildLuisenplatz } from './luisenplatz.js';
 import { facade, hipLayer, speckle, std, stones, wall } from './masonry.js';
 import { buildPavilion } from './pavilion.js';
 import { Parts } from './parts.js';
@@ -133,7 +134,7 @@ export function buildLandmarks(map) {
   const fuel = buildFuel(map.fuel);
   const pavilion = buildPavilion(map.pavilion, lit);
   const palace = buildCastle(map.landmarks.castle, lit);
-  group.add(station(map.landmarks.station, lit), palace.group, fuel.group, pavilion, buildQuarter(map.quarter), lowWalls(map.lowWalls));
+  group.add(station(map.landmarks.station, lit), palace.group, fuel.group, pavilion, buildQuarter(map.quarter), buildLuisenplatz(map.square, map.monument, lit), lowWalls(map.lowWalls));
   const bare = palace.slate.color.clone();
   return {
     group,

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FONT, textTexture } from './text.js';
 import { Parts } from './parts.js';
+import { roundShelter } from './luisenplatz.js';
 import { flatShelter, stripes } from './quarter.js';
 
 const BASE = 0.25; // peron yüksekliği
@@ -24,7 +25,7 @@ function materials() {
     navy: glass(0x1a2352, 0.75), blue: glass(0x1b5c9c, 0.72), green: glass(0x5a9a2c, 0.72), poster: new THREE.MeshStandardMaterial({ map: posterTexture(), roughness: 0.35 }),
     tints: TINTS.map((c) => std(c, 0.12)), stone: std(0x77777a, 0.8), paper: std(0xc9c6ac, 0.6), screen: std(0x0b0d10, 0.2), lamp: std(0x46504f, 0.5, 0.4),
     warm: new THREE.MeshStandardMaterial({ color: 0xf4ead2, emissive: 0xffd9a0, emissiveIntensity: 0 }), post: std(0x8b9094, 0.4, 0.6),
-    white: std(0xd8d8d4, 0.7), red: std(0x8c4a3e, 0.8), mesh: std(0x9aa0a3, 0.4, 0.7), steel: std(0x6d6a64, 0.45, 0.5),
+    canvas: std(0xe8e8e4, 0.7), white: std(0xd8d8d4, 0.7), red: std(0x8c4a3e, 0.8), mesh: std(0x9aa0a3, 0.4, 0.7), steel: std(0x6d6a64, 0.45, 0.5),
     light: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeaff, emissiveIntensity: 0 }),
   };
 }
@@ -136,7 +137,7 @@ export function buildStops(map, path, models) {
   const group = new THREE.Group();
   const [parts, m, glow] = [new Parts(), materials(), []];
   let boxes = 0;
-  map.shelters.forEach((s) => (s[6] === 1 ? glassBox(parts, m, s, boxes++) : s[6] === 2 ? flatShelter(parts, m, s) : shelter(parts, m, models, s)));
+  map.shelters.forEach((s) => (s[6] === 1 ? glassBox(parts, m, s, boxes++) : s[6] === 2 ? flatShelter(parts, m, s) : s[6] === 3 ? roundShelter(parts, m, s) : shelter(parts, m, models, s)));
   map.roofs.forEach((r) => openRoof(parts, m, r));
   lanterns(parts, m, map);
   m.tints.forEach((t) => t.emissive.copy(t.color));

@@ -2,11 +2,11 @@ import { DOOR_WARNING } from './sim/trip.js';
 
 // Motor, yağmur ve sinyal sesleri WebAudio ile üretilir; zil, kapı, fren, viraj ve araç içi sesi ile anonslar kayıttır.
 // Bir kayıt yüklenemezse üretilen ses ya da tarayıcının Almanca sesi devreye girer.
-const SAMPLES = ['bell', 'door_open', 'door_close', 'brake', 'pass', 'ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
+const SAMPLES = ['bell', 'door_open', 'door_close', 'brake', 'pass', 'arrive', 'ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
 const LOOPS = ['ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
 const VOICES = ['welcome_schloss', 'welcome_hauptbahnhof', 'next_berliner', 'next_rhein', 'next_luisen', 'next_schloss', 'last_schloss', 'last_hauptbahnhof'];
 const VOICE_OF = { 'Berliner Allee': 'next_berliner', 'Rhein-/Neckarstraße': 'next_rhein', Luisenplatz: 'next_luisen', Schloss: 'next_schloss' };
-const WARNING = { tone: 1980, gap: 0.27, count: 8 }; // kapı kapanırken dit-dit-dit
+const WARNING = { tone: 2140, gap: 0.27, count: 8 }; // kayıt yüklenemezse çalan uyarı
 const LOOP = [0.1, 0.4]; // döngü kaydının başındaki ve sonundaki pay, saniye
 
 // Anonsun kaydı ve yazısı
@@ -18,7 +18,7 @@ export const nextStop = (name, isLast) => (isLast
 const MOTOR = { ST12: [38, 9.5, 'sawtooth'], ST13: [52, 12, 'triangle'], ST14: [58, 13, 'triangle'], ST15: [70, 15, 'sine'] };
 
 export class Audio {
-  constructor() { this.ctx = null; this.muted = false; this.clips = {}; this.pending = {}; this.turn = 0; this.braked = 0; this.passed = -99; this.quiet = 0; this.loops = {}; this.closing = []; }
+  constructor() { this.ctx = null; this.muted = false; this.clips = {}; this.pending = {}; this.turn = 0; this.braked = 0; this.passed = -99; this.arrived = -99; this.quiet = 0; this.loops = {}; this.closing = []; }
 
   start(vehicleId) {
     try {
@@ -82,6 +82,9 @@ export class Audio {
 
   hush() { this.turn++; this.cancelDoors(); clearTimeout(this.speech); this.voice?.stop(); this.voice = null; globalThis.speechSynthesis?.cancel(); }
 
+  // Duraklatınca ya da menüye dönünce süren kayıtlar da kesilir
+  rest() { this.hush(); this.arriving?.stop(); this.arriving = null; }
+
   // Gizli sekmede kareler durur; ses de bağlamıyla birlikte durdurulur.
   setHidden(hidden) { if (hidden) { this.hush(); this.ctx?.suspend(); } else this.ctx?.resume(); }
 
@@ -89,7 +92,7 @@ export class Audio {
   get isTalking() { return Boolean(this.ctx) && this.ctx.currentTime < this.quiet; }
   hold(seconds) { if (this.ctx) this.quiet = Math.max(this.quiet, this.ctx.currentTime + seconds); }
 
-  update({ v, effort, curvature, rain, active, inside = true, busy = 0, oncoming = Infinity }) {
+  update({ v, effort, curvature, rain, active, inside = true, busy = 0, oncoming = Infinity, toStop = Infinity }) {
     if (!this.master) return;
     const t = this.ctx.currentTime;
     const set = (p, x) => p.setTargetAtTime(x, t, 0.08);
@@ -111,6 +114,8 @@ export class Audio {
     const outside = inside ? 0.13 : 0.42;
     level('city', outside * (1 - busy)); level('city_busy', outside * busy);
     if (active && oncoming < 26 && t - this.passed > 25) { this.passed = t; this.play('pass', inside ? 0.28 : 0.5); }
+    // Durağa yanaşma: yavaşlarken bir kez, dışarıda daha belirgin
+    if (active && toStop < 70 && effort < -0.12 && v < 8.5 && v > 4 && t - this.arrived > 20) { this.arrived = t; this.arriving = this.play('arrive', inside ? 0.16 : 0.45); }
     // Fren gıcırtısı: durağa girerken bir kez
     if (active && effort < -0.2 && v < 3.2 && v > 1.2 && t - this.braked > 12) { this.braked = t; this.play('brake', 0.22); }
     set(this.rain.g.gain, on * rain * 0.035); set(this.air.g.gain, on * 0.03);
@@ -148,8 +153,10 @@ export class Audio {
   doors(opening) {
     this.cancelDoors();
     if (opening) { [880, 1100].forEach((f, i) => this.tone(f, i * 0.2, 0.14, 0.05, 'triangle')); this.play('door_open', 0.9, { delay: 0.15 }); return; }
-    const beeps = Array.from({ length: WARNING.count }, (_, i) => this.tone(WARNING.tone, i * WARNING.gap, 0.13, 0.1, 'triangle'));
-    this.closing = [...beeps, this.play('door_close', 0.9, { delay: DOOR_WARNING })];
+    // Kayıtta sinyal var, hava DOOR_WARNING anında boşalır, kapı DOOR_TIME sonra oturur (tools/cut_sounds.py)
+    const whole = this.play('door_close', 0.8);
+    const beeps = whole ? [whole] : Array.from({ length: WARNING.count }, (_, i) => this.tone(WARNING.tone, i * WARNING.gap, 0.13, 0.1, 'triangle'));
+    this.closing = beeps;
     this.hold(DOOR_WARNING + 2.4);
   }
 

@@ -63,7 +63,7 @@ The same eight steps in Blender and in the game: model, base colour, texture, sh
 | `tools/blender/build_trams.py` | Builds the four tram models |
 | `tools/blender/build_*.py` | Reduce the people, tree, car, bus and shelter models |
 | `tools/stop_sheet.py` | Draws the timetable and poster on the stop sign texture (needs Pillow) |
-| `tools/cut_sounds.sh`, `tools/cut_music.sh`, `tools/cut_voice.py` | Cut the sounds, music and announcements |
+| `tools/cut_sounds.sh`, `tools/cut_sounds.py`, `tools/cut_music.sh`, `tools/cut_voice.py` | Cut the sounds, music and announcements |
 | `tools/blender/scene_steps.py` | Renders the eight-step scene |
 | `tools/blender/side_views.py` | Side elevations at one scale |
 
@@ -86,7 +86,6 @@ Track, stops, buildings and trees come from OpenStreetMap, heights from Open-Met
   - Buses: [City Bus - rigged](https://sketchfab.com/3d-models/city-bus-rigged-5236-36646fcf41da498ca24a02f4b6fb1d95) by Yo.Ri, [bus](https://sketchfab.com/3d-models/bus-c1371690104c47649df34180c0b5f7c1) by mamont nikita
   - Cars: [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280
   - Damaged car: [Destroyed Car 07 (Raw Scan)](https://sketchfab.com/3d-models/destroyed-car-07-raw-scan-916b51c7e5644eb2a6c9b3797ebb08cf) by Renafox
-- Sounds in `sounds/`: short, processed cuts from Pixabay, uploaded by freesound_community ([bell](https://pixabay.com/sound-effects/city-tram-bell-29757/) by AmazingRolo and [cornering](https://pixabay.com/sound-effects/city-tram-cornering-23879/) by BeeProductive, [interior](https://pixabay.com/sound-effects/city-tram-inside-01-59670/) by Kneeless, [brakes](https://pixabay.com/sound-effects/city-tram-sound-brakes-49352/) by semenov_nick; also Tram Inside 02, tram ambient and tram), city traffic by tanweraman and storegraphic, [Pixabay Content License](https://pixabay.com/service/license-summary/). Do not redistribute them on their own.
-- Door sounds: made for this game with `tools/door_sounds.py`.
+- Sounds in `sounds/`: short, processed cuts from Pixabay, uploaded by freesound_community ([bell](https://pixabay.com/sound-effects/city-tram-bell-29757/) by AmazingRolo and [cornering](https://pixabay.com/sound-effects/city-tram-cornering-23879/) by BeeProductive, [brakes](https://pixabay.com/sound-effects/city-tram-sound-brakes-49352/) by semenov_nick; also tram ambient, tram, Inside Train Between Two Stations, Jubilee Line Train Arriving and Train Door Closing Signal), city traffic by tanweraman and storegraphic, [Pixabay Content License](https://pixabay.com/service/license-summary/). Do not redistribute them on their own.
 - Music in `sounds/music/`: cuts of up to 100 seconds from Pixabay, by mfcc, monume, kulakovka, maksymmalko (two tracks), lnplusmusic and kulishov, same licence. Do not redistribute them on their own.
 - Announcements in `sounds/voice/`: generated with [elevenlabs.io](https://elevenlabs.io/), voice "Emily E.- Announcements & IVR", free plan, for non-commercial use only.

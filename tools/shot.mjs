@@ -10,7 +10,7 @@ for (const task of JSON.parse(tasksJson)) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(m.text().slice(0, 700)); });
   await page.goto(`${task.base ?? 'http://localhost:8140/play.html'}?test&lang=${task.lang ?? 'tr'}&${task.q}`);
-  await page.waitForFunction(() => window.tram?.ready || document.body.dataset.mode === 'failed', null, { timeout: 45000 }).catch((e) => errors.push(e.message));
+  await page.waitForFunction(() => window.tram?.ready || document.body.dataset.mode === 'failed', null, { timeout: 90000 }).catch((e) => errors.push(e.message));
   const info = await page.evaluate(async (k) => {
     const g = window.tram; if (!g) return 'yok';
     if (k.seconds !== undefined) {

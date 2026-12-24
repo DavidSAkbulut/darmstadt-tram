@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { emptyCrowd, stepCrowd } from '../sim/crowd.js';
+import { strollAt } from '../sim/stroll.js';
 import { deckTest } from './deck.js';
 import { hash } from './geo.js';
 import { instanced } from './models.js';
@@ -8,8 +9,9 @@ import { PLATFORM_Y } from './track.js';
 const UP = new THREE.Vector3(0, 1, 0);
 const LOOKS = 8;
 const STANDING = 6;
-const FRAMES = 8;
+const FRAMES = 16;
 const CYCLES = [1.6, 1.5]; // bir tam yürüyüş döngüsünde alınan yol, metre: kadın, erkek (sırayla dizili)
+const EASE = 7; // 1/saniye: dönüş ve duruş geçişinin hızı
 const SEAT_TOP = 0.44;
 const SITTERS = [0, 2, 3, 4, 5, 6, 7]; // açık mavi gömlekli kişi sürücüdür, yolcu olarak oturmaz
 const HAIR = 0.45; // saç tellerinin saydamlık eşiği
@@ -30,13 +32,14 @@ class Pool {
     this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
   }
 
-  put(matrix, gait, tint) {
+  // stride: 0 ayakta duruş, 1 tam yürüyüş
+  put(matrix, gait, tint, stride = 1) {
     if (this.used >= this.limit) return;
     this.mesh.setMatrixAt(this.used, matrix);
     this.mesh.setColorAt(this.used, tint);
     if (this.hasMorph) {
       const w = this.pose.morphTargetInfluences.fill(0);
-      if (gait !== null) { const f = ((gait / this.cycle) % 1) * FRAMES; const k = Math.floor(f); w[k % FRAMES] = 1 - (f - k); w[(k + 1) % FRAMES] = f - k; }
+      if (gait !== null) { const f = ((gait / this.cycle) % 1) * FRAMES; const k = Math.floor(f); w[k % FRAMES] = (1 - (f - k)) * stride; w[(k + 1) % FRAMES] = (f - k) * stride; }
       this.mesh.setMorphAt(this.used, this.pose);
     }
     this.used++;
@@ -71,7 +74,7 @@ export class People {
     this.reach = 170;
     this.walked = 0;
     this.isOnDeck = deckTest(map.platforms);
-    this.walkers = map.walkers.map((w, i) => ({ w, speed: 1.15 + hash(i) * 0.4, phase: hash(i * 7) * 200, len: Math.hypot(w[2] - w[0], w[3] - w[1]) }));
+    this.walkers = map.walkers.map((w, i) => ({ w, speed: 1.15 + hash(i) * 0.4, phase: hash(i * 7) * 200 }));
     const people = models.people.meshes;
     const skin = models.people.maps.people;
     const cloth = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.8, alphaTest: HAIR, side: THREE.DoubleSide });
@@ -89,6 +92,7 @@ export class People {
     this.bystanders = map.routes.round.stops.flatMap((stop, k) => this.waitersFor(stop, k, paths.round));
     this.places = new Map();
     this.crowd = emptyCrowd();
+    this.poise = new Map();
     this.temp = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), k: new THREE.Vector3(), look: new THREE.Vector3() };
   }
 
@@ -106,13 +110,13 @@ export class People {
 
   setLamps(level) { this.inside.emissiveIntensity = level * 0.32; }
 
-  put(kind, look, x, y, z, yaw, size, gait, seed) {
+  put(kind, look, x, y, z, yaw, size, gait, seed, stride) {
     const { m, q, p, k, look: eye } = this.temp;
     p.set(x, y, z).sub(this.camera.position);
     const far = p.length();
     if (far > this.reach || far < 0.85 || p.dot(eye) < -14) return;
     m.compose(p.set(x, y, z), q.setFromAxisAngle(UP, yaw), k.setScalar(size));
-    this.pools[kind][look].put(m, gait, this.tints[seed % this.tints.length]);
+    this.pools[kind][look].put(m, gait, this.tints[seed % this.tints.length], stride);
   }
 
   // runners: çizilen tramvaylar, ilki oyuncununki
@@ -130,19 +134,26 @@ export class People {
   }
 
   stroll(time) {
-    this.walkers.forEach(({ w, speed, phase, len }, i) => {
+    this.walkers.forEach(({ w, speed, phase }, i) => {
       const way = time * speed + phase;
-      const d = way % (2 * len);
-      const back = d > len;
-      const t = (back ? 2 * len - d : d) / len;
-      const yaw = Math.atan2(-(w[2] - w[0]), -(w[3] - w[1])) + (back ? Math.PI : 0);
-      this.put('walk', i % LOOKS, w[0] + (w[2] - w[0]) * t, 0, w[1] + (w[3] - w[1]) * t, yaw, 0.95 + hash(i * 3) * 0.1, way, i);
+      const at = strollAt(w, way);
+      this.put('walk', i % LOOKS, at.x, 0, at.z, Math.atan2(-at.dx, -at.dz), 0.95 + hash(i * 3) * 0.1, way, i);
     });
+  }
+
+  // Duruş ile yürüyüş ve bakış yönü arasında yumuşak geçiş
+  ease({ id, moving }, yaw, dt) {
+    const last = this.poise.get(id) ?? { yaw, stride: moving ? 1 : 0 };
+    const gap = Math.atan2(Math.sin(yaw - last.yaw), Math.cos(yaw - last.yaw));
+    const goal = moving ? 1 : 0;
+    const next = { yaw: last.yaw + gap * Math.min(1, dt * EASE), stride: last.stride + (goal - last.stride) * Math.min(1, dt * EASE) };
+    this.poise.set(id, next);
+    return next;
   }
 
   platform(runner, dt) {
     const { trip, path, route, view } = runner;
-    if (this.runner !== runner) { this.runner = runner; this.crowd = emptyCrowd(); }
+    if (this.runner !== runner) { this.runner = runner; this.crowd = emptyCrowd(); this.poise.clear(); }
     const stop = trip.stops[trip.next];
     const { a, b } = route.stops[trip.next] ?? {};
     this.crowd = stepCrowd(this.crowd, {
@@ -151,16 +162,18 @@ export class People {
       front: trip.motion.s, isClosing: trip.doors > 0 && !trip.doorsWanted,
       doors: view.layout.doors.filter((d) => !d.driver).map((d) => trip.motion.s - d.y),
     });
+    if (this.poise.size > this.crowd.people.length + 60) { const ids = new Set(this.crowd.people.map((c) => c.id)); [...this.poise.keys()].filter((id) => !ids.has(id)).forEach((id) => this.poise.delete(id)); }
     const { floor } = view.layout;
     this.crowd.people.forEach((c) => {
       const at = path.at(c.along);
       const along = Math.atan2(-at.dx, -at.dz);
       // Bekleyen raya, yürüyen gittiği yöne bakar.
-      const yaw = c.moving ? along - Math.atan2(c.dof, c.da) : along + Math.PI / 2 + c.turn * (c.mode === 'wait' ? 1 : 0.3);
+      const heading = c.moving ? along - Math.atan2(c.dof, c.da) : along + Math.PI / 2 + c.turn * (c.mode === 'wait' ? 1 : 0.3);
       const [x, z] = [at.x - at.dz * c.off, at.z + at.dx * c.off];
       const inside = clamp01((1.55 - c.off) / 0.5);
       const ground = inside > 0 || this.isOnDeck(x, z) ? PLATFORM_Y : 0;
-      this.put('walk', c.look, x, ground + (floor - ground) * inside, z, yaw, 0.95 + hash(c.id * 3) * 0.1, c.moving ? c.gait : null, c.id);
+      const { yaw, stride } = this.ease(c, heading, dt);
+      this.put('walk', c.look, x, ground + (floor - ground) * inside, z, yaw, 0.95 + hash(c.id * 3) * 0.1, c.gait, c.id, stride);
     });
   }
 
