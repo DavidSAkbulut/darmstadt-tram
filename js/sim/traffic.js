@@ -31,16 +31,20 @@ export function claimedPoints(path, trip) {
   return Array.from({ length: n + 1 }, (_, i) => { const { x, z } = path.at(from + ((to - from) * i) / n); return { x, z }; });
 }
 
+// Kavşağın rayını saran kutu; uzaktaki tramvay için tek tek noktalara bakılmaz
+const boxOf = (track) => [0, 1].flatMap((k) => [Math.min(...track.map((p) => p[k])) - CROSSING, Math.max(...track.map((p) => p[k])) + CROSSING]);
+const isInside = ([x0, x1, z0, z1], { x, z }) => x > x0 && x < x1 && z > z0 && z < z1;
+
 // Şerit durağı: [durma çizgisi, çıkış, kavşak, faz, raydan geçer mi]
 export function buildNodes(points, lanes) {
   return points.map(([x, z, track], k) => {
     const phases = new Set(lanes.flatMap((l) => l.x.filter((s) => s[2] === k).map((s) => s[3])));
-    return { x, z, track: track ?? [[x, z]], hasBoth: phases.size > 1, clock: (k * 7.3) % (2 * PHASE), hold: 0, release: 0, freed: {} };
+    return { x, z, track: track ?? [[x, z]], box: boxOf(track ?? [[x, z]]), hasBoth: phases.size > 1, clock: (k * 7.3) % (2 * PHASE), hold: 0, release: 0, freed: {} };
   });
 }
 
 // Tramvay kavşağın kapladığı raya yaklaşıyor mu
-export const isDemanded = (node, claimed) => claimed.some((p) => node.track.some(([x, z]) => Math.abs(p.x - x) < CROSSING && Math.abs(p.z - z) < CROSSING));
+export const isDemanded = (node, claimed) => claimed.some((p) => isInside(node.box, p) && node.track.some(([x, z]) => Math.abs(p.x - x) < CROSSING && Math.abs(p.z - z) < CROSSING));
 
 // Tramvay yaklaşınca raydan geçen şeritler sarı üzerinden kırmızıya döner; geçince yeniden açılır.
 // queued: tramvayın önünde, rayın üstünde kalmış araçların şeritleri; yol açılsın diye onlara yeşil yanar.
@@ -79,14 +83,13 @@ export function aspectOf(node, phase, crossesTrack, li) {
 }
 
 // Birleşme noktasına daha yakın olan önce geçer; ortak parçada herkes öndekini izler.
-function gapOnLinks(car, index, cars, links) {
+function gapOnLinks(car, index, byLane, links) {
   let gap = Infinity;
   for (const link of links) {
     const mine = car.s - link.from;
     if (mine < -MERGE || car.s > link.to) continue;
-    for (let j = 0; j < cars.length; j++) {
-      const o = cars[j];
-      if (o.li !== link.li || o.isGone || o.s - o.half > link.otherTo) continue;
+    for (const { car: o, at: j } of byLane.get(link.li) ?? []) {
+      if (o.isGone || o.s - o.half > link.otherTo) continue;
       const theirs = o.s - link.otherFrom;
       const isWaiting = theirs < -o.half && o.v < 0.5; // öteki kolda kırmızıda duran araç beklenmez
       if (theirs < -MERGE || isWaiting || theirs < mine || (theirs === mine && index < j)) continue;
@@ -96,11 +99,10 @@ function gapOnLinks(car, index, cars, links) {
   return gap;
 }
 
-function leadOf(car, index, cars) {
+function leadOf(car, index, byLane) {
   let lead = null;
-  for (let j = 0; j < cars.length; j++) {
-    const o = cars[j];
-    if (j !== index && !o.isGone && o.li === car.li && o.s > car.s && (!lead || o.s < lead.s)) lead = o;
+  for (const { car: o, at: j } of byLane.get(car.li)) {
+    if (j !== index && !o.isGone && o.s > car.s && (!lead || o.s < lead.s)) lead = o;
   }
   return lead;
 }
@@ -116,10 +118,10 @@ function gapToWrecks(car, wrecks) {
 }
 
 // Öndeki engele kalan boşluk: aynı şeritteki ve birleşen şeritteki araç, kırmızı ışık, dolu kavşak
-function gapAhead(car, index, cars, lane, nodes, wreckGap, tramGap) {
+function gapAhead(car, index, byLane, lane, nodes, wreckGap, tramGap) {
   const front = car.s + car.half;
-  const lead = leadOf(car, index, cars);
-  const gap = Math.min(wreckGap, tramGap, gapOnLinks(car, index, cars, lane.links ?? []), lead ? lead.s - car.s - car.half - lead.half - SPACE : Infinity);
+  const lead = leadOf(car, index, byLane);
+  const gap = Math.min(wreckGap, tramGap, gapOnLinks(car, index, byLane, lane.links ?? []), lead ? lead.s - car.s - car.half - lead.half - SPACE : Infinity);
   for (const [stop, exit, k, phase, crosses] of lane.x) {
     if (stop < front - 0.8) continue;
     if (stop - front > LOOK) break;
@@ -159,6 +161,7 @@ export function placeCars(lanes, density, random) {
 // trams: tramvay gövdeleri [{points}]
 export function stepCars(cars, lanes, nodes, dt, trams = []) {
   const wrecks = cars.filter((c) => c.wreck);
+  const byLane = Map.groupBy(cars.map((car, at) => ({ car, at })), (x) => x.car.li);
   return cars.map((car, i) => {
     if (car.wreck) return stepWreck(car, dt);
     const lane = lanes[car.li];
@@ -168,7 +171,7 @@ export function stepCars(cars, lanes, nodes, dt, trams = []) {
       const isFree = isClearOfTrams(fresh, trams) && !cars.some((o) => !o.isGone && (o.wreck ? Math.hypot(o.x - fresh.x, o.z - fresh.z) < 16 : isOverlapping(o, fresh, Math.max(11, roomAtStart(lane)))));
       return isFree && !cars.some((o, j) => j < i && o.isGone) ? fresh : car;
     }
-    const gap = gapAhead(car, i, cars, lane, nodes, gapToWrecks(car, wrecks), gapToTrams(car, lane, trams, LOOK));
+    const gap = gapAhead(car, i, byLane, lane, nodes, gapToWrecks(car, wrecks), gapToTrams(car, lane, trams, LOOK));
     const goal = Math.min(car.top, Math.sqrt(Math.max(0, 2 * BRAKE * (gap - 0.4))));
     const v = Math.max(0, car.v + Math.max(-6 * dt, Math.min(1.8 * dt, goal - car.v)));
     const s = car.s + v * dt;

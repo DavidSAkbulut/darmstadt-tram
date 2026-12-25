@@ -4,7 +4,7 @@ import { autopilot } from './sim/autopilot.js';
 import { CAR_WIDTH } from './sim/yielding.js';
 import { bodyPoints, roomAhead } from './sim/ahead.js';
 import { areLocked, isFree, roomOf, sectionsOf } from './sim/fleet.js';
-import { FREE, lapKey, routeKey } from './sim/lines.js';
+import { FREE, farStop, lapKey, routeKey } from './sim/lines.js';
 import { collideTrams } from './sim/collision.js';
 import { massOf } from './sim/physics.js';
 import { nextSignal } from './sim/signals.js';
@@ -26,8 +26,9 @@ const SEEN = 480; // metre; daha uzaktaki tramvay çizilmez
 const BELOW = -600; // metre; çizilmeyen tramvayın yeri. Gizlenirse ışık sayısı değişir ve bütün gölgelendiriciler yeniden derlenir.
 const CLEAR = 90; // metre; hatta giren tramvayın önünde kazalı araç olmamalı
 
-// Oyuncunun hattında tur atan bir tramvay, haritanın kenarından gelen Linie 1 (iki yönde) ve Linie 9
-const othersOf = (line) => [...(line === FREE ? ['3lap', 'round'] : [lapKey(line)]), '1', '1back', '9'];
+const LONG_LINES = ['1', '7'];
+// Oyuncunun hattında tur atan bir tramvay, Eberstadt hatları, haritanın kenarından gelen Linie 8 (iki yönde) ve Linie 9
+const othersOf = (line) => [...(line === FREE ? ['3lap', 'round'] : [lapKey(line)]), ...LONG_LINES.filter((n) => n !== line).map(lapKey), '8', '8back', '9'];
 
 export class Session {
   static async create(world, options) {
@@ -63,8 +64,15 @@ export class Session {
   // Aynı hattın tramvayı oyuncunun başlamadığı uçtan yola çıkar.
   deploy() {
     const isFar = this.options.direction !== 'back' || this.options.line === FREE;
-    this.others.filter((r) => !r.isThrough).forEach((r, i) => r.reset(!isFar ? 0 : r.route.stops.findIndex((x) => x.name === (i ? 'Luisenplatz' : 'Schloss'))));
+    this.others.filter((r) => !r.isThrough).forEach((r, i) => r.reset(this.startOf(r, i, isFar)));
     this.others.filter((r) => r.isThrough).forEach((r, i) => r.leave(2 + i * 9));
+  }
+
+  // Uzun hatların tramvayı yolun ortasında başlar, böylece merkeze uzak sürücü de onlarla karşılaşır
+  startOf({ route, key }, i, isFar) {
+    if (i > 0 && LONG_LINES.some((n) => lapKey(n) === key)) return Math.floor(route.stops.length * (key === '1round' ? 0.75 : 0.25));
+    if (!isFar) return 0;
+    return i ? route.stops.findIndex((x) => x.name === 'Luisenplatz') : farStop(route);
   }
 
   showSigns() {
@@ -157,7 +165,7 @@ export class Session {
     if (r.locked < LOCKED && r.stuck < patience) return;
     if (r.isThrough) { r.leave(AWAY[0]); return; }
     const far = (k) => { const p = r.path.at(r.route.stops[k].s); return Math.hypot(p.x - me.x, p.z - me.z); };
-    const ends = [0, r.route.stops.findIndex((x) => x.name === 'Schloss')].sort((a, b) => far(b) - far(a));
+    const ends = [0, farStop(r.route)].sort((a, b) => far(b) - far(a));
     const others = this.running.filter((o) => o !== r);
     if (!ends.some((k) => { r.reset(k); return this.canPlace(r, others); })) r.away = 1;
   }

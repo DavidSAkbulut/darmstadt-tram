@@ -1,12 +1,15 @@
 import * as THREE from 'three';
-import { Batch, flatPolygon, hash, ribbon } from './geo.js';
+import { Batch, Tiles, byTile, flatPolygon, hash, ribbon } from './geo.js';
 import { textTexture } from './text.js';
 
 const LAYERS = [
   { keys: ['road'], tex: 'asphalt', scale: 9, tint: 0x8b8d90, rough: 0.88 },
+  { keys: ['lawn'], tex: 'grass', scale: 5, tint: 0xa3b088, rough: 0.95, soft: true }, // çimli ray yatağı
+  { keys: ['apron'], tex: 'asphalt', scale: 7, tint: 0x9a9b98, rough: 0.9 }, // depo
   { keys: ['walk'], tex: 'paving', scale: 5.6, tint: 0xb9b1a6, rough: 0.8 },
   { keys: ['pave'], tex: 'paving', scale: 7.2, tint: 0x9d9a94, rough: 0.84 },
   { keys: ['square'], tex: 'fan', scale: 3.2, tint: 0xa5a09a, rough: 0.82 },
+  { keys: ['setts'], tex: 'setts', scale: 2.4, tint: 0xb3b0a6, rough: 0.86 }, // Katharinenstraße durağının arkasındaki küçük parke
   { keys: ['yard'], tex: 'grass', scale: 8, tint: 0x9c9a80, rough: 0.95, soft: true },
   { keys: ['trackbed'], tex: 'cobble', scale: 3.4, tint: 0x9b9894, rough: 0.82 },
   { keys: ['ballast'], tex: 'cobble', scale: 2, tint: 0x6e655c, rough: 0.95 },
@@ -81,35 +84,47 @@ function fanTexture() {
   return t;
 }
 
+// Yarım kaydırmalı küçük gri beton parke
+function settsTexture() {
+  const [SIZE, ROWS, COLUMNS] = [512, 24, 12];
+  const [h, w] = [SIZE / ROWS, SIZE / COLUMNS];
+  const t = textTexture(SIZE, SIZE, (c) => {
+    c.fillStyle = '#6c6a62'; c.fillRect(0, 0, SIZE, SIZE);
+    for (let r = 0; r < ROWS; r++) for (let k = -1; k < COLUMNS; k++) {
+      const tone = 132 + hash(r * 31 + ((k + COLUMNS) % COLUMNS) * 7) * 38; c.fillStyle = `rgb(${tone + 2},${tone},${tone - 7})`;
+      c.fillRect((k + (r % 2) / 2) * w + 1.5, r * h + 1.5, w - 3, h - 3);
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+
 export function buildGround(map, images, uniforms) {
-  const textures = { ...images, fan: fanTexture() };
+  const textures = { ...images, fan: fanTexture(), setts: settsTexture() };
   const group = new THREE.Group();
   for (const layer of LAYERS) {
-    const batch = new Batch({ uv: 2 });
-    layer.keys.forEach((k) => map.ground[k].forEach((rings) => flatPolygon(batch, rings, 0, (x, z) => ({ uv: [x / layer.scale, z / layer.scale] }))));
+    const tiles = new Tiles({ uv: 2 });
+    layer.keys.forEach((k) => map.ground[k].forEach((rings) => flatPolygon(tiles.at(...rings[0][0]), rings, 0, (x, z) => ({ uv: [x / layer.scale, z / layer.scale] }))));
     const material = new THREE.MeshStandardMaterial({ map: textures[layer.tex], color: layer.tint, roughness: layer.rough, normalMap: textures[`${layer.tex}_n`] ?? null });
     if (material.normalMap) material.normalScale.set(0.9, 0.9);
     patch(material, uniforms, Boolean(layer.soft));
-    const mesh = new THREE.Mesh(batch.build(), material);
-    mesh.receiveShadow = true;
-    mesh.name = `ground_${layer.tex}`;
-    group.add(mesh);
+    tiles.meshes(material, `ground_${layer.tex}`).forEach((mesh) => { mesh.receiveShadow = true; group.add(mesh); });
   }
   const water = new Batch({});
   map.ground.water.forEach((rings) => flatPolygon(water, rings, 0.01));
   group.add(new THREE.Mesh(water.build(), new THREE.MeshStandardMaterial({ color: 0x15303a, roughness: 0.06 })));
-  const marks = new Batch({});
-  map.marks.forEach((line) => dashes(line).forEach((d) => ribbon(marks, d, 0, 0.13, 0.008)));
-  group.add(new THREE.Mesh(marks.build(), decal({ color: 0xb9bab5, roughness: 0.7 })));
-  group.add(kerbs(map.kerbs), horizon(map.tunnel.ramps));
+  const marks = new Tiles({});
+  map.marks.forEach((line) => dashes(line).forEach((d) => ribbon(marks.at(...d[0]), d, 0, 0.13, 0.008)));
+  group.add(...marks.meshes(decal({ color: 0xb9bab5, roughness: 0.7 })), ...kerbs(map.kerbs), horizon(map.tunnel.ramps));
   return group;
 }
 
 // Kaldırım taşı: yolun kenarında alçak, açık renk bir şerit
 function kerbs(lines) {
   const [HEIGHT, WIDTH] = [0.09, 0.17];
-  const stone = new Batch({});
-  for (const line of lines) {
+  const tiles = new Tiles({});
+  for (const line of lines.flatMap(byTile)) {
+    const stone = tiles.at(...line[0]);
     ribbon(stone, line, 0, WIDTH, HEIGHT);
     for (let i = 0; i < line.length - 1; i++) {
       const [a, b] = [line[i], line[i + 1]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -121,14 +136,15 @@ function kerbs(lines) {
       }
     }
   }
-  const mesh = new THREE.Mesh(stone.build(), new THREE.MeshStandardMaterial({ color: 0x96948d, roughness: 0.85, side: THREE.DoubleSide }));
-  mesh.receiveShadow = true;
-  return mesh;
+  const meshes = tiles.meshes(new THREE.MeshStandardMaterial({ color: 0x96948d, roughness: 0.85, side: THREE.DoubleSide }));
+  meshes.forEach((mesh) => { mesh.receiveShadow = true; });
+  return meshes;
 }
 
+const [RIM, HORIZON_Z] = [6400, 3200]; // metre; düzlüğün yarıçapı ve ortası
 // Haritanın dışındaki düzlük; tünel rampalarının yeri açıktır
 function horizon(ramps) {
-  const circle = Array.from({ length: 48 }, (_, i) => [Math.cos((i / 48) * Math.PI * 2) * 2600, Math.sin((i / 48) * Math.PI * 2) * 2600]);
+  const circle = Array.from({ length: 48 }, (_, i) => [Math.cos((i / 48) * Math.PI * 2) * RIM, HORIZON_Z + Math.sin((i / 48) * Math.PI * 2) * RIM]);
   const holes = ramps.map(({ p, w }) => {
     const [a, b] = [p[0], p.at(-1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const [ox, oz] = [(-(b[1] - a[1]) / l) * (w / 2 + 1), ((b[0] - a[0]) / l) * (w / 2 + 1)];
     return [[a[0] + ox, a[1] + oz], [b[0] + ox, b[1] + oz], [b[0] - ox, b[1] - oz], [a[0] - ox, a[1] - oz]];

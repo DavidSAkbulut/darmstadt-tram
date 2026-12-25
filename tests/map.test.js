@@ -7,6 +7,8 @@ import { WHOLE_ROUTES } from '../js/sim/lines.js';
 const read = (name) => JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url)));
 const map = read('data/map.json');
 
+const [YARD, SHARP, KINK] = [7000, 0.2, 0.4]; // deponun avlusundaki park raylarına yolcu treni girmez; oradaki makaslar daha serttir
+
 test('Ayrılan raylar güzergâha teğet bağlanır, kırık kalmaz', () => {
   // Ayrım, sefer yollarından birine ya da kendinden önce çizilmiş bir raya bağlanabilir
   const sample = (path) => Array.from({ length: Math.floor(path.length * 2) }, (_, i) => path.at(i / 2));
@@ -21,7 +23,7 @@ test('Ayrılan raylar güzergâha teğet bağlanır, kırık kalmaz', () => {
       const [dx, dz] = [tip[0] - before[0], tip[1] - before[1]];
       const sine = Math.min(...touching.map((p) => Math.abs(dx * p.dz - dz * p.dx) / Math.hypot(dx, dz)));
       joints++;
-      assert.ok(sine < 0.2, `${tip} ${sine.toFixed(2)}`);
+      assert.ok(sine < (tip[1] > YARD ? KINK : SHARP), `${tip} ${sine.toFixed(2)}`);
     }
   }
   assert.ok(joints > 20, String(joints));

@@ -176,6 +176,11 @@ def clear_stop(line, stop, least, rails):
 def traffic_net(lanes, trackbed, solid, rails):
     """Kavşaklar ve durma çizgileri. Her şerit için [durma, çıkış, kavşak, faz, raydan geçer mi, direk x, z]."""
     hits = []; near_track = trackbed.buffer(.5); [prepare(g) for g in (trackbed, solid, near_track)]
+    for i, lane in enumerate(lanes):  # rayın üstünde biten şerit rayın önünde biter; yoksa tramvayı bekleyen araç yolu kapatır
+        line = LineString(lane["p"]); on = spans(line, lane["y"], trackbed)
+        if not on or on[-1][1] < line.length - 4 or on[-1][0] < 60: continue
+        end = on[-1][0] - 5.5; keep = [k for k, q in enumerate(lane["p"]) if line.project(Point(q)) <= end]
+        print("şerit kısaldı", i, round(line.length), "->", round(end)); lane["p"] = [lane["p"][k] for k in keep]; lane["y"] = [lane["y"][k] for k in keep]
     for i, lane in enumerate(lanes):
         line = LineString(lane["p"])
         for a, b in spans(line, lane["y"], trackbed): hits.append(dict(l=i, a=a, b=b, tram=True, p=line.interpolate((a + b) / 2), track=[line.interpolate(a + (b - a) * k / 3) for k in range(4)] + (long_shared(line, a, b, rails) if b - a > 40 else [])))

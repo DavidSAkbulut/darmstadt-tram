@@ -153,7 +153,7 @@ export function buildStops(map, paths, models) {
   const group = new THREE.Group();
   const [parts, m, glow] = [new Parts(), materials(), []];
   let boxes = 0;
-  map.shelters.forEach((s) => (s[6] === 1 ? glassBox(parts, m, s, boxes++) : s[6] === 2 ? flatShelter(parts, m, s) : s[6] === 3 ? roundShelter(parts, m, s) : shelter(parts, m, models, s)));
+  map.shelters.filter((s) => s[6] !== 4).forEach((s) => (s[6] === 1 ? glassBox(parts, m, s, boxes++) : s[6] === 2 ? flatShelter(parts, m, s) : s[6] === 3 ? roundShelter(parts, m, s) : shelter(parts, m, models, s)));
   map.roofs.forEach((r) => openRoof(parts, m, r));
   lanterns(parts, m, map);
   m.tints.forEach((t) => t.emissive.copy(t.color));

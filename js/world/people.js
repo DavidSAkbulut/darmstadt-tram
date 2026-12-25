@@ -89,7 +89,8 @@ export class People {
     };
     this.driver = new Pool(people.driver, this.inside, 6, this.group, false);
     this.tints = TINTS.map((c) => new THREE.Color(c));
-    this.bystanders = ['round', '3round'].flatMap((key, n) => map.routes[key].stops.flatMap((stop, k) => this.waitersFor(stop, k + n * 40, paths[key])));
+    const isNew = (key, stop) => key !== '1round' || !map.routes.round.stops.some((x) => x.name === stop.name); // ortak durakta iki kez beklenmez
+    this.bystanders = ['round', '3round', '1round'].flatMap((key, n) => map.routes[key].stops.filter((stop) => isNew(key, stop)).flatMap((stop, k) => this.waitersFor(stop, k + n * 40, paths[key])));
     this.places = new Map();
     this.crowd = emptyCrowd();
     this.poise = new Map();
@@ -102,7 +103,7 @@ export class People {
     return Array.from({ length: 5 }, (_, i) => {
       const r = (n) => hash(k * 31 + i * 7 + n);
       const at = path.at(stop.a + 3 + ((i + r(1) * 0.7) / 5) * (stop.b - stop.a - 6));
-      const off = 3 + r(2) * 0.25;
+      const off = 3 + (stop.gap ?? 0) + r(2) * 0.25;
       const [x, z] = [at.x - at.dz * off, at.z + at.dx * off];
       return { x, z, y: this.isOnDeck(x, z) ? PLATFORM_Y : 0, yaw: Math.atan2(-at.dx, -at.dz) + Math.PI / 2 + (r(3) - 0.5) * 1.7, look: (k * 5 + i) % STANDING, size: 0.96 + r(4) * 0.07 };
     });

@@ -11,6 +11,11 @@ const STOPS = Object.freeze([ // ad, güzergâh, yazının yeri (dx, dy, hiza), 
   ['Kasinostraße', '3round', 0, -36, 'middle', false], ['Klinikum', '3round', 0, -36, 'middle', true], ['Willy-Brandt-Platz', '3round', 34, 12, 'start', false],
 ]);
 
+// Eberstadt kolu yatık çizilir: solda şehir merkezi, sağda depo
+const LONG = Object.freeze({ from: -900, scale: 0.218, middle: 300, height: 540, axis: 290, minHouse: 200, reach: 420 });
+const MAIN = ['Schloss', 'Hauptbahnhof', 'Landskronstraße', 'Katharinenstraße', 'Frankenstein'];
+// Yatık yazılan adlar: noktaya göre yer ve hizalama; ötekiler eğik yazılır
+const LEVEL = Object.freeze({ Schloss: [-22, 9, 'end'], Luisenplatz: [-22, 9, 'end'], Hauptbahnhof: [24, 9, 'start'], 'Berliner Allee': [22, 26, 'start'], Kirche: [10, 46, 'start'] });
 const point = ([x, z]) => [Math.round(x - VIEW.left), Math.round(z - VIEW.top)];
 const isInside = ([x, y]) => x >= 0 && y >= 0 && x <= VIEW.width && y <= VIEW.height;
 const area = (ring) => Math.abs(ring.reduce((sum, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return sum + x * v - u * y; }, 0)) / 2;
@@ -52,8 +57,31 @@ function build(map) {
     + `<path class="houses" d="${houses}"/><path class="line line-3" d="${draw(simplify(three.pts))}"/><path class="line line-3 is-shared" d="${both}"/><path class="line" d="${draw(simplify(two.pts))}"/>${marks}</svg>`;
 }
 
+const turned = ([x, z]) => [Math.round((z - LONG.from) * LONG.scale * 10) / 10, Math.round((LONG.axis - (x - LONG.middle) * LONG.scale) * 10) / 10];
+const path = (line) => `M${line.map((p) => turned(p).join(' ')).join('L')}`;
+
+function buildLong(map) {
+  const { '1out': one, '7out': seven } = map.routes;
+  const near = one.pts.filter((_, i) => i % 20 === 0);
+  const houses = map.buildings.map((b) => b.r[0]).filter((ring) => ring[0][1] > LONG.from && area(ring) > LONG.minHouse && near.some((p) => Math.hypot(p[0] - ring[0][0], p[1] - ring[0][1]) < LONG.reach))
+    .map((ring) => `${path(simplify([...ring, ring[0]], 4).slice(0, -1))}z`).join('');
+  const south = one.stops.slice(one.stops.findLastIndex((s) => s.name === 'Rhein-/Neckarstraße'));
+  const list = [...one.stops.slice(0, 2).map((s) => ({ ...s, route: one })), { ...seven.stops.find((s) => s.name === 'Schloss'), route: seven }, { ...seven.stops.find((s) => s.name === 'Luisenplatz'), route: seven }, ...south.map((s) => ({ ...s, route: one }))]
+    .filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i);
+  const marks = list.map(({ name, s, route }) => {
+    const [x, y] = turned(route.pts[Math.min(route.pts.length - 1, Math.round(s / 2))]);
+    const [dx, dy, anchor] = LEVEL[name] ?? [];
+    const spot = anchor ? `x="${x + dx}" y="${y + dy}" text-anchor="${anchor}"` : `transform="translate(${x + 6} ${y - 20}) rotate(-38)"`;
+    return `<circle class="stop" cx="${x}" cy="${y}" r="9"/><text${MAIN.includes(name) ? '' : ' class="minor"'} ${spot}>${name}</text>`;
+  }).join('');
+  return `<svg class="map map-long" viewBox="0 0 1960 ${LONG.height}" role="img" aria-labelledby="long-title"><title id="long-title">Linie 1, Linie 7: ${list.map((s) => s.name).join(', ')}</title>`
+    + `<path class="houses" d="${houses}"/><path class="line line-7" d="${path(simplify(seven.pts, 3))}"/><path class="line line-1" d="${path(simplify(one.pts, 3))}"/>${marks}</svg>`;
+}
+
 const page = readFileSync(at('index.html'), 'utf8');
-const old = /<svg class="map"[\s\S]*?<\/svg>/;
-if (!old.test(page)) throw new Error('index.html içinde harita bulunamadı');
-const svg = build(JSON.parse(readFileSync(at('data/map.json'), 'utf8')));
-writeFileSync(at('index.html'), page.replace(old, () => svg));
+const map = JSON.parse(readFileSync(at('data/map.json'), 'utf8'));
+const drawn = [[/<svg class="map"[\s\S]*?<\/svg>/, build], [/<svg class="map map-long"[\s\S]*?<\/svg>/, buildLong]].reduce((text, [old, make]) => {
+  if (!old.test(text)) throw new Error('index.html içinde harita bulunamadı');
+  return text.replace(old, () => make(map));
+}, page);
+writeFileSync(at('index.html'), drawn);

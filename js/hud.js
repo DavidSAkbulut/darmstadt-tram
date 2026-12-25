@@ -16,8 +16,13 @@ export class Hud {
     if (isFree) { this.line.replaceChildren(); return; }
     const last = trip.stops.at(-1).target; const first = trip.stops[0].target;
     this.line.classList.toggle('is-long', trip.stops.length > 5);
+    // Uzun hatta yalnız başın, sonun ve ortadaki durağın adı yazılır; ötekiler üst üste binerdi
+    const end = trip.stops.findIndex((s) => s.name === trip.stops.at(-1).name && s.target > (first + last) / 2);
+    const off = (s) => Math.abs(s.target - (first + last) / 2);
+    const middle = trip.stops.reduce((best, s, i) => (off(s) < off(trip.stops[best]) ? i : best), 0);
     this.line.replaceChildren(...trip.stops.map((s, i) => {
       const li = document.createElement('li');
+      li.classList.toggle('is-main', [0, middle, end].includes(i));
       li.style.left = `${((s.target - first) / (last - first)) * 100}%`;
       const name = document.createElement('span'); name.textContent = i && trip.stops[i - 1].name === s.name ? '' : s.name;
       li.append(name);

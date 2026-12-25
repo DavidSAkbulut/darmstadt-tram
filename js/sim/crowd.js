@@ -26,7 +26,7 @@ function arrive(crowd, index, stop, random) {
   const count = stop.waiting;
   const people = Array.from({ length: count }, (_, i) => ({
     id: crowd.next + i, look: lookOf(crowd.next + i), mode: 'wait', gait: 0, moving: false, turn: (random() - 0.5) * 1.8,
-    along: stop.target - 2 - random() * Math.min(28, stop.target - stop.from - 3), off: 1.95 + random() * 0.75, goals: [],
+    along: stop.target - 2 - random() * Math.min(28, stop.target - stop.from - 3), off: 1.95 + (stop.gap ?? 0) + random() * 0.75, goals: [],
   }));
   return { ...crowd, stop: index, waiting: count, leaving: 0, next: crowd.next + count, people: [...crowd.people.map(remain), ...people] };
 }
@@ -56,7 +56,7 @@ function alight(crowd, count, doors, stop, random) {
   const out = Array.from({ length: count }, (_, i) => {
     const door = doors[open[Math.floor(random() * open.length)]];
     const way = random() < 0.5 ? -1 : 1;
-    const lane = 2.35 + random() * 0.5;
+    const lane = 2.35 + (stop.gap ?? 0) + random() * 0.5; // peron şeridin ötesindeyse oraya geçilir
     const end = clamp(door + way * (9 + random() * 16), stop.from + 0.5, stop.to - 0.3);
     return { id: crowd.next + i, look: lookOf(crowd.next + i), mode: 'leave', gait: random(), moving: true, turn: 0, along: door, off: INSIDE, goals: [[door, 1.7], [door + way * 1.1, lane], [end, lane]] };
   });

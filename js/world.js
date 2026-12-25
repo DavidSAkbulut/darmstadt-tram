@@ -11,6 +11,11 @@ import { TramLights } from './world/tramlights.js';
 import { asset } from './assets.js';
 import { buildLandmarks } from './world/landmarks.js';
 import { buildTunnel } from './world/tunnel.js';
+import { buildBarriers } from './world/barriers.js';
+import { buildDepot } from './world/depot.js';
+import { buildKatharinen } from './world/katharinen.js';
+import { buildPines } from './world/pines.js';
+import { buildVillage } from './world/village.js';
 import { buildWreck } from './world/wreck.js';
 import { Atmosphere } from './world/sky.js';
 import { Precipitation } from './world/weather.js';
@@ -43,11 +48,13 @@ export class World {
     this.city = buildCity(map, textures);
     this.landmarks = buildLandmarks(map);
     this.track = buildTrack(map, textures, this.paths, models);
-    const near = WHOLE_ROUTES.flatMap((k) => map.routes[k].pts.filter((_, i) => i % 3 === 0));
+    const near = WHOLE_ROUTES.flatMap((k) => { const path = this.paths[k]; return Array.from({ length: Math.floor(path.length / 2) }, (_, i) => { const { x, z } = path.at(i * 2); return [x, z]; }); });
+    this.depot = buildDepot(map);
+    this.south = [this.depot, buildKatharinen(map, this.paths), buildVillage(map.buildings)]; // Eberstadt yolundaki özel yapılar
     this.props = buildProps(map, (x, z) => near.every(([a, b]) => Math.hypot(a - x, b - z) > 2.6), models);
     this.traffic = new Traffic(map, 0.42, models);
     this.people = new People(map, this.paths, models);
-    this.scene.add(this.groundGroup, this.city.group, this.landmarks.group, buildTunnel(map.tunnel, textures), this.track.group, this.props.group, this.traffic.group, this.people.group, buildWreck(models, this.paths.round));
+    this.scene.add(this.groundGroup, this.city.group, this.landmarks.group, buildTunnel(map.tunnel, textures), this.track.group, ...this.south.map((x) => x.group), buildBarriers(map.barriers), buildPines(map.pines), this.props.group, this.traffic.group, this.people.group, buildWreck(models, this.paths.round));
     this.sky = new Atmosphere(this.scene, renderer);
     this.drops = new Precipitation(this.scene);
     this.mirror = new GroundMirror(this.ground);
@@ -68,6 +75,7 @@ export class World {
     this.props.lamps.setLevel(time.lamps, this.scene.fog.density);
     this.landmarks.setConditions(time.windows, weather.snow);
     this.track.setLamps(time.lamps);
+    this.south.forEach((x) => x.setLamps(time.lamps));
     this.traffic.setLamps(time.lamps);
     this.people.setLamps(time.lamps);
     this.drops.apply(weather, this.scene.fog.color);
@@ -78,6 +86,7 @@ export class World {
     this.ground.uTime.value = clock;
     this.sky.follow(focus, camera.position);
     this.props.lamps.update(focus);
+    this.depot.update(focus);
     this.drops.update(clock, camera.position);
     const hits = this.traffic.update(dt, trams, camera.position, isLive ? runners.map((r) => r.body()) : []);
     this.people.update(dt, camera, runners);

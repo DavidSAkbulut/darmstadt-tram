@@ -4,7 +4,7 @@ import { loadTextures, World } from './world.js';
 import { loadModels } from './world/models.js';
 import { Session } from './session.js';
 import { FreeRunner, Runner } from './runner.js';
-import { DIRECTIONS, DRIVABLE, FREE, routeKey, terminalOf } from './sim/lines.js';
+import { DIRECTIONS, DRIVABLE, FREE, LINES, isTerminal, placeOf, routeKey, terminalOf } from './sim/lines.js';
 import { CameraRig } from './cameras.js';
 import { drawScreens } from './cab.js';
 import { Post } from './post.js';
@@ -126,7 +126,7 @@ async function start() {
   if (state.session.player.surface !== 'dry') hud.toast(t('hintSlippery'), 'hint');
   hud.toast(t('hintStart'), 'hint');
   if (isFree) hud.toast(t('hintSwitch'), 'hint');
-  else audio.announce(welcome(terminalOf(routeKey(chosen), chosen.line), chosen.line));
+  else audio.announce(welcome(placeOf(terminalOf(routeKey(chosen), chosen.line)), chosen.line));
 }
 
 function finish() {
@@ -181,8 +181,8 @@ function drive(dt) {
   if (trip.next > state.announced && target && !target.served && trip.motion.v > 3) {
     state.announced = trip.next;
     // Hauptbahnhof'tan sonra yolcusuz dönüş halkası gelir; anons yerine sürücüye ipucu verilir.
-    if (session.options.line !== FREE && trip.stops[trip.next - 1].name === target.name) hud.toast(t('loop'), 'hint');
-    else audio.announce(nextStop(target.name, session.options.line !== FREE && (target.name === 'Hauptbahnhof' || trip.next === trip.stops.length - 1)));
+    if (session.options.line !== FREE && isTerminal(target.name) && trip.stops[trip.next - 1].name === target.name) hud.toast(t('loop'), 'hint');
+    else audio.announce(nextStop(target.name, session.options.line !== FREE && (isTerminal(target.name) || trip.next === trip.stops.length - 1)));
   }
   audio.update({ v: s.v, effort: s.effort, curvature: s.isSlipping ? Math.max(SLIP_SQUEAL, Math.abs(s.curvature)) : s.curvature, rain: world.weather.rain, active: true, inside: rig.mode === 'cab' || rig.mode === 'seat', ...surroundings(session) });
 }
@@ -285,7 +285,11 @@ function describe() {
   const v = VEHICLES[options.vehicle];
   const isFree = options.line === FREE;
   $('menu-line').textContent = isFree ? 'S' : options.line;
-  $('menu-route').textContent = isFree ? t('freeRoute') : 'Hauptbahnhof – Schloss';
+  $('menu-route').textContent = isFree ? t('freeRoute') : LINES[options.line].ends.map(placeOf).join(' – ');
+  if (!isFree) {
+    const [from, to] = LINES[options.line].ends.map((x) => placeOf(x).replace('Hauptbahnhof', 'Hbf'));
+    $('way-out').textContent = `${from} → ${to}`; $('way-back').textContent = `${to} → ${from}`;
+  }
   $('line-about').textContent = t(isFree ? 'aboutFree' : `about${options.line}`);
   const facts = [[t('built'), String(v.year)], [t('length'), `${v.length.toLocaleString(language(), { maximumFractionDigits: 1 })} m`], [t('places'), String(v.seats + v.standing)], [t('weight'), `${v.massT.toLocaleString(language())} t`]];
   $('facts').replaceChildren(...facts.map(([k, x]) => { const d = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd'); dt.textContent = k; dd.textContent = x; d.append(dt, dd); return d; }));

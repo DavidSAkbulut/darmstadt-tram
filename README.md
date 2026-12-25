@@ -1,6 +1,6 @@
 # Darmstadt Tram
 
-Drive line 2 or 3 from Darmstadt Hauptbahnhof to the Schloss, in the browser. No install, no build step.
+Drive a Darmstadt tram in the browser: lines 1 and 7 all the way to Eberstadt, lines 2 and 3 to the Schloss. No install, no build step.
 
 **[Website](https://davidsakbulut.github.io/darmstadt-tram/)** · **[Play](https://davidsakbulut.github.io/darmstadt-tram/play.html)** · Trailer: [Deutsch](https://www.youtube.com/shorts/-jPi071NyvM), [English](https://www.youtube.com/shorts/ekHUkeEnc8A), [Türkçe](https://www.youtube.com/shorts/WCuOeRHHn1U)
 
@@ -15,8 +15,11 @@ The game speaks German, English and Turkish.
 - The real track from OpenStreetMap. Drive one way or the full round trip.
   - Line 2: Hauptbahnhof, Berliner Allee, Rhein-/Neckarstraße, Luisenplatz, Schloss.
   - Line 3: Hauptbahnhof, Kirschenallee, Kasinostraße, Klinikum, Willy-Brandt-Platz, Luisenplatz, Schloss. It runs the loops at both ends the other way round. For that the game adds one switch east of the Schloss that OpenStreetMap does not show.
+  - Line 1: Hauptbahnhof, Berliner Allee, Rhein-/Neckarstraße, then 15 stops south to Eberstadt Frankenstein. About nine kilometres; the trams turn on the track around the depot hall.
+  - Line 7: Schloss, Luisenplatz, Rhein-/Neckarstraße, then the same way to Eberstadt.
+- Eberstadt with its main street, the Katharinenstraße stop built after the real one and the depot with parked trams.
 - Free drive (Sonderfahrt) with two historic trams: car 57 (1925) with its trailer and the articulated ST7 (1961): at each switch you choose left, straight or right. Tracks that leave the map are closed.
-- Lines 1 and 9 cross the map with their own trams. Line 1 runs between Eberstadt and Maulbeerallee via Hauptbahnhof, line 9 to Griesheim.
+- Trams of the other lines run on the same tracks: line 8 between Alsbach and Arheilgen, line 9 to Griesheim.
 - Day, blue hour or night; clear, fog, rain or snow. Wet and snowy rails lengthen the braking distance.
 - Tram signals, speed boards, passengers, traffic, a timetable and a score out of 100.
 - An autopilot if you would rather watch.

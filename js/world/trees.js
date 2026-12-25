@@ -24,6 +24,8 @@ function leafMaterial(map, snow) {
   return material;
 }
 
+const HORIZON = 1100; // metre; daha uzaktaki ağaç binaların ve sisin arkasında kalır
+
 // Ağaçlar: yakında ayrıntılı, uzakta hafif
 export class Trees {
   constructor(map, models, snow) {
@@ -53,7 +55,7 @@ export class Trees {
     this.kinds.forEach((kind) => [kind.near, kind.middle, kind.far].forEach(([, leaves]) => { leaves.visible = this.snow.value < 0.5; }));
     if (this.last && Math.hypot(this.last.x - x, this.last.z - z) < STEP && this.last.near === this.near) return;
     this.last = { x, z, near: this.near };
-    const bands = [['near', 0, this.near], ['middle', this.near, SHADED], ['far', SHADED, Infinity]];
+    const bands = [['near', 0, this.near], ['middle', this.near, SHADED], ['far', SHADED, HORIZON]];
     for (const kind of this.kinds) {
       const spots = kind.spots.map((t) => ({ t, d: Math.hypot(t.x - x, t.z - z) }));
       for (const [band, from, to] of bands) {

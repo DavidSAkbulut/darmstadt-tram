@@ -4,7 +4,7 @@ import { buildTrip, stepTrip, toggleDoors } from './sim/trip.js';
 import { claimOf } from './sim/yielding.js';
 import { bodyPoints } from './sim/ahead.js';
 import { choose, extend, replan, startPlan, switchAhead } from './sim/free.js';
-import { FREE, enter, isThrough, signOf, terminalOf, throughRoute, turnsOf } from './sim/lines.js';
+import { FREE, enter, isThrough, placeOf, signOf, terminalOf, throughRoute, turnsOf } from './sim/lines.js';
 import { massOf } from './sim/physics.js';
 import { VEHICLES } from './sim/vehicles.js';
 import { loadTram, TramView } from './tram.js';
@@ -15,7 +15,7 @@ export const STEP = 1 / 60;
 export class Runner {
   static async create(world, id, key, surface) {
     const { line } = world.map.routes[key];
-    const view = new TramView(await loadTram(id), id, world.textures, { line, name: terminalOf(key, line) });
+    const view = new TramView(await loadTram(id), id, world.textures, { line, name: placeOf(terminalOf(key, line)) });
     return new Runner(world, id, key, surface, view);
   }
 
@@ -67,7 +67,7 @@ export class Runner {
     const sign = signOf(this.trip.motion.s, this.turns, this.key, line);
     if (sign === this.sign) return;
     this.sign = sign;
-    this.view.setDestination({ line, name: sign });
+    this.view.setDestination({ line, name: placeOf(sign) });
   }
 
   // Kavşakları kapatan noktalar

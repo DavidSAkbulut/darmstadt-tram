@@ -10,7 +10,7 @@ import { VEHICLES } from '../js/sim/vehicles.js';
 import { bodyPoints, roomAhead } from '../js/sim/ahead.js';
 import { opposing } from '../js/sim/blocks.js';
 import { isFree, roomOf } from '../js/sim/fleet.js';
-import { enter, isThrough, routeKey, signOf, terminalOf, throughRoute, turnsOf } from '../js/sim/lines.js';
+import { enter, farStop, isThrough, routeKey, signOf, terminalOf, throughRoute, turnsOf } from '../js/sim/lines.js';
 
 const map = JSON.parse(readFileSync(new URL('../data/map.json', import.meta.url)));
 const paths = Object.fromEntries(Object.entries(map.routes).map(([k, r]) => [k, new Path(r.pts)]));
@@ -39,7 +39,7 @@ function drive(r, room) {
 const touching = (a, b) => roomAhead(a.path, a.trip.motion.s, bodyPoints(b.path, b.trip));
 
 test('Karşılıklı tek ray kesimleri iki hatta da aynı yeri gösterir', () => {
-  assert.equal(opposing(paths.round, paths['1']).length, 0);
+  assert.equal(opposing(paths.round, paths['8']).length, 0);
   const found = opposing(paths.round, paths['3round']);
   assert.ok(found.length >= 2, JSON.stringify(found));
   for (const { a, b } of found) {
@@ -49,9 +49,22 @@ test('Karşılıklı tek ray kesimleri iki hatta da aynı yeri gösterir', () =>
 });
 
 test('Tabela hattın iki ucu arasında değişir', () => {
-  assert.equal(terminalOf('1', 1), 'Maulbeerallee');
-  assert.equal(signOf(900, turnsOf(paths['1'], map.routes['1']), '1', 1), 'Maulbeerallee');
-  assert.equal(terminalOf('1back', 1), 'Eberstadt');
+  assert.equal(terminalOf('8', 8), 'Arheilgen');
+  assert.equal(signOf(900, turnsOf(paths['8'], map.routes['8']), '8', 8), 'Arheilgen');
+  assert.equal(terminalOf('8back', 8), 'Alsbach');
+  for (const [key, home] of [['1round', 'Hauptbahnhof'], ['7round', 'Schloss']]) {
+    const route = map.routes[key];
+    const turns = turnsOf(paths[key], route);
+    const [arrive, leave] = route.stops.filter((x) => x.name === 'Frankenstein').map((x) => x.s);
+    assert.equal(turns.length, 2, key);
+    assert.ok(turns[0] > arrive - 60 && turns[0] < leave, `${key}: tabela depo halkasında değişir ${turns[0]} ${arrive} ${leave}`);
+    const sign = (s) => signOf(s, turns, key, route.line);
+    assert.equal(sign(1000), 'Frankenstein');
+    assert.equal(sign(leave), home);
+    assert.equal(sign(route.stops.findLast((x) => x.name === 'Eschollbrücker Straße').s), home);
+    assert.equal(sign(paths[key].length - 1), 'Frankenstein');
+    assert.equal(route.stops[farStop(route)].s, leave);
+  }
   for (const key of ['round', '3lap', '3round']) {
     const route = map.routes[key];
     const turns = turnsOf(paths[key], route);
@@ -88,7 +101,7 @@ const CASES = [['out', 'round', 4, 'dry'], ['back', 'round', 0, 'snow'], ['round
 for (const [key, own, start, surface] of CASES) {
   test(`${key}: beş tramvay aynı anda değmeden ve kilitlenmeden gider`, () => {
     const me = runner(key, 'ST15', 0, surface);
-    let list = [{ ...me, trip: toggleDoors(me.trip) }, runner(own, 'ST14', start, surface), { ...runner('1', 'ST13', 0, surface), away: 2 }, { ...runner('1back', 'ST12', 0, surface), away: 11 }, { ...runner('9', 'ST13', 0, surface), away: 20 }];
+    let list = [{ ...me, trip: toggleDoors(me.trip) }, runner(own, 'ST14', start, surface), { ...runner('8', 'ST13', 0, surface), away: 2 }, { ...runner('8back', 'ST12', 0, surface), away: 11 }, { ...runner('9', 'ST13', 0, surface), away: 20 }];
     let [least, still, done] = [Infinity, { t: 0 }, false];
     for (let i = 0; i < 10 * 1500; i++) {
       const live = list.filter((r) => r.away <= 0);

@@ -1,6 +1,6 @@
 import { WHOLE_ROUTES } from '../sim/lines.js';
 import * as THREE from 'three';
-import { Batch, flatPolygon, ribbon, signedArea } from './geo.js';
+import { Batch, Tiles, byTile, flatPolygon, ribbon, signedArea } from './geo.js';
 import { decal } from './ground.js';
 import { buildStops, place } from './stops.js';
 import { FONT, textTexture } from './text.js';
@@ -13,20 +13,19 @@ const std = (color, roughness = 0.6, metalness = 0, extra = {}) => new THREE.Mes
 
 function rails(map) {
   const group = new THREE.Group();
-  const steel = new Batch({});
-  const groove = new Batch({});
-  for (const line of map.tracks) {
+  const [steel, groove] = [new Tiles({}), new Tiles({})];
+  for (const line of map.tracks.flatMap(byTile)) {
     if (line.length < 2) continue;
     for (const side of [-1, 1]) {
-      ribbon(steel, line, side * (GAUGE / 2 + 0.03), 0.06, 0.012);
-      ribbon(groove, line, side * (GAUGE / 2 - 0.025), 0.045, 0.01);
+      ribbon(steel.at(...line[0]), line, side * (GAUGE / 2 + 0.03), 0.06, 0.012);
+      ribbon(groove.at(...line[0]), line, side * (GAUGE / 2 - 0.025), 0.045, 0.01);
     }
   }
   const heavy = new Batch({});
   map.rails.forEach((line) => [-0.75, 0.75].forEach((o) => ribbon(heavy, line, o, 0.08, 0.06)));
-  const steelMesh = new THREE.Mesh(steel.build(), decal({ color: 0xa8adb2, roughness: 0.22, metalness: 0.95 }));
-  steelMesh.receiveShadow = true;
-  group.add(steelMesh, new THREE.Mesh(groove.build(), decal({ color: 0x0b0b0c, roughness: 0.9 })), new THREE.Mesh(heavy.build(), decal({ color: 0x77706a, roughness: 0.45, metalness: 0.8 })));
+  const steelMeshes = steel.meshes(decal({ color: 0xa8adb2, roughness: 0.22, metalness: 0.95 }));
+  steelMeshes.forEach((mesh) => { mesh.receiveShadow = true; });
+  group.add(...steelMeshes, ...groove.meshes(decal({ color: 0x0b0b0c, roughness: 0.9 })), new THREE.Mesh(heavy.build(), decal({ color: 0x77706a, roughness: 0.45, metalness: 0.8 })));
   return group;
 }
 

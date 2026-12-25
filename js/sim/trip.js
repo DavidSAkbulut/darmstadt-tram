@@ -1,6 +1,7 @@
 // Bir seferin kuralları: duraklar, kapılar, yolcular, tarife ve puan. Bütün durum değişmezdir.
 import { initialMotion, stepMotion } from './physics.js';
 import { limitFor } from './limits.js';
+import { isTerminal } from './lines.js';
 import { buildSignals, passSignals, stepSignals } from './signals.js';
 
 export const DOOR_TIME = 2.2;
@@ -19,18 +20,18 @@ const DWELL = 22;
 export function buildTrip({ route, vehicle, limits, random = Math.random, surface = 'dry', from = 0, isFree = false }) {
   const used = route.stops.slice(from);
   if (used.length < 2) throw new Error('Seferde en az iki durak olmalı');
-  const targets = used.map((x) => ({ name: x.name, target: (x.b ?? x.s + 14) - 1.5 }));
+  const targets = used.map((x) => ({ name: x.name, target: (x.b ?? x.s + 14) - 1.5, gap: x.gap ?? 0 }));
   let clock = 25;
   const stops = targets.map((x, i) => {
     if (i > 0) clock += (x.target - targets[i - 1].target) / CRUISE + (i > 1 ? DWELL : 0);
     const isLast = i === targets.length - 1;
     const isFirst = i === 0;
-    // Hauptbahnhof varış peronunda herkes iner; araç dönüş halkasından boş geçer.
-    const isEmptied = isLast || (i > 0 && x.name === 'Hauptbahnhof' && targets[i + 1].name === x.name);
+    // Hauptbahnhof ve Frankenstein varış peronunda herkes iner; araç dönüş halkasından boş geçer.
+    const isEmptied = isLast || (i > 0 && isTerminal(x.name) && targets[i + 1].name === x.name);
     return {
       ...x, due: Math.round(clock / 5) * 5, served: false, missed: false, error: null, departed: null, arrived: null,
       waiting: isEmptied ? 0 : Math.round(10 + random() * (isFirst ? 22 : 14)),
-      leaving: 0, share: isFirst ? 0 : isEmptied || x.name === 'Hauptbahnhof' ? 1 : x.name === 'Schloss' ? 0.85 : 0.15 + random() * 0.25,
+      leaving: 0, share: isFirst ? 0 : isEmptied || isTerminal(x.name) ? 1 : x.name === 'Schloss' ? 0.85 : 0.15 + random() * 0.25,
     };
   });
   return {
