@@ -106,6 +106,6 @@ const freshStop = (x, random) => ({
 export function replan(trip, plan, random = Math.random) {
   const stops = plan.stops.map((x) => trip.stops.find((o) => Math.abs(o.target - x.b + BEFORE_STOP) < SAME) ?? freshStop(x, random));
   const first = trip.stops[0].target + 5;
-  const signals = buildSignals(plan.crossings.filter(([a]) => a > first)).map((g) => { const old = trip.signals.find((o) => Math.abs(o.s - g.s) < SAME); return old ? { ...old, id: g.id } : g; });
+  const signals = buildSignals(plan.crossings.filter(([a]) => a > first), stops.map((x) => x.target)).map((g) => { const old = trip.signals.find((o) => Math.abs(o.s - g.s) < SAME); return old ? { ...old, id: g.id } : g; });
   return { ...trip, stops, signals, limits: plan.limits };
 }

@@ -115,7 +115,7 @@ test('Durağı atlamak ve sinyali çiğnemek puanı düşürür', () => {
 
 test('Tam tur Schloss halkasından dönüp Hauptbahnhof\'ta biter', () => {
   const { stops } = setup('round', 'ST15').trip;
-  assert.deepEqual(stops.map((x) => x.name), ['Hauptbahnhof', 'Berliner Allee', 'Rhein-/Neckarstraße', 'Luisenplatz', 'Schloss', 'Luisenplatz', 'Rhein-/Neckarstraße', 'Berliner Allee', 'Hauptbahnhof', 'Hauptbahnhof']);
+  assert.deepEqual(stops.map((x) => x.name), ['Hauptbahnhof', 'Berliner Allee', 'Rhein-/Neckarstraße', 'Luisenplatz', 'Kongresszentrum', 'Schloss', 'Luisenplatz', 'Rhein-/Neckarstraße', 'Berliner Allee', 'Hauptbahnhof', 'Hauptbahnhof']);
   stops.forEach((x, i) => i && assert.ok(x.target > stops[i - 1].target));
   const { path } = setup('round', 'ST15');
   for (let s = 0; s < path.length; s += 4) assert.ok(Math.abs(path.curvature(s, 6)) < 1 / 13, `keskin viraj ${s}`);
@@ -179,7 +179,7 @@ for (const direction of ['out', 'back', 'round', '3out', '3back', '3round']) {
       const { trip, path } = setup(direction, id, 11, id === 'ST13');
       const rnd = seeded(21);
       let t = trip;
-      while (!t.over && t.time < 1800) {
+      while (!t.over && t.time < 3600) {
         const c = autopilot(t);
         if (c.toggle) t = toggleDoors(t);
         t = stepTrip(t, c, path, DT, rnd);
@@ -194,6 +194,13 @@ for (const direction of ['out', 'back', 'round', '3out', '3back', '3round']) {
     });
   }
 }
+
+test('Sinyal hiçbir hatta durak işaretinin üstüne gelmez', () => {
+  for (const [key, route] of Object.entries(map.routes)) {
+    const { stops, signals } = buildTrip({ route, vehicle: VEHICLES.ST14, limits: [], random: () => 0.5 });
+    for (const x of stops) for (const g of signals) assert.ok(g.s <= x.target - 3 || g.s >= x.target + 3, `${key} ${x.name}: ${(g.s - x.target).toFixed(1)}`);
+  }
+});
 
 test('Kaygan ray: tam kol tekerleği kaydırır, ölçülü kol daha iyi hızlanır ve durur', () => {
   for (const id of VEHICLE_IDS) {
@@ -247,6 +254,6 @@ test('Oto sürüşte kol titremez', () => {
       ticks++;
     }
     assert.ok(trip.over, id);
-    assert.ok(turns < 60, `${id}: kol ${turns} kez sıçrayıp yön değiştirdi`);
+    assert.ok(turns < 6 * trip.stops.length, `${id}: kol ${turns} kez sıçrayıp yön değiştirdi`);
   }
 });

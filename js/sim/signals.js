@@ -1,9 +1,16 @@
 // Kavşaklardaki tramvay sinyalleri (BOStrab): F0 = dur (yatay çizgi), F1 = geç (dikey çizgi).
 const REQUEST_AT = 170;
 const BEFORE = 7;
+const PAST_MARK = 3.5; // metre; sinyal durak işaretinin üstüne gelmez, yoksa tramvay ikisinin arasında bekler kalır
 
-export const buildSignals = (crossings) => crossings.map(([a, b], id) => ({
-  id, s: a - BEFORE, clear: b + 3, aspect: 'F0', wait: null, passed: false,
+// marks: durak işaretleri
+function placeSignal(a, marks) {
+  const s = a - BEFORE;
+  const mark = marks.find((m) => m > s - PAST_MARK && m < a - 1);
+  return mark === undefined ? s : Math.min(mark + PAST_MARK, a - 1);
+}
+export const buildSignals = (crossings, marks = []) => crossings.map(([a, b], id) => ({
+  id, s: placeSignal(a, marks), clear: b + 3, aspect: 'F0', wait: null, passed: false,
 }));
 
 // Tramvay yaklaşınca yeşil talep eder; arada bekleyen durak varsa talep ertelenir.

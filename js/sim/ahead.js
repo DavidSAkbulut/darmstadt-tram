@@ -16,11 +16,11 @@ export const bodyPoints = (path, { motion, vehicle }) => sample(path, motion.s -
 export const pathPoints = (path, trip) => sample(path, trip.motion.s, Math.min(path.length, trip.motion.s + claimedReach(trip)));
 
 // Burundan, yolun üstündeki ilk noktaya mesafe
-export function roomAhead(path, s, points, width = WIDTH) {
+export function roomAhead(path, s, points, width = WIDTH, look = LOOK) {
   const front = path.at(s);
-  const near = points.filter((p) => Math.hypot(p.x - front.x, p.z - front.z) < LOOK + STEP);
+  const near = points.filter((p) => Math.hypot(p.x - front.x, p.z - front.z) < look + STEP);
   if (!near.length) return Infinity;
-  for (let d = 0; d <= LOOK && s + d <= path.length; d += STEP) {
+  for (let d = 0; d <= look && s + d <= path.length; d += STEP) {
     const at = path.at(s + d);
     const gaps = near.map((p) => {
       const [x, z] = [p.x - at.x, p.z - at.z];
@@ -37,12 +37,23 @@ export function roomAhead(path, s, points, width = WIDTH) {
 const FACING = SPACE + 1.5;
 export const isNoseToNose = (roomA, roomB) => roomA < FACING && roomB < FACING;
 
+// Kuş uçuşu bu kadar uzaktaki tramvayın ne gövdesi ne de geçeceği yer görüş alanına girer
+function isFar(a, b) {
+  const [p, q] = [a, b].map(({ path, trip }) => path.at(trip.motion.s));
+  return Math.hypot(p.x - q.x, p.z - q.z) > LOOK + STEP + Math.max(b.trip.vehicle.length, claimedReach(b.trip));
+}
+
 // Yol veren tramvay ötekinin geçeceği rayı da boş bırakır; o raya çoktan girdiyse beklemeden çıkar.
 export function roomFor(runner, other, mustYield) {
   const { path, trip } = runner;
   const { s } = trip.motion;
+  if (isFar(runner, other)) return Infinity;
   const body = roomAhead(path, s, bodyPoints(other.path, other.trip));
   if (!mustYield) return body;
-  const claimed = roomAhead(path, s, pathPoints(other.path, other.trip));
+  const claimed = claimAhead(runner, other);
   return claimed > STEP ? Math.min(body, claimed) : body;
 }
+const claimAhead = ({ path, trip }, other) => roomAhead(path, trip.motion.s, pathPoints(other.path, other.trip));
+
+// Tramvayın burnu ötekinin geçeceği raydadır: geri çekilemez, önce o çıkar
+export const isOnWayOf = (runner, other) => !isFar(runner, other) && roomAhead(runner.path, runner.trip.motion.s, pathPoints(other.path, other.trip), WIDTH, STEP) <= STEP;

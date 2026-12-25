@@ -4,7 +4,7 @@ import { autopilot } from './sim/autopilot.js';
 import { CAR_WIDTH } from './sim/yielding.js';
 import { bodyPoints, roomAhead } from './sim/ahead.js';
 import { areLocked, isFree, roomOf, sectionsOf } from './sim/fleet.js';
-import { FREE, farStop, lapKey, routeKey } from './sim/lines.js';
+import { ENTRY_GAP, FREE, botKeys, farStop, firstStop, isThrough, returnKey, routeKey } from './sim/lines.js';
 import { collideTrams } from './sim/collision.js';
 import { massOf } from './sim/physics.js';
 import { nextSignal } from './sim/signals.js';
@@ -26,10 +26,6 @@ const SEEN = 480; // metre; daha uzaktaki tramvay çizilmez
 const BELOW = -600; // metre; çizilmeyen tramvayın yeri. Gizlenirse ışık sayısı değişir ve bütün gölgelendiriciler yeniden derlenir.
 const CLEAR = 90; // metre; hatta giren tramvayın önünde kazalı araç olmamalı
 
-const LONG_LINES = ['1', '7'];
-// Oyuncunun hattında tur atan bir tramvay, Eberstadt hatları, haritanın kenarından gelen Linie 8 (iki yönde) ve Linie 9
-const othersOf = (line) => [...(line === FREE ? ['3lap', 'round'] : [lapKey(line)]), ...LONG_LINES.filter((n) => n !== line).map(lapKey), '8', '8back', '9'];
-
 export class Session {
   static async create(world, options) {
     const surface = world.weather.snow > 0 ? 'snow' : world.weather.rain > 0 ? 'rain' : 'dry';
@@ -37,7 +33,7 @@ export class Session {
     const first = Math.floor(Math.random() * pool.length);
     const [own, ...rest] = await Promise.allSettled([
       options.line === FREE ? FreeRunner.create(world, options.vehicle, surface) : Runner.create(world, options.vehicle, routeKey(options), surface),
-      ...othersOf(options.line).map((key, i) => Runner.create(world, pool[(first + i) % pool.length], key, surface)),
+      ...botKeys(options.line).map((key, i) => Runner.create(world, pool[(first + i) % pool.length], key, surface)),
     ]);
     // Öteki tramvaylardan biri yüklenemezse sefer onsuz yapılır.
     const others = rest.filter((r) => r.status === 'fulfilled').map((r) => r.value);
@@ -51,7 +47,9 @@ export class Session {
     this.auto = false;
     this.count = 0;
     const all = [player, ...others];
-    all.forEach((a) => all.forEach((b) => { if (a !== b) sectionsOf(a, b); })); // sefer sırasında takılmasın diye önceden
+    // sefer sırasında takılmasın diye önceden; dönüş seferleri de bulunur
+    const ways = all.flatMap((r) => [r, ...(isThrough(r.key) && returnKey(r.key) !== r.key ? [{ key: returnKey(r.key), path: world.paths[returnKey(r.key)] }] : [])]);
+    ways.forEach((a) => ways.forEach((b) => { if (a !== b) sectionsOf(a, b); }));
     player.view.carry(world.tramLights);
     this.deploy();
     this.look();
@@ -63,16 +61,8 @@ export class Session {
 
   // Aynı hattın tramvayı oyuncunun başlamadığı uçtan yola çıkar.
   deploy() {
-    const isFar = this.options.direction !== 'back' || this.options.line === FREE;
-    this.others.filter((r) => !r.isThrough).forEach((r, i) => r.reset(this.startOf(r, i, isFar)));
-    this.others.filter((r) => r.isThrough).forEach((r, i) => r.leave(2 + i * 9));
-  }
-
-  // Uzun hatların tramvayı yolun ortasında başlar, böylece merkeze uzak sürücü de onlarla karşılaşır
-  startOf({ route, key }, i, isFar) {
-    if (i > 0 && LONG_LINES.some((n) => lapKey(n) === key)) return Math.floor(route.stops.length * (key === '1round' ? 0.75 : 0.25));
-    if (!isFar) return 0;
-    return i ? route.stops.findIndex((x) => x.name === 'Luisenplatz') : farStop(route);
+    this.others.filter((r) => !r.isThrough).forEach((r) => r.reset(firstStop(r.key, r.route, this.options)));
+    this.others.filter((r) => r.isThrough).forEach((r, i) => r.leave(2 + i * ENTRY_GAP));
   }
 
   showSigns() {
@@ -141,7 +131,7 @@ export class Session {
     const pilot = autopilot(r.trip, r.room);
     if (pilot.toggle) r.toggleDoors();
     r.step(pilot);
-    if (r.trip.over) { if (r.isThrough) r.leave(AWAY[0] + Math.random() * (AWAY[1] - AWAY[0])); else r.loop(); }
+    if (r.trip.over) { if (r.isThrough) r.turnBack(AWAY[0] + Math.random() * (AWAY[1] - AWAY[0])); else r.loop(); }
     this.unlock(r);
     r.showSign();
   }

@@ -31,7 +31,7 @@ export function rideTest(direction) {
     let cars = placeCars(lanes, 0.42, (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1);
     let travelled = 0;
     let worst = { d: Infinity };
-    for (let i = 0; !trip.over && i < 1800 * 15; i++) {
+    for (let i = 0; !trip.over && i < 3600 * 15; i++) {
       const pilot = autopilot(trip, roomAhead(path, trip.motion.s, streetPoints(cars), CAR_WIDTH));
       if (pilot.toggle) trip = toggleDoors(trip);
       for (let k = 0; k < 4; k++) trip = stepTrip(trip, pilot, path, 1 / 60, half);
@@ -42,10 +42,11 @@ export function rideTest(direction) {
       travelled += cars.reduce((sum, c) => sum + c.v / 15, 0);
       if (i % 3) continue;
       const { s } = trip.motion;
+      const nose = path.at(s);
+      const close = cars.filter((c) => !c.isGone && c.y >= -2 && Math.hypot(c.x - nose.x, c.z - nose.z) < trip.vehicle.length + 30);
       for (let at = Math.max(0, s - trip.vehicle.length); at <= s; at += 2) {
         const p = path.at(at);
-        for (const c of cars) {
-          if (c.isGone || c.y < -2) continue;
+        for (const c of close) {
           const [dx, dz] = [c.x - p.x, c.z - p.z];
           const [along, side] = [Math.abs(dx * c.dx + dz * c.dz), Math.abs(dx * c.dz - dz * c.dx)];
           const d = Math.max(along - c.half, side - (c.isBus ? 1.25 : 0.95)); // tramvay noktasının araç kutusuna uzaklığı
@@ -53,7 +54,7 @@ export function rideTest(direction) {
         }
       }
     }
-    assert.ok(trip.over);
+    assert.ok(trip.over, JSON.stringify([trip.time, trip.motion.s, path.length]));
     assert.ok(worst.d > 1.2, JSON.stringify(worst));
     assert.ok(travelled / cars.length / trip.time > 2, `ortalama hız ${travelled / cars.length / trip.time}`);
   });

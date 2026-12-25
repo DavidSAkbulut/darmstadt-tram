@@ -50,7 +50,8 @@ test('Luisenplatz’ta durup Schloss’a uğramadan Willy-Brandt-Platz’a dön�
   const other = ahead.options.find((o) => o.side !== ahead.side);
   const turned = choose(net, plan, s, other.side);
   assert.deepEqual(turned.stops.filter((x) => x.b > s).slice(0, 2).map((x) => x.name), ['Luisenplatz', 'Willy-Brandt-Platz']);
-  const west = buildPlan(net, edgesTo(edgesTo(SOUTH_WAY, 'Schloss').at(-1), 'Luisenplatz').slice(1));
+  const home = net.findIndex((e) => e.next.length > 1 && e.stops.some((x) => x.name === 'Schloss')); // şehre dönen kol
+  const west = buildPlan(net, edgesTo(home, 'Luisenplatz').slice(1));
   assert.equal(west.stops[0].name, 'Luisenplatz', 'ters yönde de durulur');
   assert.equal(choose(net, plan, s, ahead.side), plan, 'seçili yön planı değiştirmez');
 });

@@ -2,27 +2,44 @@
 export const LINES = Object.freeze({
   1: { ends: ['Hauptbahnhof', 'Frankenstein'] },
   2: { ends: ['Hauptbahnhof', 'Schloss'] },
-  3: { ends: ['Hauptbahnhof', 'Schloss'] },
-  7: { ends: ['Schloss', 'Frankenstein'] },
+  3: { ends: ['Hauptbahnhof', 'Lichtenbergschule'] },
+  4: { ends: ['Griesheim', 'Kranichstein'] },
+  5: { ends: ['Kranichstein', 'Böllenfalltor'] },
+  6: { ends: ['Alsbach', 'Arheilgen'] },
+  7: { ends: ['Lichtenbergschule', 'Frankenstein'] },
   8: { ends: ['Alsbach', 'Arheilgen'] },
-  9: { ends: ['Griesheim', 'Schloss'] },
+  9: { ends: ['Griesheim', 'Böllenfalltor'] },
+  10: { ends: ['Griesheim', 'Hauptbahnhof'] },
 });
 export const FREE = 'free'; // Sonderfahrt: hat ve yön yok, makaslarda sürücü seçer
 export const DRIVABLE = Object.freeze(['1', '2', '3', '7', FREE]);
 export const DIRECTIONS = Object.freeze(['out', 'back', 'round']);
-export const WHOLE_ROUTES = Object.freeze(['round', '3lap', '3round', '1round', '7round', '8', '8back', '9']); // öteki güzergâhlar bunların parçasıdır
-const THROUGH = Object.freeze(['8', '8back', '9']); // haritanın kenarından girip çıkan hatlar
+const THROUGH = Object.freeze(['4', '4back', '5', '5back', '6', '6back', '8', '8back', '9', '9back', '10']); // haritanın kenarından girip çıkan hatlar
+export const WHOLE_ROUTES = Object.freeze(['round', '3lap', '3round', '1round', '7round', ...THROUGH]); // öteki güzergâhlar bunların parçasıdır
 
 export const routeKey = ({ line, direction }) => (line === '2' ? direction : `${line}${direction}`);
 // Aynı hattın öteki tramvayı kapalı turda döner
 export const lapKey = (line) => ({ 2: 'round', 3: '3lap' }[line] ?? `${line}round`);
 export const isThrough = (key) => THROUGH.includes(key);
+// Haritadan çıkan tramvay ters yönün seferiyle geri gelir; Linie 10 haritanın içinde döndüğü için hep aynı seferi yapar
+export const returnKey = (key) => { const other = key.endsWith('back') ? key.slice(0, -4) : `${key}back`; return isThrough(other) ? other : key; };
+// Bilgisayarın tramvayları: her hattan bir tane. Oyuncunun hattındaki başta gelir.
+export const botKeys = (line) => { const own = line === FREE ? '3' : line; return [own, ...Object.keys(LINES).filter((n) => n !== own)].map((n) => (isThrough(n) ? n : lapKey(n))); };
 // Tabelada ve anonsta uçtaki durağın yerine semtin adı okunur
 export const placeOf = (name) => (name === 'Frankenstein' ? 'Eberstadt' : name);
-export const isTerminal = (name) => name === 'Hauptbahnhof' || name === 'Frankenstein'; // yolcusuz dönüş halkası olan uçlar
+export const isTerminal = (name) => ['Hauptbahnhof', 'Frankenstein', 'Lichtenbergschule'].includes(name); // yolcusuz dönüş halkası olan uçlar
 // Seferin öteki ucundaki durağın sırası: oradan kalkılır
 export const farStop = ({ line, stops }) => stops.findLastIndex((x) => x.name === LINES[line].ends[1]);
 export const terminalOf = (key, line) => LINES[line].ends[key.endsWith('back') ? 0 : 1];
+
+// Oyuncunun hattında olmayan turların başladığı yer, durak sayısının oranı: şehre ve uçlara dağılırlar
+const START_AT = Object.freeze({ round: 0.3, '1round': 0.75, '3lap': 0.55, '7round': 0.3 });
+export const ENTRY_GAP = 9; // saniye; kenardan giren tramvaylar bu aralıkla yola çıkar
+// Tur atan botun ilk durağı: oyuncunun hattındaki, oyuncunun başlamadığı uçtan kalkar
+export function firstStop(key, route, { line, direction }) {
+  if (line !== FREE && key === lapKey(line)) return direction === 'back' ? 0 : farStop(route);
+  return Math.floor(route.stops.length * START_AT[key]);
+}
 
 const LOOK = 5; // metre; halka girişi bu adımla aranır
 const APART = 10; // metre; gidiş ve dönüş rayı bundan uzaklaşınca halka başlar
@@ -36,7 +53,7 @@ function loopEntry(path, from, others) {
     if (isInside && isBeside) return s;
     isInside ||= !isBeside;
   }
-  return Infinity; // halka yok, tabela değişmez
+  return from; // halka duraktan sonra (Linie 10): tabela durakta değişir
 }
 
 // Tur atan hattın dönüş halkalarının girişleri: önce uçtaki, sonra baştaki. Tek yönlü seferde halka yoktur.
@@ -45,7 +62,7 @@ export function turnsOf(path, { line, stops }) {
   if (end === undefined || stops.at(-1).s <= end || stops[0].s >= end) return [];
   const points = Array.from({ length: Math.floor(path.length / LOOK) }, (_, i) => ({ s: i * LOOK, ...path.at(i * LOOK) }));
   const [out, back] = [points.filter((p) => p.s < end), points.filter((p) => p.s >= end)];
-  const comesHome = stops.at(-1).name === LINES[line].ends[0]; // Linie 9 haritadan çıkar, baştaki halkaya girmez
+  const comesHome = stops.at(-1).name === LINES[line].ends[0]; // Linie 10 haritadan çıkar, baştaki halkaya girmez
   return [loopEntry(path, end, back), ...(comesHome ? [loopEntry(path, path.length, out)] : [])];
 }
 

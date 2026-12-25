@@ -69,9 +69,9 @@ body { line-height: 1.5; }
 .map text { fill: var(--color-ink); font: 500 34px var(--font-body); paint-order: stroke; stroke: var(--color-band); stroke-width: 10px; }
 .map-long { margin-top: var(--space-lg); } .map-long text { font-size: 28px; }
 .route-name { margin: var(--space-2xl) 0 var(--space-sm); font-weight: 500; font-size: var(--text-xl); }
-.stops.stops-3 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.stops.stops-3 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stops li { --stroke: var(--color-accent); } .stops-3 li { --stroke: var(--color-line-3); }
-.stops { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--gap-columns); margin: 0; padding: 0; list-style: none; }
+.stops { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap-columns); margin: 0; padding: 0; list-style: none; }
 .stops li { display: grid; padding-top: var(--space-md); border-top: 3px solid var(--stroke); }
 .stops b { font-weight: 500; font-size: var(--text-lg); overflow-wrap: anywhere; }
 .stops span { color: var(--color-muted); font-variant-numeric: tabular-nums; }

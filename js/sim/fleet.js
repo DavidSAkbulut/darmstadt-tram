@@ -1,5 +1,5 @@
 // Hattaki bütün tramvayların birbirine göre yeri. Tramvay: { key, path, trip }; listede önde olan öncelikli gider.
-import { isNoseToNose, roomFor } from './ahead.js';
+import { isNoseToNose, isOnWayOf, roomFor } from './ahead.js';
 import { opposing, blockRoom, isInside } from './blocks.js';
 
 const CLEARANCE = 26; // metre; hatta giren tramvayın çevresinde kimse olmamalı
@@ -23,7 +23,8 @@ export function sectionsOf(a, b) {
 export function roomTo(me, other, isYielding) {
   const sections = sectionsOf(me, other);
   const mustClear = sections.some(({ a, b }) => isInside(me.trip, a) && !isInside(other.trip, b));
-  return Math.min(roomFor(me, other, isYielding && !mustClear), blockRoom(me.trip, other.trip, sections, isYielding));
+  const isBlocked = !isYielding && isOnWayOf(other, me); // önceliği olan da, yolunda kalmış tramvayın çıkmasını bekler
+  return Math.min(roomFor(me, other, (isYielding || isBlocked) && !mustClear), blockRoom(me.trip, other.trip, sections, isYielding));
 }
 export const roomOf = (me, list) => {
   const rank = list.indexOf(me);

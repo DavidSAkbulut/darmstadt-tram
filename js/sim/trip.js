@@ -11,7 +11,8 @@ const SLIP_NOTICE = 12; // kayma uyarısı en sık bu kadar saniyede bir
 const CRASH_SPEED = 0.6; // m/s; bundan yavaş değme kaza sayılmaz
 const CRASH_HOLD = 4; // saniye; kazadan sonra araç durduğu yerde bekler
 const CRASH_COST = 20; // puan
-const ELEVATION = { Hauptbahnhof: 129, 'Berliner Allee': 134, 'Rhein-/Neckarstraße': 139, Luisenplatz: 145, Schloss: 148 };
+const ELEVATION = { Hauptbahnhof: 129, 'Berliner Allee': 134, 'Rhein-/Neckarstraße': 139, Luisenplatz: 145, Kongresszentrum: 144, Schloss: 148,
+  'Schulstraße': 154, 'Heinrichstraße': 160, 'Goethestraße': 162, 'Freiberger Platz': 159, Orangerie: 154, Knabenschule: 157, 'Ludwigshöhstraße': 166, Lichtenbergschule: 165 }; // metre, Open-Meteo
 const CRUISE = 6.4; // m/s, tarifenin ortalama hızı
 const DWELL = 22;
 
@@ -37,7 +38,7 @@ export function buildTrip({ route, vehicle, limits, random = Math.random, surfac
   return {
     vehicle, limits, surface, stops, isFree, elevation: elevationProfile(route.stops),
     motion: initialMotion(targets[0].target),
-    signals: buildSignals(route.crossings.filter(([a]) => a > targets[0].target + 5)),
+    signals: buildSignals(route.crossings.filter(([a]) => a > targets[0].target + 5), targets.map((x) => x.target)),
     time: 0, next: 0, passengers: 0, doors: 0, doorsWanted: false, warning: 0, boardTimer: 0,
     over: false, events: [], stats: { overspeed: 0, harsh: 0, signals: 0, missed: 0, emergency: 0, crashes: 0, maxKmh: 0 }, harshCool: 0, slipCool: 0, crashHold: 0,
   };

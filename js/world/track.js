@@ -55,11 +55,14 @@ function platforms(map, textures) {
   return { group, deck };
 }
 
-// Verilen hatların rayına yarım metreden yakın mı
-function nearRails(paths) {
+// Şimdiye kadar eklenen hatların rayına yarım metreden yakın mı
+function nearRails() {
   const key = (x, z) => `${Math.round(x)},${Math.round(z)}`;
-  const cells = new Set(paths.flatMap((p) => Array.from({ length: Math.floor(p.length * 2) }, (_, i) => { const { x, z } = p.at(i / 2); return key(x, z); })));
-  return ({ x, z }) => cells.has(key(x, z));
+  const cells = new Set();
+  return {
+    has: ({ x, z }) => cells.has(key(x, z)),
+    add(path) { for (let s = 0; s < path.length; s += 0.5) { const { x, z } = path.at(s); cells.add(key(x, z)); } },
+  };
 }
 
 // Havai hat: direk, konsol ve temas teli
@@ -67,16 +70,16 @@ function catenary(map, paths) {
   const group = new THREE.Group();
   const wires = [];
   for (const line of map.tracks) for (let i = 0; i < line.length - 1; i++) wires.push(line[i][0], WIRE_Y, line[i][1], line[i + 1][0], WIRE_Y, line[i + 1][1]);
-  const whole = WHOLE_ROUTES.map((k) => paths[k]);
-  for (const [k, path] of whole.entries()) {
-    const isWired = nearRails(whole.slice(0, k)); // ortak rayın üstünde tek taşıyıcı tel vardır
+  const wired = nearRails();
+  for (const path of WHOLE_ROUTES.map((k) => paths[k])) { // ortak rayın üstünde tek taşıyıcı tel vardır
     // Taşıyıcı tel iki direk arasında hafifçe sarkar.
     for (let s = 0; s < path.length - 4; s += 4) {
       const y = (d) => WIRE_Y + 0.45 + 0.55 * ((2 * ((d % 34) / 34) - 1) ** 2);
       const [a, b] = [path.at(s), path.at(s + 4)];
-      if (isWired(a) && isWired(b)) continue;
+      if (wired.has(a) && wired.has(b)) continue;
       wires.push(a.x, y(s), a.z, b.x, y(s + 4 - 1e-6), b.z);
     }
+    wired.add(path);
   }
   const poleGeo = new THREE.CylinderGeometry(0.075, 0.11, 7.2, 10).translate(0, 3.6, 0);
   const poles = new THREE.InstancedMesh(poleGeo, std(0x2f3b38, 0.55, 0.4), map.poles.length);

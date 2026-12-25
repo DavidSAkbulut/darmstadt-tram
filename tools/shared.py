@@ -3,6 +3,7 @@ import math
 from shapely.geometry import LineString, box
 
 ASPHALT = box(140, 5512, 200, 5645)  # çimin bittiği kıvrımdan parke taşının başladığı yere kadar ray asfalttadır
+BRANCH = box(700, 260, 1100, 1640).union(box(640, 1950, 1100, 2450))  # Lichtenbergschule kolunda asfalt; aradaki Knabenschule çevresi parke taşıdır
 # Güneye giden şeridi raydan ayıran çizgi; parke başlayana kadar arabanın kendi yeri vardır
 DIVIDER = LineString([(164.7, 5541), (162.9, 5580), (161.1, 5622)])
 NORTH_IN = [(272, 5735.2), (230, 5738.6), (198.2, 5741.1), (180, 5742.4), (168, 5742.6)]  # Georgenstraße'nin doğu kolu

@@ -135,7 +135,15 @@ function gapAhead(car, index, byLane, lane, nodes, wreckGap, tramGap) {
   return gap;
 }
 
-const locate = (car, lane) => { const { x, z, dx, dz } = lane.path.at(car.s); return { ...car, x, z, dx, dz, y: heightAt(lane, car.s) }; };
+// Otobüsün burnu da arkası da şerittedir; dönerken arkası yandaki raya sarkmaz
+function poseOf({ s, half, isBus }, { path }) {
+  if (!isBus) return path.at(s);
+  const [rear, front] = [path.at(Math.max(0, s - half)), path.at(Math.min(path.length, s + half))];
+  const [x, z] = [front.x - rear.x, front.z - rear.z];
+  const size = Math.hypot(x, z) || 1;
+  return { x: (front.x + rear.x) / 2, z: (front.z + rear.z) / 2, dx: x / size, dz: z / size };
+}
+const locate = (car, lane) => { const { x, z, dx, dz } = poseOf(car, lane); return { ...car, x, z, dx, dz, y: heightAt(lane, car.s) }; };
 
 // İki aracın iç içe geçip geçmediği; pay, aralarında istenen boşluktur
 export function isOverlapping(a, b, margin = 0) {

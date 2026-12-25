@@ -101,8 +101,10 @@ const nameTexture = (name, lines) => textTexture(512, 192, (c, w, h) => {
   c.fillStyle = '#e8e8e8'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle';
   c.fillStyle = '#1e283a'; c.font = `700 70px ${FONT}`; c.fillText(name, 14, 58, w - 28);
   c.font = `700 54px ${FONT}`; c.textAlign = 'center';
-  lines.forEach((n, i) => { c.fillStyle = '#e8a412'; c.fillRect(14 + i * 84, 112, 74, 62); c.fillStyle = '#1e283a'; c.fillText(String(n), 51 + i * 84, 145); });
-  c.textAlign = 'left'; c.font = `500 34px ${FONT}`; c.fillText('Straßenbahn', 22 + lines.length * 84, 145, w - 34 - lines.length * 84);
+  const step = Math.min(84, (w - 18) / lines.length); // merkezde sekiz hat yan yana sığar
+  lines.forEach((n, i) => { c.fillStyle = '#e8a412'; c.fillRect(14 + i * step, 112, step - 10, 62); c.fillStyle = '#1e283a'; c.fillText(String(n), 9 + (i + 0.5) * step, 145, step - 14); });
+  const left = w - 34 - lines.length * step;
+  if (left > 120) { c.textAlign = 'left'; c.font = `500 34px ${FONT}`; c.fillText('Straßenbahn', 22 + lines.length * step, 145, left); }
 });
 
 const lit = (map, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.4, side });

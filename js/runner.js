@@ -4,7 +4,7 @@ import { buildTrip, stepTrip, toggleDoors } from './sim/trip.js';
 import { claimOf } from './sim/yielding.js';
 import { bodyPoints } from './sim/ahead.js';
 import { choose, extend, replan, startPlan, switchAhead } from './sim/free.js';
-import { FREE, enter, isThrough, placeOf, signOf, terminalOf, throughRoute, turnsOf } from './sim/lines.js';
+import { FREE, enter, isThrough, placeOf, returnKey, signOf, terminalOf, throughRoute, turnsOf } from './sim/lines.js';
 import { massOf } from './sim/physics.js';
 import { VEHICLES } from './sim/vehicles.js';
 import { loadTram, TramView } from './tram.js';
@@ -53,6 +53,14 @@ export class Runner {
 
   // Haritanın dışına çıkar, bir süre sonra kenardan yeniden girer
   leave(seconds) { this.reset(); this.away = seconds; }
+
+  // Haritadan çıkan tramvay, gittiği uçtan ters yönde geri gelir
+  turnBack(seconds) {
+    this.key = returnKey(this.key);
+    this.lay();
+    this.view.setDestination({ line: this.route.line, name: placeOf(this.sign) });
+    this.leave(seconds);
+  }
 
   step(controls) { this.trip = stepTrip(this.trip, controls, this.path, STEP); return this.trip.events; }
   toggleDoors() { this.trip = toggleDoors(this.trip); return this.trip.events; }

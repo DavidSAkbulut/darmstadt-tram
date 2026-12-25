@@ -5,18 +5,21 @@ from shapely.ops import substring, unary_union
 from streets import along, lines
 
 KEY = lambda p: (round(p[0], 1), round(p[1], 1))
-# Oyun varsayımı: Linie 3 Schloss'ta ters yönde dönebilsin diye doğu rayından halkaya eklenen makas (gerçekte yok)
-CROSSOVER = [(969.3, -97.1), (984.0, -101.2), (994.0, -104.8), (1003.0, -108.9), (1010.6, -112.8)]
-
 # Durakların OSM konumları: ad, enlem, boylam
 HBF, HBF_IN = ("Hauptbahnhof", 49.872787, 8.6314419), ("Hauptbahnhof", 49.8723859, 8.6316268)
 BA_IN, BA_OUT = ("Berliner Allee", 49.8707807, 8.6364571), ("Berliner Allee", 49.8707021, 8.6356343)
 RN_IN, RN_OUT = ("Rhein-/Neckarstraße", 49.871807, 8.6438893), ("Rhein-/Neckarstraße", 49.8717361, 8.6431674)
 RN_SOUTH, RN_NORTH = ("Rhein-/Neckarstraße", 49.8711916, 8.6448637), ("Rhein-/Neckarstraße", 49.8715546, 8.6446848)
 LP_2, LP_6 = ("Luisenplatz", 49.8728216, 8.6517732), ("Luisenplatz", 49.872743, 8.6506364)
+KONGRESS = ("Kongresszentrum", 49.8737707, 8.6561595)  # Schloss'un kuzeyindeki dönüş halkasında
 SCHLOSS_W, SCHLOSS_E = ("Schloss", 49.8728254, 8.6546518), ("Schloss", 49.8728101, 8.6551375)
-LINE3_OUT = [HBF_IN, ("Kirschenallee", 49.874799, 8.6357307), ("Kasinostraße", 49.8749859, 8.6430482), ("Klinikum", 49.8756039, 8.6474576), ("Willy-Brandt-Platz", 49.8760399, 8.6503556), ("Luisenplatz", 49.8729095, 8.6517153)]
-LINE3_BACK = [("Luisenplatz", 49.8731327, 8.6514248), ("Willy-Brandt-Platz", 49.8760425, 8.6500388), ("Klinikum", 49.8755487, 8.6468343), ("Kasinostraße", 49.87512, 8.6437984), ("Kirschenallee", 49.8748657, 8.6351094), HBF]
+# Lichtenbergschule kolu: OSM'deki Linie 3 seferlerinin (66844, 5394735) durak noktaları
+EAST_DOWN = [SCHLOSS_E, ("Schulstraße", 49.870044, 8.656628), ("Heinrichstraße", 49.866698, 8.655891), ("Goethestraße", 49.863336, 8.654127), ("Freiberger Platz", 49.860633, 8.652858), ("Orangerie", 49.85845, 8.651943),
+             ("Knabenschule", 49.856277, 8.651265), ("Ludwigshöhstraße", 49.853628, 8.651837), ("Lichtenbergschule", 49.8507864, 8.6536781)]
+EAST_UP = [("Lichtenbergschule", 49.8502737, 8.6534643), ("Ludwigshöhstraße", 49.853188, 8.652031), ("Knabenschule", 49.856198, 8.651292), ("Orangerie", 49.858788, 8.651921), ("Freiberger Platz", 49.860896, 8.653128),
+           ("Goethestraße", 49.863161, 8.654089), ("Heinrichstraße", 49.866344, 8.6559), ("Schulstraße", 49.870414, 8.656677), SCHLOSS_W]
+LINE3_OUT = [HBF_IN, ("Kirschenallee", 49.874799, 8.6357307), ("Kasinostraße", 49.8749859, 8.6430482), ("Klinikum", 49.8756039, 8.6474576), ("Willy-Brandt-Platz", 49.8760399, 8.6503556), ("Luisenplatz", 49.8729095, 8.6517153), *EAST_DOWN]
+LINE3_BACK = [*EAST_UP, ("Luisenplatz", 49.8731327, 8.6514248), ("Willy-Brandt-Platz", 49.8760425, 8.6500388), ("Klinikum", 49.8755487, 8.6468343), ("Kasinostraße", 49.87512, 8.6437984), ("Kirschenallee", 49.8748657, 8.6351094), HBF]
 # Eberstadt kolu: OSM'deki Linie 1 seferlerinin (68606, 5394882) durak noktaları
 SOUTH_DOWN = [("Eschollbrücker Straße", 49.8656488, 8.6468026), ("Prinz-Emil-Garten", 49.8619137, 8.6472116), ("Bessunger Straße", 49.858562, 8.6469063), ("Landskronstraße", 49.8526737, 8.6466583),
               ("Lincoln-Siedlung", 49.8480713, 8.646342), ("Marienhöhe", 49.8436802, 8.6460481), ("Friedrich-Ebert-Straße", 49.8380583, 8.6456088), ("Carl-Ulrich-Straße", 49.8327567, 8.6451789),
@@ -28,13 +31,22 @@ SOUTH_UP = [("Frankenstein", 49.8080619, 8.6457014), ("Friedhof", 49.8114837, 8.
             ("Prinz-Emil-Garten", 49.8613924, 8.6471455), ("Eschollbrücker Straße", 49.8651131, 8.6470178)]
 DEPOT = [(266.7, 7266.9), (338.9, 7229.4)]  # dönüş: Frankenstein deposunun salonunu batıdan ve doğudan dolaşan dış raylar, metre
 LINE1_OUT, LINE1_BACK = [HBF, BA_IN, RN_IN, RN_SOUTH, *SOUTH_DOWN], [*SOUTH_UP, RN_NORTH, RN_OUT, BA_OUT, HBF_IN, HBF]
-LINE7_OUT, LINE7_BACK = [SCHLOSS_W, LP_6, RN_SOUTH, *SOUTH_DOWN], [*SOUTH_UP, RN_NORTH, LP_2, SCHLOSS_W]
+LINE7_OUT, LINE7_BACK = [*EAST_UP, LP_6, RN_SOUTH, *SOUTH_DOWN], [*SOUTH_UP, RN_NORTH, LP_2, *EAST_DOWN, EAST_UP[0]]
 # Linie 8 yalnız geçer: güneyden Alsbach, kuzeyden Arheilgen
 LP_8N, LP_8S = ("Luisenplatz", 49.8730416, 8.6512278), ("Luisenplatz", 49.8728645, 8.6507601)
 FRANKENSTEIN_N, FRANKENSTEIN_S = ("Frankenstein", 49.8079083, 8.6456099), ("Frankenstein", 49.8076803, 8.6455128)
 LINE8_NORTH = [FRANKENSTEIN_N, *SOUTH_UP[1:], RN_NORTH, LP_8N, ("Willy-Brandt-Platz", 49.8766358, 8.6503215)]
 LINE8_SOUTH = [("Willy-Brandt-Platz", 49.8761018, 8.6504553), LP_8S, RN_SOUTH, *SOUTH_DOWN[:-1], FRANKENSTEIN_S]
-LINE9 = [("TZ Rhein Main", 49.8698236, 8.6280484), BA_IN, RN_IN, LP_2, SCHLOSS_W, LP_6, RN_OUT, BA_OUT, ("TZ Rhein Main", 49.8697637, 8.6274144)]
+# Ötekiler de yalnız geçer: Linie 4 Griesheim–Kranichstein, 5 ve 9 Böllenfalltor'a, 6 Linie 8'in ekspresi, 10 Hauptbahnhof'ta döner
+TZ_IN, TZ_OUT = ("TZ Rhein Main", 49.8698236, 8.6280484), ("TZ Rhein Main", 49.8697637, 8.6274144)
+WB_N, WB_S = LINE8_NORTH[-1], LINE8_SOUTH[0]
+EXPRESS = ("Frankenstein", "Friedhof", "Modaubrücke", "Wartehalle", "Marienhöhe", "Landskronstraße", "Bessunger Straße", "Rhein-/Neckarstraße", "Luisenplatz", "Willy-Brandt-Platz")
+express = lambda stops: [x for x in stops if x[0] in EXPRESS]
+PASSING = {"4": ("west", [TZ_IN, BA_IN, RN_IN, LP_8N, WB_N], "north"), "4back": ("north", [WB_S, LP_8S, RN_OUT, BA_OUT, TZ_OUT], "west"),
+           "5": ("north", [WB_S, LINE3_OUT[5], *EAST_DOWN[:2]], "east"), "5back": ("east", [*EAST_UP[-2:], LINE3_BACK[len(EAST_UP)], WB_N], "north"),
+           "6": ("south", express(LINE8_NORTH), "north"), "6back": ("north", express(LINE8_SOUTH), "south"), "8": ("south", LINE8_NORTH, "north"), "8back": ("north", LINE8_SOUTH, "south"),
+           "9": ("west", [TZ_IN, BA_IN, RN_IN, LP_2, *EAST_DOWN[:2]], "east"), "9back": ("east", [*EAST_UP[-2:], LP_6, RN_OUT, BA_OUT, TZ_OUT], "west"),
+           "10": ("west", [TZ_IN, HBF_IN, TZ_OUT], "west")}
 
 
 def network(ways):
@@ -98,7 +110,7 @@ def place(pts, stops, project):
     return out
 
 
-def on_schedule(whole, stops, project, smooth, pays=(90, 60, 130, 110)):
+def on_schedule(whole, stops, project, smooth, pays=(90, 60, 60, 60)):
     """Linie 3'ün üç seferi: gidiş, dönüş ve tur. Kalkış batıya bakan perondan, varış karşısındaki perona."""
     at = [s for _, s in place(whole, stops, project)]; ls = LineString(whole); k = len(LINE3_OUT); a, b, c, d = pays
     cut = lambda lo, hi: smooth(list(substring(ls, max(0, lo), min(ls.length, hi)).coords))

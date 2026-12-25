@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Path } from './sim/path.js';
+import { clearOf } from './world/clear.js';
 import { WHOLE_ROUTES } from './sim/lines.js';
 import { buildGround, GroundMirror, groundUniforms } from './world/ground.js';
 import { buildCity } from './world/city.js';
@@ -54,9 +55,9 @@ export class World {
     this.city = buildCity(map, textures);
     this.landmarks = buildLandmarks(map);
     this.track = buildTrack(map, textures, this.paths, models);
-    const near = WHOLE_ROUTES.flatMap((k) => { const path = this.paths[k]; return Array.from({ length: Math.floor(path.length / 2) }, (_, i) => { const { x, z } = path.at(i * 2); return [x, z]; }); });
+    const isClear = clearOf(WHOLE_ROUTES.map((k) => this.paths[k]), 2.6);
     this.depot = buildDepot(map);
-    this.props = buildProps(map, (x, z) => near.every(([a, b]) => Math.hypot(a - x, b - z) > 2.6), models);
+    this.props = buildProps(map, isClear, models);
     this.modau = buildModau(map.modau, this.props.snow);
     this.south = [this.depot, this.modau, buildKatharinen(map, this.paths), buildChurch(map.church), buildStations(map.stations), buildVillage(map.buildings)]; // Eberstadt yolundaki özel yapılar
     this.forest = new Forest(map.forest, map.hill, this.props.snow);

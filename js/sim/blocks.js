@@ -7,6 +7,8 @@ const FACING = -0.7; // yönlerin çarpımı bundan küçükse karşılıklıdı
 const JOIN = 70; // metre; aralarına bir tramvay sığmayan kesimler tek kesim sayılır
 const SHORT = 12; // kısa kesişmede yol verme kuralı yeter
 const PAD = 12;
+const CELL = 8; // metre; karşılaşan noktalar en çok bu kadar uzaktır
+const AROUND = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j]));
 
 // path.start: yolun daha gerisi önemsizdir (Sonderfahrt'ın uzayan yolu)
 function sampled(path) {
@@ -22,10 +24,16 @@ function meeting(p, q) {
 const joins = (k, s, t) => s - k.a[1] <= JOIN && t <= k.b[1] + JOIN && t >= k.b[0] - JOIN;
 const grow = ([lo, hi], v) => [Math.min(lo, v), Math.max(hi, v)];
 
+// Yakın noktalar bir ızgarada aranır; kilometrelerce uzun iki hat yoksa saniyelerce karşılaştırılırdı
+function gridOf(points) {
+  const cells = Map.groupBy(points, (p) => `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`);
+  return ({ x, z }) => AROUND.flatMap(([i, j]) => cells.get(`${Math.floor(x / CELL) + i},${Math.floor(z / CELL) + j}`) ?? []);
+}
+
 // [{ a: [baş, son], b: [baş, son] }]: aynı ray parçasının iki güzergâhtaki yeri
 export function opposing(pathA, pathB) {
-  const other = sampled(pathB);
-  const found = sampled(pathA).flatMap((p) => other.filter((q) => meeting(p, q)).map((q) => [p.s, q.s]));
+  const near = gridOf(sampled(pathB));
+  const found = sampled(pathA).flatMap((p) => near(p).filter((q) => meeting(p, q)).map((q) => [p.s, q.s]).sort((a, b) => a[1] - b[1]));
   const runs = found.reduce((list, [s, t]) => {
     const k = list.findLastIndex((r) => joins(r, s, t));
     return k < 0 ? [...list, { a: [s, s], b: [t, t] }] : list.map((r, i) => (i === k ? { a: grow(r.a, s), b: grow(r.b, t) } : r));
