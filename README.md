@@ -78,7 +78,7 @@ The same eight steps in Blender and in the game: model, base colour, texture, sh
 | `tools/stamp.mjs` | Add content versions to file addresses, run before every release |
 | `tools/free_net.py` | Track network and switches for the free drive |
 | `tools/blender/build_*.py` | Reduce the people, tree, car, bus and shelter models |
-| `tools/stop_sheet.py` | Draws the timetable and poster on the stop sign texture (needs Pillow) |
+| `tools/stop_sheet.py` | Draws the timetables on the stop sign texture (needs Pillow); the network map is drawn in `js/world/network.js` |
 | `tools/cut_sounds.sh`, `tools/cut_sounds.py`, `tools/cut_music.sh`, `tools/cut_voice.py` | Cut the sounds, music and announcements |
 | `tools/blender/scene_steps.py` | Renders the eight-step scene |
 | `tools/blender/side_views.py` | Side elevations at one scale |
@@ -96,7 +96,7 @@ Track, stops, buildings and trees come from OpenStreetMap, heights from Open-Met
 - Trees: grown with [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, [MIT](models/trees.LICENSE.txt); bark from [ambientCG](https://ambientcg.com/), CC0.
 - Models from Sketchfab, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced in detail, recoloured or posed for this game:
   - Waiting people: [WIP - Lowpoly People - 2](https://sketchfab.com/3d-models/wip-lowpoly-people-2-4cf6f452719c4363bab5faddbc221391) by Loïc Norgeot
-  - Stop signs: [HNV Haltestellenschild](https://sketchfab.com/3d-models/hnv-haltestellenschild-0fbdf20081a543f9886c165a6c183631) by iStanley, with new timetable, poster and stop names
+  - Stop signs: [HNV Haltestellenschild](https://sketchfab.com/3d-models/hnv-haltestellenschild-0fbdf20081a543f9886c165a6c183631) by iStanley, with new timetable, network map and stop names
   - Glass shelter: [Floating Garden Bus Shelter](https://sketchfab.com/3d-models/floating-garden-bus-shelter-cfdb4751ca884832bdc82977a9d4822f) by kruchu
   - Small shelter: [Abribus, Bus stop, bus station](https://sketchfab.com/3d-models/abribus-bus-stop-bus-station-ab3c98bf93de498bb45c129afa4c3ab3) by Configcars / maxipub
   - Buses: [City Bus - rigged](https://sketchfab.com/3d-models/city-bus-rigged-5236-36646fcf41da498ca24a02f4b6fb1d95) by Yo.Ri, [bus](https://sketchfab.com/3d-models/bus-c1371690104c47649df34180c0b5f7c1) by mamont nikita

@@ -15,6 +15,7 @@ render_dir = args[args.index("--render") + 1] if "--render" in args else None
 names = [a for a in args if a in SPECS] or list(SPECS)
 HALF = 1.2
 PASSAGE = .92  # körük geçidinin yarı genişliği
+ROOF_CURVE = ((.35, .985), (.7, .94), (.92, .85), (1.0, .7), (1.02, 0.0))  # çatı köşesi: kavis üstünden tepeye oran, genişlik payı
 
 
 def tip(sp, half, end, rear=False, inset=0.0):
@@ -106,7 +107,7 @@ def body(sp, front, rear, first, last, inset=0.0):
     bands = sp.get("bands", [])
     zs = sorted({*zs, *(z for b in bands for z in b[2:])})
     zs = [z for i, z in enumerate(zs) if i == 0 or z - zs[i - 1] > 0.004 or z in (g0, g1)]
-    roof = [(sp["cove"] + (H - 0.12 - sp["cove"]) * f, w) for f, w in ((0.35, 0.985), (0.7, 0.94), (0.92, 0.85), (1.0, 0.7), (1.02, 0.0))]
+    roof = [(sp["cove"] + (H - 0.12 - sp["cove"]) * f, w) for f, w in ROOF_CURVE]
     levels = [(z, 1.0) for z in zs] + roof
     wins = [w for w in sp["windows"] if front - .01 <= w[0] and w[1] <= rear + .01]
     far = wins if blind is sp["windows"] else [w for w in blind if front - .01 <= w[0] and w[1] <= rear + .01]  # kapısız sol yan
@@ -167,18 +168,39 @@ def body(sp, front, rear, first, last, inset=0.0):
         w = HALF * 0.7
         M.quad([(-w, cy(ys1), z), (w, cy(ys1), z), (w, cy(ys0), z), (-w, cy(ys0), z)], L["roof"])
         M.quad([(-1.1, cy(ys1), .26), (-1.1, cy(ys0), .26), (1.1, cy(ys0), .26), (1.1, cy(ys1), .26)], "dark")
+        for is_on, end, rear_end, y in ((first, front, False, ys0), (last, rear, True, ys1)):
+            if is_on: roof_cap(M, tip(sp, half, end, rear_end), z, cy(y), L["roof"])
     return M
+
+
+def roof_cap(M, nose, z, back, mat):
+    """Burnun kavisli tepesi ile düz çatı arasındaki boşluğu kapatır"""
+    rim = [nose.point(nose_end(nose) * k / 12, z) for k in range(-12, 13)]
+    for a, b in zip(rim, rim[1:]):
+        q = [(a.x, a.y, z), (b.x, b.y, z), (b.x, back, z), (a.x, back, z)]; M.quad(q if nose.rear else q[::-1], mat)
+
+
+REAR_CEILING = 1.6  # metre; arka uçta tavan buradan sonra gövdenin yuvarlağını izler
+
+
+def rear_ceiling(M, sp, rear, top):
+    """Arka uçta tavan: burnun iç yüzeyinde biter, camın üst payından bakınca üstü koyu görünür"""
+    nose = tip(sp, width, rear, True, .06); back = -(rear - REAR_CEILING); rim = [nose.point(nose_end(nose) * k / 16, top) for k in range(-16, 17)]
+    for a, b in zip(rim, rim[1:]):
+        for mat, lift in (("inner", 0), ("black", .012)): M.quad([(a.x, min(a.y, back), top + lift), (b.x, min(b.y, back), top + lift), (b.x, back, top + lift), (a.x, back, top + lift)][::1 if lift else -1], mat)
 
 
 def interior(sp, front, rear, first, last):
     M = Mesh(); f = sp["floor"]; top = sp["glass"][1] + 0.22
     a = front + (wall_at(sp, 1.12) if first else 0); b = rear - (0.6 if last else 0)
     M.quad([(-1.12, -b, f), (1.12, -b, f), (1.12, -a, f), (-1.12, -a, f)], "floor")
-    M.quad([(-1.1, -a, top), (1.1, -a, top), (1.1, -b, top), (-1.1, -b, top)], "inner")
+    c = rear - REAR_CEILING if last else rear
+    M.quad([(-1.1, -a, top), (1.1, -a, top), (1.1, -c, top), (-1.1, -c, top)], "inner")
+    if last: rear_ceiling(M, sp, rear, top)
     for x in (-0.45, 0.45): M.box((x, -(a + b) / 2, top - 0.02), (0.14, (b - a) * .92, 0.03), "ceiling_light")
     # körüğe açılan uçta alın: tavanın üstü ve geçidin iki yanı kapalıdır
     for y, is_open in ((-front - .02, not first), (-rear + .02, not last)):
-        if is_open: end_frame(M, y, f, top, sp["height"] - .16)
+        if is_open: end_frame(M, sp, y, 1 if y > -(front + rear) / 2 else -1, f, top)
     doors = [d for d in sp["doors"] if front <= d[0] <= rear]
     for sx, y in seat_rows(sp, front, rear, first, last):
         for dx in (0.38, 0.86):
@@ -199,10 +221,23 @@ def interior(sp, front, rear, first, last):
     return M
 
 
-def end_frame(M, y, f, top, roof):
-    for x0, x1, z0, z1 in ((-1.14, 1.14, top - .01, roof), (-1.14, -PASSAGE, f, top), (PASSAGE, 1.14, f, top)):
-        q = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]
-        M.quad(q, "inner"); M.quad([(x, y - .01, z) for x, _, z in q[::-1]], "inner")
+def roof_half(sp, z):
+    """Gövdenin z yüksekliğindeki yarı genişliği; çatı köşesi yuvarlaktır"""
+    k = tina.lerp([(sp["cove"], 1.0)] + [(sp["cove"] + (sp["height"] - .12 - sp["cove"]) * f, w) for f, w in ROOF_CURVE], z)
+    return width(z) * k
+
+
+def end_frame(M, sp, y, out, f, top):
+    """Körüğe açılan alın: gövdenin dış hattını izler. İçeriden açık renk, körük tarafından siyahtır. out: körüğün yönü"""
+    ceil = sp["height"] - .125; zs = [.26, f] + [f + (sp["cove"] - f) * k / 6 for k in range(1, 7)] + [sp["cove"] + (ceil - sp["cove"]) * k / 10 for k in range(1, 11)]
+    zs = sorted({*(round(z, 4) for z in zs), round(top, 4)})
+    for z0, z1 in zip(zs, zs[1:]):
+        for face, mat, gap in ((y, "inner", .055), (y + out * .018, "rubber", .003)):
+            w0, w1 = roof_half(sp, z0) - gap, roof_half(sp, z1) - gap
+            if z1 <= f + 1e-4 or z0 >= top - 1e-4: spans = [((-w0, w0), (-w1, w1))]
+            else: spans = [((-w0, -PASSAGE), (-w1, -PASSAGE)), ((PASSAGE, w0), (PASSAGE, w1))]
+            for (a, b), (c, d) in spans:
+                q = [(a, face, z0), (b, face, z0), (d, face, z1), (c, face, z1)]; M.quad(q[::-1] if (out > 0) == (mat == "rubber") else q, mat)
 
 
 def passage(M, sp, g):
@@ -297,7 +332,8 @@ def cab(sp, root):
     # kabin tavanı: ön camın üstünden bölmeye kadar kapalı
     roof = sp["glass"][1] + .22
     rim = [nose.point(t, roof) for t in (0, .3, .6, .85, 1.05, nose_end(nose))]
-    side = [Vector((p.x, p.y, roof)) for p in rim] + [Vector((1.12, -wall_at(sp, 1.12) - .02, roof)), Vector((1.12, -wall_at(sp, -1.12) - .02, roof))]
+    behind = .16 if sp["kind"] == "ST13" else 0  # tavan, camın üst payındaki hedef tabelasını kesmesin
+    side = [Vector((p.x, p.y - (behind if p.x < .9 else 0), roof)) for p in rim] + [Vector((1.12, -wall_at(sp, 1.12) - .02, roof)), Vector((1.12, -wall_at(sp, -1.12) - .02, roof))]
     M.quad([*[Vector((-p.x, p.y, p.z)) for p in side[:0:-1]], *side], ceiling)
     M.box((0, -(ey + .15), roof - .015), (.5, .16, .02), "ceiling_light")
     # kabin bölmesi: altı dolu, üstü camlı

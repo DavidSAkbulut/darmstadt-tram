@@ -10,7 +10,7 @@ import streets as st_
 import lines as ln
 import free_net as fn
 import depot as dp
-import spacing as sg, modau as md, shared as sh, fronts as fr, planting as pl, stations as sn, eberstadt as eb
+import holes, spacing as sg, modau as md, shared as sh, fronts as fr, planting as pl, stations as sn, eberstadt as eb
 from shapely.ops import substring
 sys.stdout.reconfigure(encoding="utf8")
 HERE = Path(__file__).parent
@@ -311,7 +311,7 @@ def tiled(g, size=400):
     """Büyük alan karelere bölünür: oyun yalnız görünen kareyi çizer. Önce sadeleştirilir ki komşu karelerin kenarı birbirine otursun."""
     x0, y0, x1, y1 = g.bounds; g = g.simplify(.06); out = []
     for i in range(math.floor(x0 / size), math.floor(x1 / size) + 1):
-        for j in range(math.floor(y0 / size), math.floor(y1 / size) + 1): out += ser(g.intersection(box(i * size, j * size, (i + 1) * size, (j + 1) * size)), 2, 0, .1)
+        for j in range(math.floor(y0 / size), math.floor(y1 / size) + 1): out += [r for p in polys(g.intersection(box(i * size, j * size, (i + 1) * size, (j + 1) * size))) for q in holes.pieces(p) for r in ser(q, 2, 0, .1)]
     return out
 ground = {k: tiled(v) if not v.is_empty else [] for k, v in layers.items()}
 

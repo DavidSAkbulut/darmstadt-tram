@@ -5,8 +5,10 @@ import { FONT, textTexture } from './text.js';
 import { Parts } from './parts.js';
 import { roundShelter } from './luisenplatz.js';
 import { flatShelter, stripes } from './quarter.js';
+import { networkTexture } from './network.js';
 
 const BASE = 0.25; // peron yüksekliği
+const CHART = Object.freeze({ size: [0.414, 0.915], y: 0.4625, z: 0.072 }); // direğin altındaki ağ haritası, metre
 const LABEL = Object.freeze({ size: [0.4, 0.15], y: 2.12, z: 0.08 }); // direkteki ad levhası, metre
 const TINTS = [0x62b81e, 0x1b8fc4, 0xa8c81c]; // Hauptbahnhof'taki renkli cam kutular
 const glass = (color, opacity) => new THREE.MeshStandardMaterial({ color, roughness: 0.06, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
@@ -105,15 +107,15 @@ const nameTexture = (name, lines) => textTexture(512, 192, (c, w, h) => {
 
 const lit = (map, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.4, side });
 
-// İki yüzlü direk; ad levhası iki yüzde de okunur
-function stele(stop, path, models, face, glow) {
+// İki yüzlü direk; ad levhası ve ağ haritası iki yüzde de okunur
+function stele(stop, path, models, face, chart, glow) {
   const g = new THREE.Group();
   const body = new THREE.Mesh(models.stop.meshes.stele.geometry, face);
   body.castShadow = true;
   g.add(body);
   const label = lit(nameTexture(stop.name, stop.lines));
-  for (const turn of [0, Math.PI]) {
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(...LABEL.size).translate(0, LABEL.y, LABEL.z), label);
+  for (const turn of [0, Math.PI]) for (const [{ size, y, z }, material] of [[LABEL, label], [CHART, chart]]) {
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(...size).translate(0, y, z), material);
     plate.rotation.y = turn;
     g.add(plate);
   }
@@ -158,7 +160,8 @@ export function buildStops(map, paths, models) {
   lanterns(parts, m, map);
   m.tints.forEach((t) => t.emissive.copy(t.color));
   const face = lit(models.stop.maps.stop, THREE.DoubleSide);
-  glow.push(face);
+  const chart = lit(networkTexture());
+  glow.push(face, chart);
   platformsOf(map, paths).forEach((stop) => {
     const { path } = stop;
     if (stop.name === 'Rhein-/Neckarstraße') stripes(parts, m, path, stop, BASE);
@@ -167,7 +170,7 @@ export function buildStops(map, paths, models) {
     const hasShelter = [...map.shelters.map(([x, z]) => [x, z]), ...map.roofs.map(([ring]) => ring[0])].some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 26);
     const at = path.at(middle);
     if (!hasShelter) shelter(parts, m, models, [p.x, p.z, at.dz, -at.dx, 7, 1.8]);
-    group.add(stele(stop, path, models, face, glow), flag(stop, path, models, face));
+    group.add(stele(stop, path, models, face, chart, glow), flag(stop, path, models, face));
   });
   group.add(parts.build());
   return { group, setLamps(level) { glow.forEach((f) => { f.emissiveIntensity = 0.12 + level * 0.75; }); m.light.emissiveIntensity = level * 5; m.warm.emissiveIntensity = level * 4; m.tints.forEach((t) => { t.emissiveIntensity = 0.18 + level * 0.75; }); } };
