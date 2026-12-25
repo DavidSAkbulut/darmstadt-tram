@@ -54,8 +54,8 @@ SHELTERS = {1544322337, 1544322339}                      # gri çerçeveli, nokt
 BIKES = [179.0, 5277.2, 0.9995, 0.03, 7.6, 2.5]           # aynı biçimde bisiklet parkı; ölçü sokak görüntüsünden
 PAVED = (172, 5262, 181.6, 5291.5)                       # peronun arkasındaki küçük parke
 PINES = (120, 5262, 161, 5300)                           # kilisenin önündeki karaçamlar
-CHURCH = {47161653: dict(c="#96705c", s=4, h=8.2), 724614870: dict(c="#96705c", s=4, h=27)}  # Christuskirche ve çan kulesi; kulenin beton kafesli başı oyunda çizilir
-GRASS_TRACK = 5600                                       # bunun güneyinde ray cadde taşının içindedir
+CHURCH = {47161653: dict(own=1), 724614870: dict(own=1)}  # Christuskirche ve çan kulesi: js/world/church.js elle kurar
+GRASS_TRACK = 5512                                       # bunun güneyinde ray cadde taşının içindedir
 HEIGHT = {"railing": 1.0, "hedge": 1.5, "wall": 1.1, "fence": 1.25}
 
 

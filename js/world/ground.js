@@ -115,7 +115,7 @@ export function buildGround(map, images, uniforms) {
   group.add(new THREE.Mesh(water.build(), new THREE.MeshStandardMaterial({ color: 0x15303a, roughness: 0.06 })));
   const marks = new Tiles({});
   map.marks.forEach((line) => dashes(line).forEach((d) => ribbon(marks.at(...d[0]), d, 0, 0.13, 0.008)));
-  group.add(...marks.meshes(decal({ color: 0xb9bab5, roughness: 0.7 })), ...kerbs(map.kerbs), horizon(map.tunnel.ramps));
+  group.add(...marks.meshes(decal({ color: 0xb9bab5, roughness: 0.7 })), ...kerbs(map.kerbs), horizon(map.tunnel.ramps, [map.modau.hole]));
   return group;
 }
 
@@ -143,14 +143,14 @@ function kerbs(lines) {
 
 const [RIM, HORIZON_Z] = [6400, 3200]; // metre; düzlüğün yarıçapı ve ortası
 // Haritanın dışındaki düzlük; tünel rampalarının yeri açıktır
-function horizon(ramps) {
+function horizon(ramps, pits) {
   const circle = Array.from({ length: 48 }, (_, i) => [Math.cos((i / 48) * Math.PI * 2) * RIM, HORIZON_Z + Math.sin((i / 48) * Math.PI * 2) * RIM]);
   const holes = ramps.map(({ p, w }) => {
     const [a, b] = [p[0], p.at(-1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const [ox, oz] = [(-(b[1] - a[1]) / l) * (w / 2 + 1), ((b[0] - a[0]) / l) * (w / 2 + 1)];
     return [[a[0] + ox, a[1] + oz], [b[0] + ox, b[1] + oz], [b[0] - ox, b[1] - oz], [a[0] - ox, a[1] - oz]];
   });
   const base = new Batch({});
-  flatPolygon(base, [circle, ...holes], -0.4);
+  flatPolygon(base, [circle, ...holes, ...pits], -0.4);
   return new THREE.Mesh(base.build(), new THREE.MeshStandardMaterial({ color: 0x3c4038, roughness: 1 }));
 }
 

@@ -158,6 +158,7 @@ def spans(line, y, area, step=1.5):
     return out
 
 
+SHARED_ENTRY = 14  # metre
 ROOM = 9  # iki ray arasında bekleyen arabaya gereken yer, metre
 
 
@@ -183,7 +184,9 @@ def traffic_net(lanes, trackbed, solid, rails):
         print("şerit kısaldı", i, round(line.length), "->", round(end)); lane["p"] = [lane["p"][k] for k in keep]; lane["y"] = [lane["y"][k] for k in keep]
     for i, lane in enumerate(lanes):
         line = LineString(lane["p"])
-        for a, b in spans(line, lane["y"], trackbed): hits.append(dict(l=i, a=a, b=b, tram=True, p=line.interpolate((a + b) / 2), track=[line.interpolate(a + (b - a) * k / 3) for k in range(4)] + (long_shared(line, a, b, rails) if b - a > 40 else [])))
+        for a, b in spans(line, lane["y"], trackbed):
+            if lane.get("shares") and b - a > 40: b = a + SHARED_ENTRY  # rayın üstünden giden şeritte yalnız raya giriş ışıklıdır
+            hits.append(dict(l=i, a=a, b=b, tram=True, p=line.interpolate((a + b) / 2), track=[line.interpolate(a + (b - a) * k / 3) for k in range(4)] + (long_shared(line, a, b, rails) if b - a > 40 else [])))
         for j, other in enumerate(lanes):
             if i == j: continue
             o = LineString(other["p"]); cross = line.intersection(o)

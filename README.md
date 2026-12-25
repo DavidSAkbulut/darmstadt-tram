@@ -17,7 +17,7 @@ The game speaks German, English and Turkish.
   - Line 3: Hauptbahnhof, Kirschenallee, Kasinostraße, Klinikum, Willy-Brandt-Platz, Luisenplatz, Schloss. It runs the loops at both ends the other way round. For that the game adds one switch east of the Schloss that OpenStreetMap does not show.
   - Line 1: Hauptbahnhof, Berliner Allee, Rhein-/Neckarstraße, then 15 stops south to Eberstadt Frankenstein. About nine kilometres; the trams turn on the track around the depot hall.
   - Line 7: Schloss, Luisenplatz, Rhein-/Neckarstraße, then the same way to Eberstadt.
-- Eberstadt with its main street, the Katharinenstraße stop built after the real one and the depot with parked trams.
+- Eberstadt with its main street, the Katharinenstraße stop built after the real one and the depot with parked trams. On the way: the woods and the slope at Marienhöhe, the cemetery, garden walls and hedges, the stretch where cars share the rails, and the Modau stream under its bridge.
 - Free drive (Sonderfahrt) with two historic trams: car 57 (1925) with its trailer and the articulated ST7 (1961): at each switch you choose left, straight or right. Tracks that leave the map are closed.
 - Trams of the other lines run on the same tracks: line 8 between Alsbach and Arheilgen, line 9 to Griesheim.
 - Day, blue hour or night; clear, fog, rain or snow. Wet and snowy rails lengthen the braking distance.

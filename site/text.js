@@ -2,7 +2,7 @@
 export const TEXT = Object.freeze({
   en: {
     title: 'Darmstadt Tram: simulator in your browser', skip: 'Skip to content', nav: 'Page', langs: 'Language', navTrams: 'Trams', navLine: 'Route', navMade: 'Making of',
-    h1: 'Drive the tram to Eberstadt', lead: 'Take lines 1, 2, 3 and 7 yourself, free in your browser.', time: 'Time', day: 'Day', blue: 'Blue hour', night: 'Night', weather: 'Weather', clear: 'Clear', fog: 'Fog', rain: 'Rain', snow: 'Snow', start: 'Start driving', heroAlt: 'Yellow ST15 at Hauptbahnhof, picture from the game',
+    h1: 'Drive the tram through Darmstadt', lead: 'Lines 1, 2, 3 and 7, from Hauptbahnhof all the way to Eberstadt. Free in your browser.', time: 'Time', day: 'Day', blue: 'Blue hour', night: 'Night', weather: 'Weather', clear: 'Clear', fog: 'Fog', rain: 'Rain', snow: 'Snow', start: 'Start driving', heroAlt: 'Yellow ST15 at Hauptbahnhof, picture from the game',
     filmHead: 'The trailer in 28 seconds', filmLead: 'Rain, fog and night on Luisenplatz. The video loads from YouTube only after you click.', filmPlay: 'Play trailer',
     tramsHead: 'Four trams, one scale', tramsLead: 'Each of the four drives differently. Pick yours.', year: 'Built', length: 'Length', places: 'Capacity', mass: 'Weight',
     freeHead: 'Free drive with 57 and ST7', freeLead: 'Roam the network in two historic trams: at every switch you choose left, straight or right.', oneTrailer: '57 with one trailer', kSwitch: 'Set the switch (free drive)',
@@ -15,7 +15,7 @@ export const TEXT = Object.freeze({
   },
   tr: {
     title: 'Darmstadt Tramvayı: tarayıcıda simülatör', skip: 'İçeriğe geç', nav: 'Sayfa', langs: 'Dil', navTrams: 'Tramvaylar', navLine: 'Hat', navMade: 'Yapım',
-    h1: 'Tramvayı Eberstadt’a sen sür', lead: 'Hat 1, 2, 3 ve 7 senin elinde, tarayıcıda ücretsiz.', time: 'Saat', day: 'Gündüz', blue: 'Mavi saat', night: 'Gece', weather: 'Hava', clear: 'Açık', fog: 'Sis', rain: 'Yağmur', snow: 'Kar', start: 'Sefere başla', heroAlt: 'Hauptbahnhof durağında sarı ST15, oyundan görüntü',
+    h1: 'Darmstadt tramvayını sen sür', lead: 'Hat 1, 2, 3 ve 7; Hauptbahnhof’tan Eberstadt’a kadar. Tarayıcıda ücretsiz.', time: 'Saat', day: 'Gündüz', blue: 'Mavi saat', night: 'Gece', weather: 'Hava', clear: 'Açık', fog: 'Sis', rain: 'Yağmur', snow: 'Kar', start: 'Sefere başla', heroAlt: 'Hauptbahnhof durağında sarı ST15, oyundan görüntü',
     filmHead: '28 saniyede fragman', filmLead: 'Luisenplatz’da yağmur, sis ve gece. Video, sen tıklayınca YouTube’dan yüklenir.', filmPlay: 'Fragmanı oynat',
     tramsHead: 'Dört tramvay, tek ölçek', tramsLead: 'Dördü de farklı sürülür. Birini seç.', year: 'Yapım', length: 'Uzunluk', places: 'Yolcu', mass: 'Ağırlık',
     freeHead: '57 ve ST7 ile serbest sürüş', freeLead: 'İki tarihi tramvayla ağda serbestçe dolaş: her makasta sol, düz ya da sağ senin seçimin.', oneTrailer: '57, bir römorklu', kSwitch: 'Makası çevir (serbest sürüş)',

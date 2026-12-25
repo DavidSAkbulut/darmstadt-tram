@@ -11,6 +11,8 @@ const GATE = { width: 3.5, height: 4.7 };
 const WINDOWS = { sill: 3.9, head: 5.5 };
 const SHOWN = 620; // metre; depodan daha uzaktayken park eden tramvaylar çizilmez
 const PARKED = ['ST13', 'ST12', 'ST14'];
+const LONG = 'ST15'; // açıktaki uzun yerlerde ve salonun bu sıralarında durur
+const LONG_BAYS = [3, 7];
 const UP = new THREE.Vector3(0, 1, 0);
 const HIDDEN = /^(cab_|screen|lever|glass$)/;
 
@@ -122,7 +124,7 @@ async function fleet(id, spots, group) {
 
 export function buildDepot(map) {
   const group = new THREE.Group();
-  const { bays, parked } = map.depot;
+  const { bays, parked, long } = map.depot;
   const { wall, top, floor, trim } = hall(map.depot);
   const skin = new THREE.MeshStandardMaterial({ map: wallTexture(), roughness: 0.85, side: THREE.DoubleSide });
   const { parts, lamp } = workshop(bays);
@@ -137,9 +139,10 @@ export function buildDepot(map) {
   const trams = new THREE.Group();
   group.add(trams);
   const [x, z] = bays[0];
-  const spots = [...bays, ...parked];
+  const spots = [...bays.filter((_, i) => !LONG_BAYS.includes(i)), ...parked];
+  const wide = [...LONG_BAYS.map((i) => bays[i]), ...long];
   let isAsked = false;
-  const load = () => Promise.all(PARKED.map((id, k) => fleet(id, spots.filter((_, i) => i % PARKED.length === k), trams)))
+  const load = () => Promise.all(PARKED.map((id, k) => fleet(id, spots.filter((_, i) => i % PARKED.length === k), trams)).concat(fleet(LONG, wide, trams)))
     .catch((error) => console.warn('Depodaki tramvaylar yüklenemedi', error));
   return {
     group,

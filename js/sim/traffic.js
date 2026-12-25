@@ -17,6 +17,7 @@ const LOOK = 60;
 const MERGE = 32; // birleşmeden bu kadar önce sıra belirlenir, metre
 const SPACE = 1.6; // duran araçlar arası boşluk, metre
 const WRECK_SIDE = 2.6; // metre
+const FORK = 3; // yol ayrımında duran aracın arkası bu kadar açılmadan yol boş sayılmaz, metre
 const CROSSING = 9; // tramvay bu kadar yaklaşacaksa kavşak kapanır, metre
 
 // Tramvayın gövdesi ve birazdan geçeceği yer; kavşaklar bu noktalara göre kapanır.
@@ -89,7 +90,7 @@ function gapOnLinks(car, index, byLane, links) {
     const mine = car.s - link.from;
     if (mine < -MERGE || car.s > link.to) continue;
     for (const { car: o, at: j } of byLane.get(link.li) ?? []) {
-      if (o.isGone || o.s - o.half > link.otherTo) continue;
+      if (o.isGone || o.s - o.half > link.otherTo + FORK) continue;
       const theirs = o.s - link.otherFrom;
       const isWaiting = theirs < -o.half && o.v < 0.5; // öteki kolda kırmızıda duran araç beklenmez
       if (theirs < -MERGE || isWaiting || theirs < mine || (theirs === mine && index < j)) continue;

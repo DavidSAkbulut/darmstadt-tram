@@ -10,7 +10,7 @@ import streets as st_
 import lines as ln
 import free_net as fn
 import depot as dp
-import eberstadt as eb
+import spacing as sg, modau as md, shared as sh, fronts as fr, planting as pl, stations as sn, eberstadt as eb
 from shapely.ops import substring
 sys.stdout.reconfigure(encoding="utf8")
 HERE = Path(__file__).parent
@@ -66,6 +66,9 @@ def smooth(pts, step=1.0):
 
 SOUTH = 500  # metre; bunun güneyi Eberstadt koridorudur
 trams = [w for w in ways.values() if tag(w, "railway") == "tram" and not (tag(w, "service") == "crossover" and line(w)[0][1] > SOUTH)]
+moved = sg.apart([line(w) for w in trams if not tag(w, "service") and any(sg.ALONG[0] - 50 < z < sg.ALONG[1] + 50 for _, z in line(w))])
+trams = [w | {"geometry": [dict(lon=LON0 + q[0] / KX, lat=LAT0 - q[1] / KY) if (q := moved.get(P(g))) else g for g in w["geometry"] if g]} for w in trams]
+ways |= {w["id"]: w for w in trams}
 def one_way(w):
     """Çift hatta her rayın yönü bellidir; ters yönde kullanmak tramvayı karşı hatta sokar."""
     return tag(w, "oneway") == "yes" or tag(w, "railway:preferred_direction") == "forward"
@@ -271,13 +274,14 @@ track_raw = [smooth(line(w), 2.0) if LineString(line(w)).length > 6 else line(w)
 track_all = st_.rails_on_route(track_raw, route_lines)
 tb = unary_union([LineString(t).buffer(1.55, 3, cap_style=2) for t in track_all]).buffer(1.2).buffer(-1.2).intersection(zone)  # yan yana iki hattın arası da parkedir
 ramps = unary_union(st_.ramp_polygons())
-marks = unary_union(marks).difference(tb.buffer(1)).difference(ramps.buffer(.5)).intersection(zone)
-layers, used = {}, unary_union([tb, ramps])
+marks = unary_union([unary_union(marks).difference(tb.buffer(1)).difference(ramps.buffer(.5)).intersection(zone), sh.DIVIDER.buffer(.13, cap_style=2)])
+stream, bed = md.trench(lambda i: poly(ways[i]), smooth)
+layers, used = {}, unary_union([tb, ramps, bed])
 # Benzin istasyonunun sahası; yaya ve bisiklet yolu kesilmez
 FUEL = dict(canopy=55226823, shop=154749717, wash=154750979, path=150003459)
 fuel = {k: poly(ways[FUEL[k]]) for k in ("canopy", "shop", "wash")}; fuel_path = LineString(line(ways[FUEL["path"]]))
 R = unary_union([R, fuel["canopy"].buffer(4.5).difference(unary_union([fuel["shop"], fuel["wash"], fuel_path.buffer(3)]))])
-R = R.difference(ramps.buffer(.4))
+R = unary_union([R, sn.forecourt(lambda i: poly(ways[i]))]).difference(ramps.buffer(.4))
 # Rheinstraße'nin kuzey kenarındaki kırmızı bisiklet şeridi, Rhein-/Neckarstraße durağının yanı
 bike = LineString([c for k in (30822578, 47085444) for c in line(ways[k])][:-1]).simplify(.2)
 bike = next(o for o in (bike.parallel_offset(LANE + .15 + .85, side) for side in ("left", "right")) if o.centroid.y < bike.centroid.y)
@@ -302,7 +306,7 @@ def bed_of(*kinds):
     return tb.intersection(south).intersection(unary_union([LineString(line(w)).buffer(2.7) for w in trams if tag(w, "surface") in kinds and w not in yard_ways]))
 stop_beds = unary_union([p.buffer(6, cap_style=2) for p in (poly(e) for e in area if e["type"] == "way" and tag(e, "railway") == "platform") if p is not None and p.centroid.y > SOUTH])  # durakta ray taş döşelidir
 layers["lawn"] = bed_of("grass").buffer(2.4, join_style=2).buffer(-.1).intersection(tb).intersection(box(-3000, SOUTH, 3000, eb.GRASS_TRACK)).difference(stop_beds); layers["ballast"] = unary_union([layers["ballast"], bed_of("none", "gravel", "ballast").difference(layers["lawn"])])
-layers["trackbed"] = tb.difference(unary_union([layers["lawn"], layers["ballast"]]))
+layers["trackbed"] = tb.difference(unary_union([layers["lawn"], layers["ballast"], sh.ASPHALT])); layers["road"] = unary_union([layers["road"], tb.intersection(sh.ASPHALT)])
 def tiled(g, size=400):
     """Büyük alan karelere bölünür: oyun yalnız görünen kareyi çizer. Önce sadeleştirilir ki komşu karelerin kenarı birbirine otursun."""
     x0, y0, x1, y1 = g.bounds; g = g.simplify(.06); out = []
@@ -339,12 +343,12 @@ PLAZA = {53315512: dict(c="#aeb1b2", s=1, h=17.4), 2257012: dict(c="#b4b7b9", s=
 BRANDT = {1418017427: dict(c="#e6e7e6", s=1, shop=1), 1418017428: dict(c="#b5ada0", s=6, shop=1), 1418017429: dict(c="#e9e8e4", s=0, h=14, shop=1), 163450638: dict(c="#d9c8a4", s=0, shop=1), 186498255: dict(c="#d3c4a5", s=0, h=14, shop=1),
           163462111: dict(c="#e8dfcb", s=0), 163462105: dict(c="#dccfb2", s=0), 163450670: dict(c="#e3d6bd", s=0), 163450645: dict(c="#cdb994", s=0), 186498251: dict(c="#d8cdb6", s=0), 3803566: dict(c="#e4ddcc", s=7, h=18), 3803567: dict(c="#e0dac9", s=8, h=18), 27269516: dict(c="#c6c4bd", s=9)}
 PASSAGE, GLASS_BRIDGES = 286738138, (286738135, 286738139)  # mahkemeler arasındaki geçitler: js/world/courts.js
-SKIP = SKIP | {PASSAGE, *GLASS_BRIDGES, dp.HALL}
+SKIP = SKIP | sn.SKIP | {PASSAGE, *GLASS_BRIDGES, dp.HALL}
 RED_PAVING = [590, -480, 62]  # x, z, yarıçap: peronlar kırmızı döşemelidir
-LOOKS = PLAZA | BRANDT | eb.CHURCH | {ARCADE: dict(c="#eceae4", s=0, h=14.2, m=3.6), HOMES: dict(c="#d9d3c6", s=0), 33138153: dict(c="#454c54", s=6), 33138166: dict(c="#41474e", s=1), 287199482: dict(c="#c9bfa9", s=1), 1123934465: dict(c="#a3836c", s=0)}
+LOOKS = PLAZA | BRANDT | eb.CHURCH | sn.LOOKS | {ARCADE: dict(c="#eceae4", s=0, h=14.2, m=3.6), HOMES: dict(c="#d9d3c6", s=0), 33138153: dict(c="#454c54", s=6), 33138166: dict(c="#41474e", s=1), 287199482: dict(c="#c9bfa9", s=1), 1123934465: dict(c="#a3836c", s=0)}
 biggest = lambda g: max(polys(g), key=lambda q: q.area)
 HEIGHTS = {FUEL["wash"]: 4.3}  # haritada yüksekliği yazmayan alçak yapı
-buildings = []
+buildings, houses = [], []
 for src, (e, p) in [("b", b) for b in bld] + [("p", b) for b in parts]:
     if src == "b" and tree is not None:
         idx = [i for i in tree.query(p) if parts[i][1].intersection(p).area > parts[i][1].area * .8]
@@ -358,6 +362,7 @@ for src, (e, p) in [("b", b) for b in bld] + [("p", b) for b in parts]:
     t = tag(e, "building") if src == "b" else tag(e, "building:part")
     lv, rl = num(tag(e, "building:levels")), num(tag(e, "roof:levels"), 0)
     is_home = p.centroid.y > SOUTH and t in ("yes", "house", "detached", "residential", "apartments", "semidetached_house", "terrace") and 60 < p.area < 620 or eb.is_street_house(p, t, track_line)  # koridorun evleri: iki ya da üç kat, eğik çatı
+    if p.centroid.y > SOUTH and (is_home or t in ("yes", "house", "detached", "residential", "apartments", "semidetached_house", "terrace") and 60 < p.area < 1400): houses.append(p)
     if is_home and not lv: lv = eb.HOUSES.get(tag(e, "addr:housenumber"), {}).get("lv") if tag(e, "addr:street") == eb.ROAD else None
     if is_home and not lv: lv = 3 if t == "apartments" else 2
     h = num(tag(e, "height")) or HEIGHTS.get(e["id"]) or (lv * 3.3 + 0.8 if lv else HGT.get(t, 11 if p.area > 90 else 4))
@@ -366,14 +371,14 @@ for src, (e, p) in [("b", b) for b in bld] + [("p", b) for b in parts]:
     if not tag(e, "height") and shape != "flat": h += rh
     mh = num(tag(e, "min_height")) or (num(tag(e, "building:min_level"), 0) * 3.3)
     look = LOOKS.get(e["id"], {})
-    h, mh = look.get("h", h), look.get("m", mh)
+    h, mh, shape = look.get("h", h), look.get("m", mh), look.get("rs", shape)
     if track_clear.intersects(p) and 0 < p.intersection(track_clear).area < p.area * .08: p = biggest(p.difference(track_clear))  # raya az değen bina kaldırılmaz, köşesi kesilir
     if track_inner.intersects(p) and mh < 5: mh = 5.4 if h > 7 else None
     if mh is None: continue
     if t in ("roof", "carport", "bridge") and mh < 1: mh = max(2.8, h - .5)
     rings = ser(p, 1, 0.15)
     if not rings: continue
-    buildings.append({k: v for k, v in dict(r=rings[0], h=round(max(h, mh + .4), 1), m=round(mh, 1) or None, rs=None if shape == "flat" else shape, rh=round(min(rh, h * .6), 1) or None, t=t, c=tag(e, "building:colour"), rc=tag(e, "roof:colour"), mat=tag(e, "building:material"), n=tag(e, "name"), look={k: look[k] for k in ("c", "s", "shop") if k in look} if look else None).items() if v is not None} | eb.dress(e, p, corr, is_home))
+    buildings.append({k: v for k, v in dict(r=rings[0], h=round(max(h, mh + .4), 1), m=round(mh, 1) or None, rs=None if shape == "flat" else shape, rh=round(min(rh, h * .6), 1) or None, t=t, c=tag(e, "building:colour"), rc=tag(e, "roof:colour"), mat=tag(e, "building:material"), n=tag(e, "name"), look={k: look[k] for k in ("c", "s", "shop", "own") if k in look} if look else None).items() if v is not None} | eb.dress(e, p, corr, is_home))
 
 # Rhein-/Neckarstraße durağının çevresi ve Friedensplatz'daki alçak yapı: js/world/quarter.js, pavilion.js
 ring2 = lambda p: [[round(a, 2), round(b, 2)] for a, b in p.exterior.coords[:-1]]
@@ -414,13 +419,27 @@ trees += [[x, z] for x, z in ((549, -494), (553, -483), (545, -474), (569, -457)
 B_all = unary_union([Polygon(b["r"][0]).buffer(1) for b in buildings if not b.get("m")] + [g.buffer(1) for g in (pavilion, *SHAPED)])
 prepare(B_all)
 import random; random.seed(7)
-for g in polys(pick(lambda e: tag(e, "natural") == "wood").intersection(zone)):
+woods = pick(lambda e: tag(e, "natural") == "wood" or tag(e, "landuse") in ("forest", "cemetery")).intersection(zone); cemetery = pick(lambda e: tag(e, "landuse") == "cemetery").intersection(zone); south = box(-3000, SOUTH, 3000, 9000)
+for g in polys(woods.difference(south)):
     for _ in range(int(g.area / 60)):
         x0, y0, x1, y1 = g.bounds; q = Point(random.uniform(x0, x1), random.uniform(y0, y1))
         if g.contains(q) and not clear.contains(q): trees.append([round(q.x, 1), round(q.y, 1)])
 B_all = B_all.union(poly(ways[dp.HALL]).buffer(1)).union(apron.buffer(-3)); prepare(B_all)
 trees = [t for t in trees if not B_all.contains(Point(t))]
 pines, trees = [t for t in trees if eb.is_pine(t)], [t for t in trees if not eb.is_pine(t)]
+hard = unary_union([layers["road"], layers["walk"], B_all, tb.buffer(2.5), bed]); prepare(hard)
+church = next(b["r"][0] for b in buildings if b.get("n") == "Christuskirche")
+more, autumn, shrubs = pl.around_church(church, hard); pines += more
+height, hill = pl.hill(woods, corr, hard)
+forest, undergrowth = pl.forest(woods.intersection(south), corr, unary_union([hard, clear]), height); shrubs += undergrowth
+dry = unary_union([layers["road"], layers["walk"], B_all, tb.buffer(3)]); shade, reeds = md.banks(stream, dry); trees += shade; shrubs += reeds
+graves = pl.graves(cemetery, corr, hard)
+trees = [t for t in trees if t[1] < SOUTH or not woods.contains(Point(t))]
+leafy, conifers = pl.gardens(unary_union([layers["yard"], layers["green"]]).difference(woods), corr, unary_union([hard, clear]), [*trees, *pines, *autumn, *forest])
+trees += leafy; pines += conifers
+rails = tb.buffer(3).union(sn.forecourt(lambda i: poly(ways[i]))); prepare(rails)  # ağaç tacı raya ve havai hatta girmez
+trees, pines, autumn = ([t for t in ts if not rails.contains(Point(t[:2]))] for ts in (trees, pines, autumn))
+print("orman", len(forest), sum(t[2] for t in forest), "bahçe", len(leafy), len(conifers), "kilise", len(more), len(autumn), len(shrubs))
 print("ağaç", len(trees), sum(t[1] > SOUTH for t in trees))
 lamps = sel(lambda n: tag(n, "highway") == "street_lamp")
 tlights = sel(lambda n: tag(n, "highway") == "traffic_signals")
@@ -500,7 +519,7 @@ for w in rw:
     if not one: arcs.append(dict(id=-w["id"], g=g[::-1], n=per, one=False, deep=False))
 under_line = unary_union([LineString(line(w)) for w in ways.values() if is_city_tunnel(w)])
 route_bed = corr.buffer(1.55)  # başka hatların rayları trafiği etkilemez
-lanes = st_.build_lanes(arcs, zone, route_bed, under_line, smooth)
+lanes = sh.join(st_.build_lanes(arcs, zone, route_bed, under_line, smooth), paths["1round"], smooth)
 nodes_ = st_.traffic_net(lanes, route_bed, unary_union([B_solid, tb]), corr)
 for l in lanes:
     q, d = l["p"][-1], LineString(l["p"]).length
@@ -528,7 +547,7 @@ sides = [LineString(route_pts).parallel_offset(2.1, side) for side in ("left", "
 plaza_lines = [[[round(a, 2), round(b, 2)] for a, b in l.simplify(.05).coords] for g in sides for l in st_.lines(g.intersection(plaza_box).difference(unary_union([LineString(t).buffer(1.9) for t in track_all] + [plat.buffer(.3)]))) if l.length > 4]
 # Yayanın yolunu kesen her şey; peron yüksek olduğu için tur atanlar oraya girmez
 spots = [Point(p[:2]).buffer(.9) for p in (*trees, *lamps, *poles, *tlights)] + [Point(t).buffer(2) for t in tables] + [Point(s[:2]).buffer(max(s[4], s[5]) / 2 + .7) for s in shelters] + [b.buffer(6.6) for b in basins]
-obstacles = unary_union([*spots, *[p.buffer(.8) for p in plats], poly(ways[99167309]).buffer(1), layers["water"].buffer(.6)])
+obstacles = unary_union([*spots, *[p.buffer(.8) for p in plats], poly(ways[99167309]).buffer(1), layers["water"].buffer(.6), bed.buffer(.5)])
 near = corr.buffer(55); walkable = unary_union([layers[k].intersection(near).simplify(.1) for k in ("walk", "pave", "square")]).difference(unary_union([tb.buffer(1.8), ramps.buffer(1)])).difference(B_solid.buffer(.6)).difference(obstacles).buffer(-.5)  # turun iki çizgisi arasında 0,9 m var
 step_(); prepare(walkable); walkers = []
 def stroll(area, count):
@@ -556,8 +575,14 @@ print("mahkemeler", courts)
 depot = dp.plan(poly(ways[dp.HALL]), [LineString(line(w)) for w in yard_ways], depot_way)
 print("depo", len(depot["gates"]), "kapı", len(depot["bays"]), "salonda", len(depot["parked"]), "dışarıda")
 barriers = eb.barriers([w for w in ways.values() if tag(w, "barrier")], line, corr, unary_union([tb.buffer(.3), layers["road"]]), SOUTH)
+barriers["railing"] = [r for r in barriers["railing"] if not LineString(r[1]).intersects(poly(ways[md.BRIDGE]).buffer(3))]  # köprünün korkuluğunu js/world/modau.js çizer
+street = unary_union([layers["road"], layers["walk"], layers["pave"], tb])
+lawn, gates = fr.fronts(houses, track_line, street, unary_union([B_all.buffer(-.8), woods.difference(cemetery), bed.buffer(.4), plat.buffer(1)]), [l for kind in barriers.values() for _, l in kind])
+barriers = {k: v + lawn.get(k, []) for k, v in barriers.items()}
+print("bahçe önü", gates, {k: len(v) for k, v in lawn.items()})
 print("çit", {k: len(v) for k, v in barriers.items()})
-data = dict(depot=depot, pines=pines, barriers=barriers, bikes=eb.BIKES, free=free, courts=courts, redPaving=RED_PAVING, square=dict(fountains=[[round(b.x, 1), round(b.y, 1)] for b in basins], parasols=tables, lines=plaza_lines), quarter=quarter, pavilion=pavilion_, fuel={k: ring(fuel[k]) for k in ("canopy", "shop")}, kerbs=kerb, shelters=shelters, roofs=roofs, tunnel=tunnel, nodes=nodes_, lowWalls=low_walls, landmarks=marks_, poles=poles, lanes=lanes, walkers=walkers, monument=[round(mon.x, 1), round(mon.y, 1)], origin=[LAT0, LON0], routes=routes, ground=ground, buildings=buildings, trees=trees, lamps=lamps, trafficLights=tlights, crossings=crossings, platforms=ser(plat, 2, .05), tracks=track_lines, rails=heavy, marks=mk, streets=streets)
+buildings = [b for b in buildings if not b.get("look", {}).get("own")]
+data = dict(stations=sn.data(lambda i: poly(ways[i])), forest=forest, hill=hill, graves=graves, modau=md.data(stream, lambda i: poly(ways[i])), church=church, autumn=autumn, shrubs=shrubs, depot=depot, pines=pines, barriers=barriers, bikes=eb.BIKES, free=free, courts=courts, redPaving=RED_PAVING, square=dict(fountains=[[round(b.x, 1), round(b.y, 1)] for b in basins], parasols=tables, lines=plaza_lines), quarter=quarter, pavilion=pavilion_, fuel={k: ring(fuel[k]) for k in ("canopy", "shop")}, kerbs=kerb, shelters=shelters, roofs=roofs, tunnel=tunnel, nodes=nodes_, lowWalls=low_walls, landmarks=marks_, poles=poles, lanes=lanes, walkers=walkers, monument=[round(mon.x, 1), round(mon.y, 1)], origin=[LAT0, LON0], routes=routes, ground=ground, buildings=buildings, trees=trees, lamps=lamps, trafficLights=tlights, crossings=crossings, platforms=ser(plat, 2, .05), tracks=track_lines, rails=heavy, marks=mk, streets=streets)
 out = HERE.parent / "data" / "map.json"
 out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf8")
 print(out.stat().st_size // 1024, "KB", {k: len(v) for k, v in data.items()}, {k: len(v) for k, v in ground.items()})

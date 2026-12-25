@@ -5,7 +5,7 @@ import { roomAhead } from './ahead.js';
 const STEP = 2;
 const NEAR = 60; // metre; daha uzaktaki tramvay aracı ilgilendirmez
 const SPACE = 2.5; // aracın tramvaya bıraktığı boşluk, metre
-const BESIDE = Object.freeze({ car: 2.2, bus: 2.5 }); // tramvay ekseninden bundan uzak araç değmeden geçer
+const BESIDE = Object.freeze({ car: 2.35, bus: 2.5 }); // tramvay ekseninden bundan uzak araç değmeden geçer
 const QUEUE = 24; // metre; kuyrukta art arda duran iki aracın ortaları arası en çok bu kadardır
 const LEVEL = 2;
 const WAITING = 0.5; // m/s
