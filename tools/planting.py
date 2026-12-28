@@ -65,20 +65,24 @@ def forest(woods, track, blocked, height):
 
 def graves(cemetery, track, blocked):
     """Hattan görünen mezar taşları: sıralar hâlinde, aralarında yol bırakarak"""
-    rnd = random.Random(41); inside = cemetery.buffer(-3).intersection(track.buffer(85)); prepare(inside); x0, y0, x1, y1 = inside.bounds
+    rnd = random.Random(41)
+    if cemetery.is_empty: return []
+    inside = cemetery.buffer(-3).intersection(track.buffer(85)); prepare(inside)
+    if inside.is_empty: return []
+    x0, y0, x1, y1 = inside.bounds
     return [spot(x0 + i * 3.4, y0 + j * 1.7) for i in range(int((x1 - x0) / 3.4) + 1) for j in range(int((y1 - y0) / 1.7) + 1)
             if j % 12 > 1 and rnd.random() < .7 and inside.contains(Point(x0 + i * 3.4, y0 + j * 1.7)) and not blocked.intersects(Point(x0 + i * 3.4, y0 + j * 1.7).buffer(.8))]
 
 
-def gardens(ground, track, blocked, trees):
-    """Hat boyundaki bahçe ve çimenlerin ağaçları: (yapraklılar, iğne yapraklılar)"""
+def gardens(ground, track, blocked, trees, more=()):
+    """Hat boyundaki bahçe ve çimenlerin ağaçları: (yapraklılar, iğne yapraklılar). more: BELTS'in dışındaki kuşaklar (alan, karelaj, oran)"""
     rnd = random.Random(23); zone = ground.intersection(track.buffer(REACH)).difference(track.buffer(KEEP)).buffer(-1.2); size = 7
     taken = {}; key = lambda x, z: (int(x // size), int(z // size))
     for t in trees: taken.setdefault(key(*t[:2]), []).append(t)
     near = lambda x, z: any(math.dist((x, z), t[:2]) < size for i in (-1, 0, 1) for j in (-1, 0, 1) for t in taken.get((key(x, z)[0] + i, key(x, z)[1] + j), []))
     out = []
-    for north, south, cell, share in BELTS:
-        for x, z in scatter(rnd, zone.intersection(box(-3000, north, 3000, south)), cell, share):
+    for belt, cell, share in [*((box(-1400, north, 3000, south), cell, share) for north, south, cell, share in BELTS), *more]:
+        for x, z in scatter(rnd, zone.intersection(belt), cell, share):
             if near(x, z) or blocked.intersects(Point(x, z).buffer(1.5)): continue
             out.append(spot(x, z)); taken.setdefault(key(x, z), []).append(out[-1])
     return [t for k, t in enumerate(out) if k % CONIFER], out[::CONIFER]

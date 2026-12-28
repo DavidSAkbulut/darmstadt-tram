@@ -38,7 +38,7 @@ function chord(lane, front, rear) {
 export class Traffic {
   constructor(map, density, models) {
     this.group = new THREE.Group();
-    this.lanes = linkLanes(map.lanes.map((l) => ({ path: new Path(l.p), x: l.x, y: l.y ?? null })));
+    this.lanes = linkLanes(map.lanes.map((l) => ({ path: new Path(l.p), x: l.x, y: l.y ?? null, isFast: Boolean(l.fast) })));
     this.nodes = buildNodes(map.nodes, this.lanes);
     this.cars = placeCars(this.lanes, density, hash);
     this.wrecks = [];

@@ -67,7 +67,7 @@ def setts(rest):
 def is_pine(t): return PINES[0] < t[0] < PINES[2] and PINES[1] < t[1] < PINES[3]
 
 
-def barriers(ways, line, track, avoid, south, reach=48):
+def barriers(ways, line, track, avoid, area, reach=48):
     """Hattın yanındaki korkuluk, çit, bahçe duvarı ve taflanlar: {tür: [[yükseklik, [noktalar]]]}"""
     out = {k: [] for k in HEIGHT}; near = track.buffer(reach)
     for w in ways:
@@ -75,7 +75,7 @@ def barriers(ways, line, track, avoid, south, reach=48):
         if tags.get("fence_type") == "railing" or kind == "guard_rail" and tags.get("material") == "metal": kind = "railing"
         if kind not in out or len(w["geometry"]) < 2: continue
         g = LineString(line(w))
-        if g.centroid.y < south: continue
+        if not area.contains(g.centroid): continue
         g = g.intersection(near).difference(avoid)
         try: h = min(2.6, float(tags.get("height", "").replace("m", "").strip()))
         except ValueError: h = HEIGHT[kind]

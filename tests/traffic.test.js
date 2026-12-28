@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOOR_WARNING, stepTrip, toggleDoors } from '../js/sim/trip.js';
 import { heightAt } from '../js/sim/lanes.js';
 import { Path } from '../js/sim/path.js';
-import { HALF, aspectOf, buildNodes, isOverlapping, placeCars, stepCars, stepNode } from '../js/sim/traffic.js';
+import { HALF, aspectOf, buildNodes, isDemanded, isOverlapping, placeCars, stepCars, stepNode } from '../js/sim/traffic.js';
 import { half, lanes, map, newTrip, paths } from './support/ride.js';
 
 test('Tramvay isteyince ışık sarıdan kırmızıya döner, geçince yeniden açılır', () => {
@@ -29,7 +29,7 @@ for (const [name, reach] of Object.entries(HALF)) test(`${name}: araç kırmız�
 });
 
 test('Citytunnel şeritleri yer altına iner, kesintisizdir', () => {
-  const deep = lanes.filter((l) => l.y);
+  const deep = lanes.filter((l) => l.y && l.path.at(0).x > -1330); // batıdaki köprülerin yolları ayrı sınanır
   assert.ok(deep.length >= 2);
   for (const lane of deep) {
     assert.ok(Math.abs(lane.y[0]) < 0.01 && lane.y.at(-1) < -5);
@@ -75,4 +75,11 @@ test('Araçlar iç içe geçmez', () => {
     shown.forEach((a, k) => shown.slice(k + 1).forEach((b) => { if (isOverlapping(a, b, -0.8)) { const key = `${a.li}-${b.li} @${Math.round(a.x / 20) * 20},${Math.round(a.z / 20) * 20}`; clashes.set(key, (clashes.get(key) ?? 0) + 1); } }));
   }
   assert.equal(clashes.size, 0, JSON.stringify([...clashes].slice(0, 12)));
+});
+
+test('Dar geçidi yalnız kesilen raydaki tramvay kapatır', () => {
+  const [node] = buildNodes([[0, 0, [[0, -3], [0, 0], [0, 3]], 2]], []);
+  assert.ok(isDemanded(node, [{ x: 0.5, z: 1 }]));
+  assert.ok(!isDemanded(node, [{ x: 3.1, z: 1 }]), 'yandaki ray');
+  assert.ok(map.nodes.some((n) => n[3] === 2), 'Eberstadt’ta ortak raydan çıkış');
 });

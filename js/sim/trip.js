@@ -12,7 +12,8 @@ const CRASH_SPEED = 0.6; // m/s; bundan yavaş değme kaza sayılmaz
 const CRASH_HOLD = 4; // saniye; kazadan sonra araç durduğu yerde bekler
 const CRASH_COST = 20; // puan
 const ELEVATION = { Hauptbahnhof: 129, 'Berliner Allee': 134, 'Rhein-/Neckarstraße': 139, Luisenplatz: 145, Kongresszentrum: 144, Schloss: 148,
-  'Schulstraße': 154, 'Heinrichstraße': 160, 'Goethestraße': 162, 'Freiberger Platz': 159, Orangerie: 154, Knabenschule: 157, 'Ludwigshöhstraße': 166, Lichtenbergschule: 165 }; // metre, Open-Meteo
+  'Schulstraße': 154, 'Heinrichstraße': 160, 'Goethestraße': 162, 'Freiberger Platz': 159, Orangerie: 154, Knabenschule: 157, 'Ludwigshöhstraße': 166, Lichtenbergschule: 165,
+  'TZ Rhein Main': 130, 'Maria-Goeppert-Straße': 131, Waldfriedhof: 120, 'Otto-Hesse-Straße': 115, 'Flughafenstraße': 107, 'Sankt Stephan': 105, 'Kantstraße': 102, Wagenhalle: 100, 'Hans-Karl-Platz/Am Markt': 100, 'Platz Bar-le-Duc': 97 }; // metre, Open-Meteo
 const CRUISE = 6.4; // m/s, tarifenin ortalama hızı
 const DWELL = 22;
 

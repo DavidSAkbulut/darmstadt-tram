@@ -29,6 +29,11 @@ SOUTH_UP = [("Frankenstein", 49.8080619, 8.6457014), ("Friedhof", 49.8114837, 8.
             ("Katharinenstraße", 49.8247029, 8.6446382), ("Von-Ketteler-Straße", 49.8289982, 8.644935), ("Carl-Ulrich-Straße", 49.8331067, 8.6452447), ("Friedrich-Ebert-Straße", 49.838386, 8.6456712),
             ("Marienhöhe", 49.8433287, 8.6460644), ("Lincoln-Siedlung", 49.8484256, 8.6464072), ("Landskronstraße", 49.8530581, 8.6467147), ("Bessunger Straße", 49.8575189, 8.6468904),
             ("Prinz-Emil-Garten", 49.8613924, 8.6471455), ("Eschollbrücker Straße", 49.8651131, 8.6470178)]
+# Griesheim kolu: OSM'deki Linie 9 (66882, 5394636) ve Linie 10 (14092936, 14092937) seferlerinin durak noktaları; Linie 10 aradaki üç durakta durmaz. Son durakta iki ray vardır: Linie 10 dıştakini, 4 ve 9 içtekini kullanır (oyun varsayımı)
+BAR_OUTER, BAR_INNER = ("Platz Bar-le-Duc", 49.8600199, 8.5561363), ("Platz Bar-le-Duc", 49.8600375, 8.5563294)
+WEST_OUT = [("Maria-Goeppert-Straße", 49.8687611, 8.6201251), ("Waldfriedhof", 49.8679294, 8.6140745), ("Otto-Hesse-Straße", 49.8663902, 8.6036553), ("Flughafenstraße", 49.8642861, 8.5884539), ("Sankt Stephan", 49.8630674, 8.5796409), ("Kantstraße", 49.8622518, 8.573761), ("Wagenhalle", 49.8611463, 8.5657736), ("Hans-Karl-Platz/Am Markt", 49.8603695, 8.5600795)]
+WEST_IN = [("Hans-Karl-Platz/Am Markt", 49.8604539, 8.5606635), ("Wagenhalle", 49.861207, 8.5664159), ("Kantstraße", 49.862143, 8.5732279), ("Sankt Stephan", 49.8629559, 8.5790747), ("Flughafenstraße", 49.8642031, 8.5881091), ("Otto-Hesse-Straße", 49.8663036, 8.603276), ("Waldfriedhof", 49.8679377, 8.6143462), ("Maria-Goeppert-Straße", 49.8687025, 8.6199239)]
+HALL_LOOP = [WEST_OUT[5], ("Wagenhalle", 49.8614440, 8.5658352), *WEST_IN[1:3]]  # salonun arkasından dolaşan ray; yalnız Sonderfahrt kullanır
 DEPOT = [(266.7, 7266.9), (338.9, 7229.4)]  # dönüş: Frankenstein deposunun salonunu batıdan ve doğudan dolaşan dış raylar, metre
 LINE1_OUT, LINE1_BACK = [HBF, BA_IN, RN_IN, RN_SOUTH, *SOUTH_DOWN], [*SOUTH_UP, RN_NORTH, RN_OUT, BA_OUT, HBF_IN, HBF]
 LINE7_OUT, LINE7_BACK = [*EAST_UP, LP_6, RN_SOUTH, *SOUTH_DOWN], [*SOUTH_UP, RN_NORTH, LP_2, *EAST_DOWN, EAST_UP[0]]
@@ -37,16 +42,17 @@ LP_8N, LP_8S = ("Luisenplatz", 49.8730416, 8.6512278), ("Luisenplatz", 49.872864
 FRANKENSTEIN_N, FRANKENSTEIN_S = ("Frankenstein", 49.8079083, 8.6456099), ("Frankenstein", 49.8076803, 8.6455128)
 LINE8_NORTH = [FRANKENSTEIN_N, *SOUTH_UP[1:], RN_NORTH, LP_8N, ("Willy-Brandt-Platz", 49.8766358, 8.6503215)]
 LINE8_SOUTH = [("Willy-Brandt-Platz", 49.8761018, 8.6504553), LP_8S, RN_SOUTH, *SOUTH_DOWN[:-1], FRANKENSTEIN_S]
-# Ötekiler de yalnız geçer: Linie 4 Griesheim–Kranichstein, 5 ve 9 Böllenfalltor'a, 6 Linie 8'in ekspresi, 10 Hauptbahnhof'ta döner
+# Ötekiler de yalnız geçer: Linie 4 Griesheim–Kranichstein, 5 ve 9 Böllenfalltor'a, 6 Linie 8'in ekspresi
 TZ_IN, TZ_OUT = ("TZ Rhein Main", 49.8698236, 8.6280484), ("TZ Rhein Main", 49.8697637, 8.6274144)
 WB_N, WB_S = LINE8_NORTH[-1], LINE8_SOUTH[0]
 EXPRESS = ("Frankenstein", "Friedhof", "Modaubrücke", "Wartehalle", "Marienhöhe", "Landskronstraße", "Bessunger Straße", "Rhein-/Neckarstraße", "Luisenplatz", "Willy-Brandt-Platz")
 express = lambda stops: [x for x in stops if x[0] in EXPRESS]
-PASSING = {"4": ("west", [TZ_IN, BA_IN, RN_IN, LP_8N, WB_N], "north"), "4back": ("north", [WB_S, LP_8S, RN_OUT, BA_OUT, TZ_OUT], "west"),
+LINE10_OUT, LINE10_BACK = [HBF, TZ_OUT, *WEST_OUT[3:], BAR_OUTER], [BAR_OUTER, *WEST_IN[:5], TZ_IN, HBF_IN, HBF]
+TO_BAR = [RN_OUT, BA_OUT, TZ_OUT, *WEST_OUT, BAR_INNER, *WEST_IN, TZ_IN, BA_IN, RN_IN]  # Linie 4 ve 9 Griesheim'daki halkada döner
+PASSING = {"4": ("north", [WB_S, LP_8S, *TO_BAR, LP_8N, WB_N], "north"),
            "5": ("north", [WB_S, LINE3_OUT[5], *EAST_DOWN[:2]], "east"), "5back": ("east", [*EAST_UP[-2:], LINE3_BACK[len(EAST_UP)], WB_N], "north"),
            "6": ("south", express(LINE8_NORTH), "north"), "6back": ("north", express(LINE8_SOUTH), "south"), "8": ("south", LINE8_NORTH, "north"), "8back": ("north", LINE8_SOUTH, "south"),
-           "9": ("west", [TZ_IN, BA_IN, RN_IN, LP_2, *EAST_DOWN[:2]], "east"), "9back": ("east", [*EAST_UP[-2:], LP_6, RN_OUT, BA_OUT, TZ_OUT], "west"),
-           "10": ("west", [TZ_IN, HBF_IN, TZ_OUT], "west")}
+           "9": ("east", [*EAST_UP[-2:], LP_6, *TO_BAR, LP_2, *EAST_DOWN[:2]], "east")}
 
 
 def network(ways):
@@ -117,11 +123,12 @@ def on_schedule(whole, stops, project, smooth, pays=(90, 60, 60, 60)):
     return {"3out": (cut(at[0] - a, at[k] + c), stops[:k + 1]), "3back": (cut(at[k] - d, at[-1] + b), stops[k:]), "3round": (cut(at[0] - a, at[-1] + b), stops)}
 
 
-def southern(net, out, back, project, smooth, before=60, after=60):
-    """Eberstadt'a giden hattın gidiş, dönüş ve tur seferleri. Gidiş, deponun içinden dönüp kalkış peronunda biter."""
-    spot = lambda stops: [project({"lat": a, "lon": o}) for _, a, o in stops]
-    ring = through(net, [*spot(out), *DEPOT, *spot(back)], .9)
-    whole = closed(ring, before, after); ls = LineString(whole); stops = out + back; at = [s for _, s in place(whole, stops, project)]; turn = len(out)
+def there_and_back(net, out, back, project, smooth, around=(), before=60, after=60):
+    """Uçta depoyu dolaşıp dönen hattın gidiş, dönüş ve tur seferleri; gidiş kalkış peronunda biter. around: halkanın geçtiği noktalar"""
+    spot = lambda stops: [project({"lat": a, "lon": o}) for _, a, o in stops]; turn = len(out)
+    if out[-1] == back[0]: turn, back = turn - 1, back[1:]  # varış ve kalkış aynı perondan
+    ring = through(net, [*spot(out), *around, *spot(back)], .9)
+    whole = closed(ring, before, after); ls = LineString(whole); stops = out + back; at = [s for _, s in place(whole, stops, project)]
     cut = lambda lo, hi: smooth(list(substring(ls, max(0, lo), min(ls.length, hi)).coords))
     return {"round": (smooth(whole), stops), "out": (cut(0, at[turn] + after), stops[:turn + 1]), "back": (cut(at[turn] - before, ls.length), stops[turn:])}
 

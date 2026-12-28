@@ -18,6 +18,11 @@ const MAIN = ['Lichtenbergschule', 'Schloss', 'Hauptbahnhof', 'Landskronstraße'
 // Yatık yazılan adlar: noktaya göre yer ve hizalama; ötekiler eğik yazılır
 const LEVEL = Object.freeze({ Schloss: [-22, 9, 'end'], Luisenplatz: [-22, 9, 'end'], Hauptbahnhof: [24, 9, 'start'], 'Berliner Allee': [22, 26, 'start'], Kirche: [10, 46, 'start'], 'Rhein-/Neckarstraße': [16, -56, 'start'] });
 const BELOW = ['Eschollbrücker Straße', 'Prinz-Emil-Garten', 'Bessunger Straße', 'Landskronstraße']; // üstlerinden Lichtenbergschule kolu geçer
+// Griesheim kolu kuzey yukarıda çizilir. Adların yeri: noktaya göre kayma ve hizalama
+const WEST = Object.freeze({ left: -6390, top: -300, scale: 0.334, height: 640, minHouse: 120, reach: 330 });
+const WEST_NAMES = Object.freeze({ Hauptbahnhof: [-26, -14, 'end'], 'TZ Rhein Main': [-26, -14, 'end'], 'Flughafenstraße': [20, 64, 'start'], 'Sankt Stephan': [0, -34, 'middle'], 'Kantstraße': [0, 58, 'middle'], Wagenhalle: [0, 58, 'middle'],
+  'Hans-Karl-Platz/Am Markt': [-110, -52, 'start'], 'Platz Bar-le-Duc': [-60, 64, 'start'] });
+const WEST_MAIN = ['Hauptbahnhof', 'Flughafenstraße', 'Platz Bar-le-Duc'];
 const point = ([x, z]) => [Math.round(x - VIEW.left), Math.round(z - VIEW.top)];
 const isInside = ([x, y]) => x >= 0 && y >= 0 && x <= VIEW.width && y <= VIEW.height;
 const area = (ring) => Math.abs(ring.reduce((sum, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]; return sum + x * v - u * y; }, 0)) / 2;
@@ -87,9 +92,27 @@ function buildLong(map) {
     + `<path class="houses" d="${houses}"/><path class="line line-7" d="${path(simplify(seven.pts, 3))}"/><path class="line line-1" d="${path(simplify(one.pts, 3))}"/>${marks}</svg>`;
 }
 
+const placed = ([x, z]) => [Math.round((x - WEST.left) * WEST.scale * 10) / 10, Math.round((z - WEST.top) * WEST.scale * 10) / 10];
+const trace = (line) => `M${line.map((p) => placed(p).join(' ')).join('L')}`;
+
+function buildWest(map) {
+  const { '10round': ten } = map.routes;
+  const near = ten.pts.filter((_, i) => i % 20 === 0);
+  const houses = map.buildings.map((b) => b.r[0]).filter((ring) => ring[0][0] < VIEW.left + 260 && area(ring) > WEST.minHouse && near.some((p) => Math.hypot(p[0] - ring[0][0], p[1] - ring[0][1]) < WEST.reach))
+    .map((ring) => `${trace(simplify([...ring, ring[0]], 2).slice(0, -1))}z`).join('');
+  const list = ten.stops.filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i);
+  const marks = list.map(({ name, s }) => {
+    const [x, y] = placed(spotOf(ten, s));
+    const [dx, dy, anchor] = WEST_NAMES[name];
+    return `<circle class="stop" cx="${x}" cy="${y}" r="10"/><text${WEST_MAIN.includes(name) ? '' : ' class="minor"'} x="${x + dx}" y="${y + dy}" text-anchor="${anchor}">${name.split('/Am')[0]}</text>`;
+  }).join('');
+  return `<svg class="map map-west" viewBox="0 0 1960 ${WEST.height}" role="img" aria-labelledby="west-title"><title id="west-title">Linie 10: ${list.map((s) => s.name).join(', ')}</title>`
+    + `<path class="houses" d="${houses}"/><path class="line line-10" d="${trace(simplify(ten.pts, 2))}"/>${marks}</svg>`;
+}
+
 const page = readFileSync(at('index.html'), 'utf8');
 const map = JSON.parse(readFileSync(at('data/map.json'), 'utf8'));
-const drawn = [[/<svg class="map"[\s\S]*?<\/svg>/, build], [/<svg class="map map-long"[\s\S]*?<\/svg>/, buildLong]].reduce((text, [old, make]) => {
+const drawn = [[/<svg class="map"[\s\S]*?<\/svg>/, build], [/<svg class="map map-long"[\s\S]*?<\/svg>/, buildLong], [/<svg class="map map-west"[\s\S]*?<\/svg>/, buildWest]].reduce((text, [old, make]) => {
   if (!old.test(text)) throw new Error('index.html içinde harita bulunamadı');
   return text.replace(old, () => make(map));
 }, page);

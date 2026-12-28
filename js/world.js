@@ -22,7 +22,9 @@ import { buildGraves } from './world/graves.js';
 import { buildModau } from './world/modau.js';
 import { buildStations } from './world/stations.js';
 import { buildShrubs } from './world/shrubs.js';
+import { buildGrades } from './world/grades.js';
 import { buildVillage } from './world/village.js';
+import { buildWagenhalle } from './world/wagenhalle.js';
 import { buildWreck } from './world/wreck.js';
 import { Atmosphere } from './world/sky.js';
 import { Precipitation } from './world/weather.js';
@@ -59,7 +61,8 @@ export class World {
     this.depot = buildDepot(map);
     this.props = buildProps(map, isClear, models);
     this.modau = buildModau(map.modau, this.props.snow);
-    this.south = [this.depot, this.modau, buildKatharinen(map, this.paths), buildChurch(map.church), buildStations(map.stations), buildVillage(map.buildings)]; // Eberstadt yolundaki özel yapılar
+    this.south = [this.depot, this.modau, buildKatharinen(map, this.paths), buildChurch(map.church), buildStations(map.stations), buildVillage(map.buildings),
+      buildGrades(map.grades, textures, this.props.snow), buildWagenhalle(map.wagenhalle)]; // iki koldaki özel yapılar
     this.forest = new Forest(map.forest, map.hill, this.props.snow);
     this.traffic = new Traffic(map, 0.42, models);
     this.people = new People(map, this.paths, models);

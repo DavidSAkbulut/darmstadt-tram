@@ -1,6 +1,6 @@
 """Haritada yazmayan bahçe önleri: evin sokağa bakan sınırına duvar, çit ya da taflan; her evin girişi açık kalır."""
 import math, random
-from shapely import prepare
+from shapely import clip_by_rect, prepare
 from shapely.geometry import LineString, Point
 from shapely.ops import nearest_points, unary_union
 from shapely.strtree import STRtree
@@ -14,6 +14,12 @@ STYLES = ([("wall", 1.0, 0)], [("wall", .5, 0), ("fence", 1.5, .06)], [("wall", 
 
 
 def _lines(g): return [q for q in getattr(g, "geoms", [g]) if q.geom_type == "LineString" and q.length > .3]
+
+
+def around(g, shape, room=2):
+    """shape'in g çevresindeki parçası: büyük alanla tek tek kesişmek çok yavaştır"""
+    x0, y0, x1, y1 = g.bounds; near = clip_by_rect(shape, x0 - room, y0 - room, x1 + room, y1 + room)
+    return near if near.is_valid else near.buffer(0)
 
 
 def _runs(front, homes, tree, street):
@@ -42,7 +48,8 @@ def fronts(homes, track, street, blocked, known):
     avoid = unary_union([blocked, LineString(track.coords).buffer(5) if track.geom_type == "LineString" else track.buffer(5), *(LineString(l).buffer(2.5) for l in known)]); prepare(avoid)
     edge = street.intersection(track.buffer(REACH)).buffer(1.6).buffer(SETBACK - 1.6).boundary.intersection(track.buffer(REACH - 2))
     def put(kind, h, g):
-        for part in _lines(g.difference(avoid)): out[kind].append([h, [[round(x, 2), round(z, 2)] for x, z in part.simplify(.08).coords]])
+        if g.is_empty: return
+        for part in _lines(g.difference(around(g, avoid))): out[kind].append([h, [[round(x, 2), round(z, 2)] for x, z in part.simplify(.08).coords]])
     count = 0
     for front in _lines(edge):
         for k, pts in _runs(front, homes, tree, street):
@@ -54,6 +61,6 @@ def fronts(homes, track, street, blocked, known):
                 a = line.interpolate(line.project(gate) + s * (GATE / 2 + .1)); b = line.interpolate(line.project(gate) + s * (GATE / 2 + .5)); put("wall", 1.35, LineString([a, b]))
             # Komşuyla sınır
             x, z = pts[-1]; nx, nz = _inward(pts, len(pts) - 1, home)
-            side = LineString([(x + nx * .3, z + nz * .3), (x + nx * SIDE, z + nz * SIDE)]).difference(street)
+            side = LineString([(x + nx * .3, z + nz * .3), (x + nx * SIDE, z + nz * SIDE)]); side = side.difference(around(side, street))
             if first := _lines(side): put(*(("hedge", 1.5) if rnd.random() < .5 else ("fence", 1.3)), first[0])
     return out, count

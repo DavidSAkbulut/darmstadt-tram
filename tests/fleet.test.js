@@ -58,24 +58,30 @@ test('Tabela hattın iki ucu arasında değişir', () => {
     assert.equal(sign(leave), 'Hauptbahnhof');
     assert.equal(sign(paths[key].length - 1), 'Schloss');
   }
-  assert.equal(signOf(1000, turnsOf(paths['9'], map.routes['9']), '9', 9), 'Böllenfalltor');
-  assert.equal(signOf(1000, turnsOf(paths['9back'], map.routes['9back']), '9back', 9), 'Griesheim');
-  const ten = turnsOf(paths['10'], map.routes['10']);
-  assert.equal(signOf(400, ten, '10', 10), 'Hauptbahnhof');
-  assert.equal(signOf(map.routes['10'].stops.at(-1).s, ten, '10', 10), 'Griesheim');
+  const nine = turnsOf(paths['9'], map.routes['9']);
+  assert.equal(nine.length, 1);
+  assert.equal(signOf(1000, nine, '9', 9), 'Platz Bar-le-Duc');
+  assert.equal(signOf(paths['9'].length - 100, nine, '9', 9), 'Böllenfalltor');
+  const { stops: west } = map.routes['10round'];
+  const ten = turnsOf(paths['10round'], map.routes['10round']);
+  assert.equal(ten.length, 2);
+  assert.equal(signOf(west[1].s, ten, '10round', 10), 'Platz Bar-le-Duc');
+  assert.equal(signOf(west.findLast((x) => x.name === 'Platz Bar-le-Duc').s, ten, '10round', 10), 'Hauptbahnhof');
+  assert.equal(signOf(west.at(-1).s, ten, '10round', 10), 'Platz Bar-le-Duc');
   assert.deepEqual(turnsOf(paths.out, map.routes.out), []);
   assert.equal(terminalOf(routeKey({ line: '3', direction: 'back' }), 3), 'Hauptbahnhof');
 });
 
 test('Her hattan bir bot tramvay vardır; oyuncunun hattındaki başta gelir', () => {
-  for (const line of ['1', '2', '3', '7', FREE]) {
+  for (const line of ['1', '2', '3', '7', '10', FREE]) {
     const keys = botKeys(line);
     assert.deepEqual(keys.map((k) => map.routes[k].line).sort((a, b) => a - b), Object.keys(LINES).map(Number));
     if (line !== FREE) assert.equal(String(map.routes[keys[0]].line), line);
   }
-  assert.equal(returnKey('4'), '4back');
-  assert.equal(returnKey('4back'), '4');
-  assert.equal(returnKey('10'), '10');
+  assert.equal(returnKey('5'), '5back');
+  assert.equal(returnKey('5back'), '5');
+  assert.equal(returnKey('9'), '9');
+  assert.equal(returnKey('10round'), '10round');
   assert.equal(returnKey('3lap'), '3lap');
 });
 
@@ -87,7 +93,7 @@ test('Haritadan çıkan hatların iki yönü de aynı raylardan geçer ve durakl
 
 test('Kesime girmiş tramvay, başında bekleyene yol vermeden çıkar', () => {
   const at = (key, vehicle, s, v) => { const r = runner(key, vehicle, 0, 'rain'); const next = r.trip.stops.findIndex((x) => x.target > s); return { ...r, trip: { ...r.trip, next, doors: 0, doorsWanted: false, motion: { ...r.trip.motion, s, v } } }; };
-  let list = [at('3out', 'ST15', 1952, 8), at('9back', 'ST12', 1043, 8)];
+  let list = [at('3out', 'ST15', 1952, 8), at('9', 'ST12', 1043, 8)];
   let still = 0;
   for (let i = 0; i < 1200; i++) { list = list.map((r) => drive(r, roomOf(r, list))); still = Math.max(still, ...list.map((r) => r.still)); }
   assert.ok(still < 90, `${still}`); // durakta bekleyeni saymaz, kilitlenme sayar

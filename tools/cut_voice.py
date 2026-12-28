@@ -1,4 +1,4 @@
-"""Tek kayıttaki anonsları sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3> [2|3|17|37]
+"""Tek kayıttaki anonsları sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3> [2|3|17|37|10|bar]
 Kayıt: elevenlabs.io, ses "Emily E.- Announcements & IVR", Multilingual v2."""
 import re, subprocess, sys
 from pathlib import Path
@@ -9,6 +9,8 @@ LINES = {
     "17": ["welcome1_eberstadt", "welcome1_hauptbahnhof", "welcome7_eberstadt", "welcome7_schloss", "next_escholl", "next_emil", "next_bessung", "next_landskron", "next_lincoln", "next_marien", "next_ebert",
            "next_ulrich", "next_ketteler", "next_katharinen", "next_wartehalle", "next_modau", "next_kirche", "next_friedhof", "next_frankenstein", "last_frankenstein"],
     "37": ["welcome3_lichtenbergschule", "welcome7_lichtenbergschule", "next_kongress", "next_schul", "next_heinrich", "next_goethe", "next_freiberger", "next_orangerie", "next_knaben", "next_ludwigs", "next_lichtenbergschule", "last_lichtenbergschule"],
+    "10": ["welcome10_griesheim", "welcome10_hauptbahnhof", "next_tz", "next_maria", "next_waldfriedhof", "next_otto", "next_flughafen", "next_stephan", "next_kant", "next_wagenhalle", None],
+    "bar": ["next_markt", "next_bar", "last_bar"],
 }
 NAMES = LINES[sys.argv[2] if len(sys.argv) > 2 else "2"]
 OUT = Path(__file__).resolve().parents[1] / "sounds/voice"
@@ -27,6 +29,7 @@ parts = list(zip(edges[::2], edges[1::2]))
 if len(parts) != len(NAMES): raise SystemExit(f"{len(NAMES)} anons bekleniyordu, {len(parts)} bulundu")
 OUT.mkdir(parents=True, exist_ok=True)
 for name, (a, b) in zip(NAMES, parts):
+    if not name: continue  # kayıtta olan ama kullanılmayan anons
     a, b = max(0, a - .06), min(total, b + .2)
     # Araç hoparlörü: dar bant, eşit seviye
     fx = f"highpass=f=180,lowpass=f=7500,loudnorm=I=-17:TP=-2:LRA=7,afade=t=out:st={b - a - .12:.2f}:d=0.12"

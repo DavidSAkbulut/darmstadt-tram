@@ -11,6 +11,7 @@ const RELEASE = 1.4; // tramvay geçtikten sonra kırmızı-sarı
 export const HALF = Object.freeze({ car: 2.4, bus: 6.1, long: 9.1 }); // aracın yarı boyu, metre
 const LONG_EVERY = 3; // otobüs hatlarının üçte birinde körüklü otobüs gider
 const BUS_LANE = 300; // otobüs yalnız bu kadar uzun şeritlerde gider, metre
+const MOTORWAY = 24; // m/s
 const BRAKE = 2.6;
 const HARD = 3.4; // sarıda durulabilecek en sert fren
 const LOOK = 60;
@@ -33,19 +34,19 @@ export function claimedPoints(path, trip) {
 }
 
 // Kavşağın rayını saran kutu; uzaktaki tramvay için tek tek noktalara bakılmaz
-const boxOf = (track) => [0, 1].flatMap((k) => [Math.min(...track.map((p) => p[k])) - CROSSING, Math.max(...track.map((p) => p[k])) + CROSSING]);
+const boxOf = (track, reach) => [0, 1].flatMap((k) => [Math.min(...track.map((p) => p[k])) - reach, Math.max(...track.map((p) => p[k])) + reach]);
 const isInside = ([x0, x1, z0, z1], { x, z }) => x > x0 && x < x1 && z > z0 && z < z1;
 
 // Şerit durağı: [durma çizgisi, çıkış, kavşak, faz, raydan geçer mi]
 export function buildNodes(points, lanes) {
-  return points.map(([x, z, track], k) => {
+  return points.map(([x, z, track, reach = CROSSING], k) => { // reach: yandaki rayın tramvayı kapatmasın diye dar tutulan geçit
     const phases = new Set(lanes.flatMap((l) => l.x.filter((s) => s[2] === k).map((s) => s[3])));
-    return { x, z, track: track ?? [[x, z]], box: boxOf(track ?? [[x, z]]), hasBoth: phases.size > 1, clock: (k * 7.3) % (2 * PHASE), hold: 0, release: 0, freed: {} };
+    return { x, z, track: track ?? [[x, z]], reach, box: boxOf(track ?? [[x, z]], reach), hasBoth: phases.size > 1, clock: (k * 7.3) % (2 * PHASE), hold: 0, release: 0, freed: {} };
   });
 }
 
 // Tramvay kavşağın kapladığı raya yaklaşıyor mu
-export const isDemanded = (node, claimed) => claimed.some((p) => isInside(node.box, p) && node.track.some(([x, z]) => Math.abs(p.x - x) < CROSSING && Math.abs(p.z - z) < CROSSING));
+export const isDemanded = (node, claimed) => claimed.some((p) => isInside(node.box, p) && node.track.some(([x, z]) => Math.abs(p.x - x) < node.reach && Math.abs(p.z - z) < node.reach));
 
 // Tramvay yaklaşınca raydan geçen şeritler sarı üzerinden kırmızıya döner; geçince yeniden açılır.
 // queued: tramvayın önünde, rayın üstünde kalmış araçların şeritleri; yol açılsın diye onlara yeşil yanar.
@@ -159,9 +160,9 @@ const roomAtStart = (lane) => { const first = lane.x[0]?.[0] ?? Infinity; return
 export function placeCars(lanes, density, random) {
   const all = lanes.flatMap((lane, li) => {
     const n = Math.max(1, Math.round((lane.path.length / 75) * density));
-    const hasBus = lane.path.length > BUS_LANE;
+    const hasBus = lane.path.length > BUS_LANE && !lane.isFast;
     const isLong = li % LONG_EVERY === 2; // körüklü otobüs
-    return Array.from({ length: n }, (_, i) => locate({ li, isBus: hasBus && i === 0, isLong: hasBus && i === 0 && isLong, half: hasBus && i === 0 ? (isLong ? HALF.long : HALF.bus) : HALF.car, s: ((i + random(li * 9 + i) * 0.6) / n) * lane.path.length, v: 8, top: 10.5 + random(li + i * 5) * 3, isGone: false }, lane));
+    return Array.from({ length: n }, (_, i) => locate({ li, isBus: hasBus && i === 0, isLong: hasBus && i === 0 && isLong, half: hasBus && i === 0 ? (isLong ? HALF.long : HALF.bus) : HALF.car, s: ((i + random(li * 9 + i) * 0.6) / n) * lane.path.length, v: 8, top: (lane.isFast ? MOTORWAY : 10.5) + random(li + i * 5) * 3, isGone: false }, lane));
   });
   // Ortak başlayan şeritlerde üst üste düşen araç elenir
   return all.filter((c) => c.s >= roomAtStart(lanes[c.li])).reduce((kept, car) => (kept.some((o) => isOverlapping(o, car, 2)) ? kept : [...kept, car]), []);

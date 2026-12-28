@@ -37,7 +37,7 @@ export function build() {
   return {
     [LISTED]: list,
     'play.html': stampLinks(stampImports(read('play.html'), modules, version, three), version),
-    'index.html': stampLinks(stampImports(read('index.html'), ['site/text.js'], version, {}), version),
+    'index.html': stampLinks(stampImports(read('index.html'), ['site/text.js', 'site/winter.js'], version, {}), version),
   };
 }
 

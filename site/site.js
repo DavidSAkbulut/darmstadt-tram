@@ -1,4 +1,5 @@
 import { TEXT } from './text.js';
+import { startWinter } from './winter.js';
 
 const LANGS = ['de', 'en', 'tr'];
 const all = (selector) => [...document.querySelectorAll(selector)];
@@ -70,3 +71,4 @@ const wanted = new URLSearchParams(location.search).get('lang') ?? saved();
 if (LANGS.includes(wanted)) setLanguage(wanted);
 const initial = new FormData(picker);
 if (initial.get('t') !== 'blue' || initial.get('w') !== 'rain') showScene();
+startWinter((isOn) => { const dict = TEXT[document.documentElement.lang] ?? {}; return isOn ? dict.bellsOn ?? 'Glocken an' : dict.bellsOff ?? 'Glocken aus'; });

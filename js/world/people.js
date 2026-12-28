@@ -72,7 +72,7 @@ function placesIn(layout) {
 // Yayalar, duraktakiler, inip binenler ve araç içindeki yolcular
 // Ortak peronda iki kez beklenmesin diye her peron bir kez sayılır
 function platformsOnce(map, paths) {
-  const all = ['round', '3round', '1round'].flatMap((key) => map.routes[key].stops.filter((x) => x.a !== undefined).map((stop) => ({ stop, path: paths[key], at: paths[key].at((stop.a + stop.b) / 2) })));
+  const all = ['round', '3round', '1round', '10round', '9'].flatMap((key) => map.routes[key].stops.filter((x) => x.a !== undefined).map((stop) => ({ stop, path: paths[key], at: paths[key].at((stop.a + stop.b) / 2) })));
   return all.filter(({ at }, i) => !all.slice(0, i).some((o) => Math.hypot(o.at.x - at.x, o.at.z - at.z) < SAME && o.at.dx * at.dx + o.at.dz * at.dz > 0));
 }
 

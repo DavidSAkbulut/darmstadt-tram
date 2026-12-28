@@ -54,7 +54,7 @@ export function fleetTest(line, direction, surface) {
     for (; i < 10 * LIMIT && list[0].laps === 0; i++) {
       const live = list.filter((r) => r.away <= 0);
       list = list.map((r) => (r.away > 0 ? { ...r, away: r.away > 0.1 ? r.away - 0.1 : isFree(r, live) ? 0 : 1 } : drive(r, roomOf(r, live))));
-      if (i % 5) continue;
+      if (i % 5 || list[0].laps > 0) continue; // sefer bitti: oyuncu başa alınmıştır, yeri artık ölçülmez
       const now = list.filter((r) => r.away <= 0);
       now.forEach((a) => now.forEach((b) => { if (a !== b) { const d = touching(a, b); if (d < least.d) least = { d, a: a.key, b: b.key, s: Math.round(a.trip.motion.s), at: Math.round(i / 10) }; } }));
       now.forEach((r) => { if (r.still > still.t) still = { t: r.still, key: r.key, s: Math.round(r.trip.motion.s), at: Math.round(i / 10), all: now.map((o) => [o.key, Math.round(o.trip.motion.s)]) }; });

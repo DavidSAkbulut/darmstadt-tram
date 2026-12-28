@@ -14,7 +14,7 @@ import { buildNodes, isDemanded, placeCars, stepCars, stepNode } from '../../js/
 
 export const map = JSON.parse(readFileSync(new URL('../../data/map.json', import.meta.url)));
 export const paths = Object.fromEntries(Object.entries(map.routes).map(([k, r]) => [k, new Path(r.pts)]));
-export const lanes = linkLanes(map.lanes.map((l) => ({ path: new Path(l.p), x: l.x, y: l.y ?? null })));
+export const lanes = linkLanes(map.lanes.map((l) => ({ path: new Path(l.p), x: l.x, y: l.y ?? null, isFast: Boolean(l.fast) })));
 export const half = () => 0.5;
 
 export function newTrip(direction) {
@@ -43,7 +43,7 @@ export function rideTest(direction) {
       if (i % 3) continue;
       const { s } = trip.motion;
       const nose = path.at(s);
-      const close = cars.filter((c) => !c.isGone && c.y >= -2 && Math.hypot(c.x - nose.x, c.z - nose.z) < trip.vehicle.length + 30);
+      const close = cars.filter((c) => !c.isGone && Math.abs(c.y) <= 2 && Math.hypot(c.x - nose.x, c.z - nose.z) < trip.vehicle.length + 30);
       for (let at = Math.max(0, s - trip.vehicle.length); at <= s; at += 2) {
         const p = path.at(at);
         for (const c of close) {
