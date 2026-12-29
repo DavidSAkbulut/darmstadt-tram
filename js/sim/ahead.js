@@ -12,9 +12,14 @@ const sample = (path, from, to) => {
   return Array.from({ length: n + 1 }, (_, i) => path.at(from + ((to - from) * i) / n));
 };
 
+// Kapısı kapanmakta olan tramvay yolunu şimdiden ayırır; yandan gelen, kaygan rayda da durabilsin
+// Kalkarken bu yol kısalmaz; kısalırsa bekleyen, yolu bir an boş sanıp ilerler.
+const LEAVING = 45; // metre
+const reachOf = (trip) => (trip.over || trip.doorsWanted ? claimedReach(trip) : Math.max(LEAVING, claimedReach({ ...trip, doors: 0 })));
+
 // Arkadan öne doğru gövde noktaları; sonuncusu tramvayın burnudur
 export const bodyPoints = (path, { motion, vehicle }) => sample(path, motion.s - vehicle.length, motion.s);
-export const pathPoints = (path, trip) => sample(path, trip.motion.s, Math.min(path.length, trip.motion.s + claimedReach(trip)));
+export const pathPoints = (path, trip) => sample(path, trip.motion.s, Math.min(path.length, trip.motion.s + reachOf(trip)));
 
 // Burundan, yolun üstündeki ilk noktaya mesafe
 export function roomAhead(path, s, points, width = WIDTH, look = LOOK) {
@@ -41,7 +46,7 @@ export const isNoseToNose = (roomA, roomB) => roomA < FACING && roomB < FACING;
 // Kuş uçuşu bu kadar uzaktaki tramvayın ne gövdesi ne de geçeceği yer görüş alanına girer
 function isFar(a, b) {
   const [p, q] = [a, b].map(({ path, trip }) => path.at(trip.motion.s));
-  return Math.hypot(p.x - q.x, p.z - q.z) > LOOK + STEP + Math.max(b.trip.vehicle.length, claimedReach(b.trip));
+  return Math.hypot(p.x - q.x, p.z - q.z) > LOOK + STEP + Math.max(b.trip.vehicle.length, reachOf(b.trip));
 }
 
 // Yol veren tramvay ötekinin geçeceği rayı da boş bırakır; o raya çoktan girdiyse beklemeden çıkar.
