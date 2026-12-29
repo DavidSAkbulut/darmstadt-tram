@@ -5,8 +5,10 @@ const BOX = 36;
 const VERT = /* glsl */`
 attribute vec3 aSeed; attribute float aEnd; uniform float uTime, uFall, uLen, uSway; uniform vec3 uCam, uWind; varying float vA;
 void main(){ vec3 p = aSeed*${BOX}.0; p.y -= uTime*uFall*(0.85+aSeed.x*0.3); p.xz += uWind.xz*uTime + uSway*vec2(sin(uTime*1.3+aSeed.y*40.0), cos(uTime*1.1+aSeed.z*40.0));
-  p = mod(p-uCam, ${BOX}.0)-${BOX / 2}.0; vA = smoothstep(${BOX / 2}.0, 6.0, length(p))*smoothstep(0.7,2.2,length(p)); p += uCam;
-  p += aEnd*uLen*normalize(vec3(uWind.x,-uFall,uWind.z)); vec4 mv = viewMatrix*vec4(p,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = clamp(95.0/-mv.z, 1.0, 9.0)*(0.5+aSeed.z); }`;
+  p = mod(p-uCam, ${BOX}.0)-${BOX / 2}.0; vA = (1.0-smoothstep(6.0,${BOX / 2}.0,length(p)))*smoothstep(0.7,2.2,length(p)); p += uCam;
+  p += aEnd*uLen*(0.32+0.62*aSeed.y)*normalize(vec3(uWind.x,-uFall,uWind.z));
+  if(uLen>0.0) vA *= 0.4+0.6*aSeed.x;
+  vec4 mv = viewMatrix*vec4(p,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = clamp(95.0/-mv.z, 1.0, 9.0)*(0.5+aSeed.z); }`;
 
 export class Precipitation {
   constructor(scene) {

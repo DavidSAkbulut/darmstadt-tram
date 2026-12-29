@@ -13,7 +13,7 @@ test('Linie 10 Hauptbahnhof ile Platz Bar-le-Duc arasında durur, öteki üç du
   const names = (key) => map.routes[key].stops.map((s) => s.name).filter((n, i, all) => n !== all[i - 1]);
   assert.deepEqual(names('10out'), ['Hauptbahnhof', 'TZ Rhein Main', 'Flughafenstraße', 'Sankt Stephan', 'Kantstraße', 'Wagenhalle', 'Hans-Karl-Platz/Am Markt', 'Platz Bar-le-Duc']);
   assert.deepEqual(names('10back'), [...names('10out')].reverse());
-  for (const key of ['4', '9']) assert.equal(map.routes[key].stops.filter((s) => s.name === 'Waldfriedhof').length, 2, `${key}: gidiş ve dönüş`);
+  for (const key of ['4', '9round']) assert.equal(map.routes[key].stops.filter((s) => s.name === 'Waldfriedhof').length, 2, `${key}: gidiş ve dönüş`);
 });
 
 test('Yalnız duraklar arasındaki kendi yatağında hız 60 olur', () => {

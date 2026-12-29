@@ -185,7 +185,11 @@ const FACADE_MAIN = /* glsl */`
   float cid = h1(vec3(floor(x)+seed*91.0, fl*7.0+seed*13.0, seed*317.0)); float shop = (ground && vInfo.w>0.5) ? 1.0 : 0.0;
   float litP = shop>0.5 ? min(uLit*1.9,0.95) : uLit*(st==1.0||st==2.0?0.75:1.0); float lit = step(cid, litP)*step(0.05,uLit+0.0);
   float hue = h1(vec3(cid*91.0,seed*7.0,3.0)); vec3 warm = mix(vec3(1.0,0.56,0.22), vec3(1.0,0.82,0.58), hue); if(st==1.0||st==2.0) warm = mix(warm, vec3(0.82,0.93,1.0), step(0.55,hue));
-  float curtain = 0.45+0.55*smoothstep(r.z,r.w,cy)*(0.6+0.4*hue); float side = 1.0-0.5*smoothstep(0.28,0.5,abs(cx-0.5))*step(0.4,hue);
+  float height = smoothstep(r.z,r.w,cy);
+  float curtain = 0.38+0.62*height*(0.6+0.4*hue);
+  float side = 1.0-0.5*smoothstep(0.28,0.5,abs(cx-0.5))*step(0.4,hue);
+  float blind = smoothstep(0.28+0.55*cid,0.31+0.55*cid,height)*step(0.58,hue);
+  curtain *= 1.0-blind*0.52;
   if(st==5.0){ gGlow = vec3(1.0,0.86,0.6)*g*0.5*step(0.05,uLit); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03), g*0.85); g = 0.0; }
   else gGlow = warm*lit*g*mull*curtain*side*(shop>0.5?0.48:0.28)*(0.55+0.65*h1(vec3(cid*57.0,seed*3.0,1.0)));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.3),vec3(0.035,0.05,0.062),mull), g*(0.7+0.3*mull)); gGlass = g*mull;

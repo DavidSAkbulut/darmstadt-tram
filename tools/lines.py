@@ -42,17 +42,18 @@ LP_8N, LP_8S = ("Luisenplatz", 49.8730416, 8.6512278), ("Luisenplatz", 49.872864
 FRANKENSTEIN_N, FRANKENSTEIN_S = ("Frankenstein", 49.8079083, 8.6456099), ("Frankenstein", 49.8076803, 8.6455128)
 LINE8_NORTH = [FRANKENSTEIN_N, *SOUTH_UP[1:], RN_NORTH, LP_8N, ("Willy-Brandt-Platz", 49.8766358, 8.6503215)]
 LINE8_SOUTH = [("Willy-Brandt-Platz", 49.8761018, 8.6504553), LP_8S, RN_SOUTH, *SOUTH_DOWN[:-1], FRANKENSTEIN_S]
-# Ötekiler de yalnız geçer: Linie 4 Griesheim–Kranichstein, 5 ve 9 Böllenfalltor'a, 6 Linie 8'in ekspresi
+# Ötekiler de yalnız geçer: Linie 4 Griesheim–Kranichstein, 5 Böllenfalltor'a, 6 Linie 8'in ekspresi
 TZ_IN, TZ_OUT = ("TZ Rhein Main", 49.8698236, 8.6280484), ("TZ Rhein Main", 49.8697637, 8.6274144)
 WB_N, WB_S = LINE8_NORTH[-1], LINE8_SOUTH[0]
 EXPRESS = ("Frankenstein", "Friedhof", "Modaubrücke", "Wartehalle", "Marienhöhe", "Landskronstraße", "Bessunger Straße", "Rhein-/Neckarstraße", "Luisenplatz", "Willy-Brandt-Platz")
 express = lambda stops: [x for x in stops if x[0] in EXPRESS]
 LINE10_OUT, LINE10_BACK = [HBF, TZ_OUT, *WEST_OUT[3:], BAR_OUTER], [BAR_OUTER, *WEST_IN[:5], TZ_IN, HBF_IN, HBF]
-TO_BAR = [RN_OUT, BA_OUT, TZ_OUT, *WEST_OUT, BAR_INNER, *WEST_IN, TZ_IN, BA_IN, RN_IN]  # Linie 4 ve 9 Griesheim'daki halkada döner
+TO_BAR = [RN_OUT, BA_OUT, TZ_OUT, *WEST_OUT, BAR_INNER, *WEST_IN, TZ_IN, BA_IN, RN_IN]  # Linie 4 Griesheim'daki halkada döner
+# Linie 9 oyunda Schloss'un çevresindeki halkada döner; gerçekte Böllenfalltor'a sürer
+LINE9_OUT, LINE9_BACK = [SCHLOSS_W, LP_6, *TO_BAR[:TO_BAR.index(BAR_INNER) + 1]], [*TO_BAR[TO_BAR.index(BAR_INNER):], LP_2, KONGRESS, SCHLOSS_W]
 PASSING = {"4": ("north", [WB_S, LP_8S, *TO_BAR, LP_8N, WB_N], "north"),
            "5": ("north", [WB_S, LINE3_OUT[5], *EAST_DOWN[:2]], "east"), "5back": ("east", [*EAST_UP[-2:], LINE3_BACK[len(EAST_UP)], WB_N], "north"),
-           "6": ("south", express(LINE8_NORTH), "north"), "6back": ("north", express(LINE8_SOUTH), "south"), "8": ("south", LINE8_NORTH, "north"), "8back": ("north", LINE8_SOUTH, "south"),
-           "9": ("east", [*EAST_UP[-2:], LP_6, *TO_BAR, LP_2, *EAST_DOWN[:2]], "east")}
+           "6": ("south", express(LINE8_NORTH), "north"), "6back": ("north", express(LINE8_SOUTH), "south"), "8": ("south", LINE8_NORTH, "north"), "8back": ("north", LINE8_SOUTH, "south")}
 
 
 def network(ways):

@@ -21,7 +21,7 @@ export class Runner {
 
   constructor(world, id, key, surface, view) {
     Object.assign(this, { world, id, key, surface, view, away: 0, locked: 0, stuck: 0, room: Infinity });
-    this.isThrough = isThrough(key);
+    this.isThrough = isThrough(key) || (key === '9round' && world.map.routes[key] === world.map.routes['9']);
     this.lay();
     world.scene.add(view.group);
     this.reset();

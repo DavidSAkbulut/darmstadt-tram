@@ -5,6 +5,7 @@ const LOOK = 170; // metre
 const STEP = 2;
 const WIDTH = 2.4; // iki tramvay ekseni bundan yakınsa gövdeler değer; karşı ray en az 2,75 m uzaktadır
 export const SPACE = 5; // öndekinin arkasında bırakılan boşluk, metre
+const BERTH = 2; // metre; yol veren bu kadar daha geride durur, yoksa durduğu yer "raya girdi" sınırına düşer
 
 const sample = (path, from, to) => {
   const n = Math.max(1, Math.ceil((to - from) / STEP));
@@ -51,7 +52,7 @@ export function roomFor(runner, other, mustYield) {
   const body = roomAhead(path, s, bodyPoints(other.path, other.trip));
   if (!mustYield) return body;
   const claimed = claimAhead(runner, other);
-  return claimed > STEP ? Math.min(body, claimed) : body;
+  return claimed > STEP ? Math.min(body, claimed - BERTH) : body;
 }
 const claimAhead = ({ path, trip }, other) => roomAhead(path, trip.motion.s, pathPoints(other.path, other.trip));
 

@@ -20,8 +20,9 @@ const LEVEL = Object.freeze({ Schloss: [-22, 9, 'end'], Luisenplatz: [-22, 9, 'e
 const BELOW = ['Eschollbrücker Straße', 'Prinz-Emil-Garten', 'Bessunger Straße', 'Landskronstraße']; // üstlerinden Lichtenbergschule kolu geçer
 // Griesheim kolu kuzey yukarıda çizilir. Adların yeri: noktaya göre kayma ve hizalama
 const WEST = Object.freeze({ left: -6390, top: -300, scale: 0.334, height: 640, minHouse: 120, reach: 330 });
-const WEST_NAMES = Object.freeze({ Hauptbahnhof: [-26, -14, 'end'], 'TZ Rhein Main': [-26, -14, 'end'], 'Flughafenstraße': [20, 64, 'start'], 'Sankt Stephan': [0, -34, 'middle'], 'Kantstraße': [0, 58, 'middle'], Wagenhalle: [0, 58, 'middle'],
+const WEST_NAMES = Object.freeze({ Hauptbahnhof: [-26, -14, 'end'], 'TZ Rhein Main': [-26, -14, 'end'], 'Maria-Goeppert-Straße': [60, 66, 'middle'], Waldfriedhof: [-6, -40, 'end'], 'Otto-Hesse-Straße': [10, 62, 'middle'], 'Flughafenstraße': [20, 64, 'start'], 'Sankt Stephan': [0, -34, 'middle'], 'Kantstraße': [0, 58, 'middle'], Wagenhalle: [0, 58, 'middle'],
   'Hans-Karl-Platz/Am Markt': [-110, -52, 'start'], 'Platz Bar-le-Duc': [-60, 64, 'start'] });
+const FOREST = ['Maria-Goeppert-Straße', 'Waldfriedhof', 'Otto-Hesse-Straße'];
 const WEST_MAIN = ['Hauptbahnhof', 'Flughafenstraße', 'Platz Bar-le-Duc'];
 const point = ([x, z]) => [Math.round(x - VIEW.left), Math.round(z - VIEW.top)];
 const isInside = ([x, y]) => x >= 0 && y >= 0 && x <= VIEW.width && y <= VIEW.height;
@@ -96,18 +97,22 @@ const placed = ([x, z]) => [Math.round((x - WEST.left) * WEST.scale * 10) / 10, 
 const trace = (line) => `M${line.map((p) => placed(p).join(' ')).join('L')}`;
 
 function buildWest(map) {
-  const { '10round': ten } = map.routes;
+  const { '9round': nine, '10round': ten } = map.routes;
   const near = ten.pts.filter((_, i) => i % 20 === 0);
   const houses = map.buildings.map((b) => b.r[0]).filter((ring) => ring[0][0] < VIEW.left + 260 && area(ring) > WEST.minHouse && near.some((p) => Math.hypot(p[0] - ring[0][0], p[1] - ring[0][1]) < WEST.reach))
     .map((ring) => `${trace(simplify([...ring, ring[0]], 2).slice(0, -1))}z`).join('');
-  const list = ten.stops.filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i);
-  const marks = list.map(({ name, s }) => {
-    const [x, y] = placed(spotOf(ten, s));
+  const once = (stops) => stops.filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i);
+  const forest = once(nine.stops).filter(({ name }) => FOREST.includes(name)).map((s) => ({ ...s, route: nine })); // burada yalnız Linie 9 durur
+  const [first, second, ...rest] = once(ten.stops).map((s) => ({ ...s, route: ten }));
+  const list = [first, second, ...forest, ...rest];
+  const far = nine.pts.filter(([x]) => x < ten.pts[0][0] + 160);
+  const marks = list.map(({ name, s, route }) => {
+    const [x, y] = placed(spotOf(route, s));
     const [dx, dy, anchor] = WEST_NAMES[name];
     return `<circle class="stop" cx="${x}" cy="${y}" r="10"/><text${WEST_MAIN.includes(name) ? '' : ' class="minor"'} x="${x + dx}" y="${y + dy}" text-anchor="${anchor}">${name.split('/Am')[0]}</text>`;
   }).join('');
-  return `<svg class="map map-west" viewBox="0 0 1960 ${WEST.height}" role="img" aria-labelledby="west-title"><title id="west-title">Linie 10: ${list.map((s) => s.name).join(', ')}</title>`
-    + `<path class="houses" d="${houses}"/><path class="line line-10" d="${trace(simplify(ten.pts, 2))}"/>${marks}</svg>`;
+  return `<svg class="map map-west" viewBox="0 0 1960 ${WEST.height}" role="img" aria-labelledby="west-title"><title id="west-title">Linie 9, Linie 10: ${list.map((s) => s.name).join(', ')}</title>`
+    + `<path class="houses" d="${houses}"/><path class="line line-9" d="${trace(simplify(far, 2))}"/><path class="line line-10" d="${trace(simplify(ten.pts, 2))}"/>${marks}</svg>`;
 }
 
 const page = readFileSync(at('index.html'), 'utf8');

@@ -1,6 +1,6 @@
 # Darmstadt Tram
 
-Drive a Darmstadt tram in the browser: lines 1 and 7 all the way to Eberstadt, line 10 to Griesheim, lines 3 and 7 to Lichtenbergschule, line 2 to the Schloss. No install, no build step.
+Drive a Darmstadt tram in the browser: lines 1 and 7 all the way to Eberstadt, lines 9 and 10 to Griesheim, lines 3 and 7 to Lichtenbergschule, line 2 to the Schloss. No install, no build step.
 
 **[Website](https://davidsakbulut.github.io/darmstadt-tram/)** · **[Play](https://davidsakbulut.github.io/darmstadt-tram/play.html)** · Trailer: [Deutsch](https://www.youtube.com/shorts/-jPi071NyvM), [English](https://www.youtube.com/shorts/ekHUkeEnc8A), [Türkçe](https://www.youtube.com/shorts/WCuOeRHHn1U)
 
@@ -16,11 +16,12 @@ The game speaks German, English and Turkish.
   - Line 2: Hauptbahnhof, Berliner Allee, Rhein-/Neckarstraße, Luisenplatz, Kongresszentrum, Schloss.
   - Line 3: Hauptbahnhof, Kirschenallee, Kasinostraße, Klinikum, Willy-Brandt-Platz, Luisenplatz, Schloss, then uphill through Schulstraße, Heinrichstraße, Goethestraße, Freiberger Platz, Orangerie, Knabenschule and Ludwigshöhstraße to Lichtenbergschule. Five kilometres, partly on a single track.
   - Line 1: Hauptbahnhof, Berliner Allee, Rhein-/Neckarstraße, then 15 stops south to Eberstadt Frankenstein. About nine kilometres; the trams turn on the track around the depot hall.
+  - Line 9: Schloss, Luisenplatz, Rhein-/Neckarstraße, Berliner Allee, TZ Rhein Main, Maria-Goeppert-Straße, Waldfriedhof, Otto-Hesse-Straße, then the line 10 stops to Platz Bar-le-Duc. In the game it turns on the loop around the Schloss; the real line goes on to Böllenfalltor. West of Hauptbahnhof it crosses the lowered railway yard on the Rheinstraße bridge.
   - Line 10: Hauptbahnhof, TZ Rhein Main, then non-stop through the forest to Flughafenstraße, Sankt Stephan, Kantstraße, Wagenhalle, Hans-Karl-Platz/Am Markt and Platz Bar-le-Duc in Griesheim. Two motorways pass below the tracks, two roads above them; the last 600 m are single track, shared with lines 4 and 9, and end in a loop. The track around the old depot hall is open for special rides.
   - Line 7: from Lichtenbergschule to the Schloss like line 3, then Luisenplatz, Rhein-/Neckarstraße and the same way to Eberstadt.
 - Eberstadt with its main street, the Katharinenstraße stop built after the real one and the depot with parked trams. On the way: the woods and the slope at Marienhöhe, the cemetery, garden walls and hedges, the stretch where cars share the rails, and the Modau stream under its bridge.
 - Free drive (Sonderfahrt) with two historic trams: car 57 (1925) with its trailer and the articulated ST7 (1961): at each switch you choose left, straight or right. Tracks that leave the map are closed.
-- One tram of every line, 1 to 10, runs on the same tracks. Lines 4, 5, 6, 8 and 9 come in from the edge of the map and return later, most of them in the other direction.
+- One tram of every line, 1 to 10, runs on the same tracks. Lines 4, 5, 6 and 8 come in from the edge of the map and return later, most of them in the other direction.
 - Day, blue hour or night; clear, fog, rain or snow. Wet and snowy rails lengthen the braking distance.
 - Tram signals, speed boards, passengers, traffic, a timetable and a score out of 100.
 - An autopilot if you would rather watch.

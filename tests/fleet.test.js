@@ -58,10 +58,15 @@ test('Tabela hattın iki ucu arasında değişir', () => {
     assert.equal(sign(leave), 'Hauptbahnhof');
     assert.equal(sign(paths[key].length - 1), 'Schloss');
   }
-  const nine = turnsOf(paths['9'], map.routes['9']);
-  assert.equal(nine.length, 1);
-  assert.equal(signOf(1000, nine, '9', 9), 'Platz Bar-le-Duc');
-  assert.equal(signOf(paths['9'].length - 100, nine, '9', 9), 'Böllenfalltor');
+  const four = turnsOf(paths['4'], map.routes['4']);
+  assert.equal(four.length, 1);
+  assert.equal(signOf(1000, four, '4', 4), 'Platz Bar-le-Duc');
+  assert.equal(signOf(paths['4'].length - 100, four, '4', 4), 'Kranichstein');
+  const { stops: forest } = map.routes['9round'];
+  const nine = turnsOf(paths['9round'], map.routes['9round']);
+  assert.equal(nine.length, 2);
+  assert.equal(signOf(forest[1].s, nine, '9round', 9), 'Platz Bar-le-Duc');
+  assert.equal(signOf(forest.findLast((x) => x.name === 'Waldfriedhof').s, nine, '9round', 9), 'Schloss');
   const { stops: west } = map.routes['10round'];
   const ten = turnsOf(paths['10round'], map.routes['10round']);
   assert.equal(ten.length, 2);
@@ -73,14 +78,15 @@ test('Tabela hattın iki ucu arasında değişir', () => {
 });
 
 test('Her hattan bir bot tramvay vardır; oyuncunun hattındaki başta gelir', () => {
-  for (const line of ['1', '2', '3', '7', '10', FREE]) {
+  for (const line of ['1', '2', '3', '7', '9', '10', FREE]) {
     const keys = botKeys(line);
     assert.deepEqual(keys.map((k) => map.routes[k].line).sort((a, b) => a - b), Object.keys(LINES).map(Number));
     if (line !== FREE) assert.equal(String(map.routes[keys[0]].line), line);
   }
   assert.equal(returnKey('5'), '5back');
   assert.equal(returnKey('5back'), '5');
-  assert.equal(returnKey('9'), '9');
+  assert.equal(returnKey('4'), '4');
+  assert.equal(returnKey('9round'), '9round');
   assert.equal(returnKey('10round'), '10round');
   assert.equal(returnKey('3lap'), '3lap');
 });
@@ -93,9 +99,9 @@ test('Haritadan çıkan hatların iki yönü de aynı raylardan geçer ve durakl
 
 test('Kesime girmiş tramvay, başında bekleyene yol vermeden çıkar', () => {
   const at = (key, vehicle, s, v) => { const r = runner(key, vehicle, 0, 'rain'); const next = r.trip.stops.findIndex((x) => x.target > s); return { ...r, trip: { ...r.trip, next, doors: 0, doorsWanted: false, motion: { ...r.trip.motion, s, v } } }; };
-  let list = [at('3out', 'ST15', 1952, 8), at('9', 'ST12', 1043, 8)];
+  let list = [at('3out', 'ST15', 1952, 8), at('round', 'ST12', 2586, 8)];
   let still = 0;
   for (let i = 0; i < 1200; i++) { list = list.map((r) => drive(r, roomOf(r, list))); still = Math.max(still, ...list.map((r) => r.still)); }
   assert.ok(still < 90, `${still}`); // durakta bekleyeni saymaz, kilitlenme sayar
-  assert.ok(list[0].trip.motion.s > 2126 && list[1].trip.motion.s > 1155, JSON.stringify(list.map((r) => r.trip.motion.s)));
+  assert.ok(list[0].trip.motion.s > 2126 && list[1].trip.motion.s > 2698, JSON.stringify(list.map((r) => r.trip.motion.s)));
 });

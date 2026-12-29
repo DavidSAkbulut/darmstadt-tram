@@ -24,10 +24,26 @@ const posterTexture = () => textTexture(256, 384, (c, w, h) => {
 });
 
 function materials() {
+  // Buzlu camın arkasındaki ışık çerçeveye ve zemine doğru zayıflar.
+  const diffuser = textTexture(256, 512, (ctx, w, h) => {
+    const light = ctx.createLinearGradient(0, 0, 0, h);
+    for (const [at, color] of [[0,'#939393'],[0.15,'#eeeeee'],[0.37,'#787878'],[0.49,'#dedede'],[0.88,'#999999'],[1,'#383838']]) {
+      light.addColorStop(at, color);
+    }
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 64) {
+      const shade = ctx.createLinearGradient(x, 0, x + 64, 0);
+      shade.addColorStop(0,'#0006'); shade.addColorStop(0.5,'#fff1'); shade.addColorStop(1,'#0006');
+      ctx.fillStyle = shade;
+      ctx.fillRect(x, 0, 64, h);
+    }
+  });
   return {
     frame: std(0x3a4146, 0.4, 0.6), roof: std(0x4c5357, 0.5, 0.4), wood: std(0x7a5534, 0.7), pillar: std(0x101d3c, 0.4), clear: glass(0x9fb6bd, 0.22),
     navy: glass(0x1a2352, 0.75), blue: glass(0x1b5c9c, 0.72), green: glass(0x5a9a2c, 0.72), poster: new THREE.MeshStandardMaterial({ map: posterTexture(), roughness: 0.35 }),
-    tints: TINTS.map((c) => std(c, 0.12)), stone: std(0x77777a, 0.8), paper: std(0xc9c6ac, 0.6), screen: std(0x0b0d10, 0.2), lamp: std(0x46504f, 0.5, 0.4),
+    tints: TINTS.map((color) => new THREE.MeshStandardMaterial({ color, map: diffuser, emissiveMap: diffuser, roughness: 0.19 })),
+    stone: std(0x77777a, 0.8), paper: std(0xc9c6ac, 0.6), screen: std(0x0b0d10, 0.2), lamp: std(0x46504f, 0.5, 0.4),
     warm: new THREE.MeshStandardMaterial({ color: 0xf4ead2, emissive: 0xffd9a0, emissiveIntensity: 0 }), post: std(0x8b9094, 0.4, 0.6),
     canvas: std(0xe8e8e4, 0.7), white: std(0xd8d8d4, 0.7), red: std(0x8c4a3e, 0.8), mesh: std(0x9aa0a3, 0.4, 0.7), steel: std(0x6d6a64, 0.45, 0.5),
     light: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeaff, emissiveIntensity: 0 }),
@@ -59,6 +75,8 @@ function glassBox(parts, m, [x, z, nx, nz, length, width], index) {
   const at = -length / 2 + 1.5;
   parts.at(x, 0.04, z, nx, nz);
   parts.box(tint, 0.62, 4.7, w - 0.5, at, 2.4, 0);
+  parts.box(m.stone, 0.72, 0.18, w - 0.4, at, 0.09, 0);
+  for (const y of [0.2, 1.48, 2.88, 3.64]) parts.box(m.frame, 0.67, 0.04, w - 0.45, at, y, 0);
   for (const s of [-1, 1]) parts.box(m.frame, 0.7, 4.8, 0.05, at, 2.4, s * (w / 2 - 0.24));
   for (const k of [-0.25, 0, 0.25]) for (const s of [-1, 1]) parts.box(m.frame, 0.012, 4.7, 0.02, at + s * 0.315, 2.4, k * w);
   parts.box(m.frame, 0.7, 0.06, w - 0.45, at, 4.78, 0);

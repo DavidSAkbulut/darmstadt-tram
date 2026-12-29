@@ -1,7 +1,7 @@
 import { WHOLE_ROUTES } from '../sim/lines.js';
 import * as THREE from 'three';
 import { Batch, Tiles, byTile, flatPolygon, ribbon, signedArea } from './geo.js';
-import { decal } from './ground.js';
+import { decal, patchGround } from './ground.js';
 import { buildStops, place } from './stops.js';
 import { FONT, textTexture } from './text.js';
 
@@ -13,23 +13,25 @@ const std = (color, roughness = 0.6, metalness = 0, extra = {}) => new THREE.Mes
 
 function rails(map) {
   const group = new THREE.Group();
-  const [steel, groove] = [new Tiles({}), new Tiles({})];
+  const [steel, groove, lip] = [new Tiles({}), new Tiles({}), new Tiles({})];
   for (const line of map.tracks.flatMap(byTile)) {
     if (line.length < 2) continue;
     for (const side of [-1, 1]) {
       ribbon(steel.at(...line[0]), line, side * (GAUGE / 2 + 0.03), 0.06, 0.012);
       ribbon(groove.at(...line[0]), line, side * (GAUGE / 2 - 0.025), 0.045, 0.01);
+      // Oluklu rayın iç dudağı ve tekerleğin parlatmadığı dış kenar.
+      ribbon(lip.at(...line[0]), line, side * (GAUGE / 2 - 0.058), 0.021, 0.011);
+      ribbon(lip.at(...line[0]), line, side * (GAUGE / 2 + 0.07), 0.02, 0.009);
     }
   }
-  const heavy = new Batch({});
-  map.rails.forEach((line) => [-0.75, 0.75].forEach((o) => ribbon(heavy, line, o, 0.08, 0.06)));
   const steelMeshes = steel.meshes(decal({ color: 0xa8adb2, roughness: 0.22, metalness: 0.95 }));
+  group.add(...lip.meshes(decal({ color: 0x645146, roughness: 0.63, metalness: 0.52 })));
   steelMeshes.forEach((mesh) => { mesh.receiveShadow = true; });
-  group.add(...steelMeshes, ...groove.meshes(decal({ color: 0x0b0b0c, roughness: 0.9 })), new THREE.Mesh(heavy.build(), decal({ color: 0x77706a, roughness: 0.45, metalness: 0.8 })));
+  group.add(...steelMeshes, ...groove.meshes(decal({ color: 0x0b0b0c, roughness: 0.9 })));
   return group;
 }
 
-function platforms(map, textures) {
+function platforms(map, textures, ground) {
   const top = new Batch({ uv: 2 });
   const red = new Batch({ uv: 2 }); // Willy-Brandt-Platz'daki kırmızı döşeme
   const [rx, rz, reach] = map.redPaving;
@@ -49,9 +51,24 @@ function platforms(map, textures) {
   const group = new THREE.Group();
   const deck = new THREE.Mesh(top.build(), new THREE.MeshStandardMaterial({ map: textures.paving, normalMap: textures.paving_n, color: 0xcfcac0, roughness: 0.75 }));
   const paved = new THREE.Mesh(red.build(), new THREE.MeshStandardMaterial({ map: textures.paving, normalMap: textures.paving_n, color: 0xb4806f, roughness: 0.75 }));
-  deck.receiveShadow = true;
-  paved.receiveShadow = true;
-  group.add(deck, paved, new THREE.Mesh(side.build(), std(0xa9a69f, 0.8)));
+  // Peron yansıma geçişinde de çizilir. Aynı hedefi okumasın.
+  const uniforms = { ...ground, uRefl: { value: null }, uReflOn: { value: 0 } };
+  for (const mesh of [deck, paved]) {
+    mesh.receiveShadow = true;
+    patchGround(mesh.material, uniforms, 'platform');
+  }
+  const concrete = std(0xaaa79f, 0.84, 0, { map: textures.asphalt, normalMap: textures.asphalt_n });
+  concrete.normalScale.setScalar(0.35);
+  concrete.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float joint = abs(fract(vMapUv.x/1.2+0.5)-0.5);
+      float width = max(fwidth(vMapUv.x),0.002);
+      float gap = (1.0-smoothstep(0.002,0.006+width,joint))*min(1.0,0.012/width);
+      diffuseColor.rgb *= (0.54+0.72*smoothstep(0.0,0.88,vMapUv.y))*(1.0-0.64*gap);`);
+  };
+  const curb = new THREE.Mesh(side.build(), concrete);
+  curb.receiveShadow = true;
+  group.add(deck, paved, curb);
   return { group, deck };
 }
 
@@ -129,9 +146,9 @@ function signalPost(path, s) {
   return { group: g, set: (aspect) => { lamps[0].material.color.setScalar(aspect === 'F0' ? 3.2 : 0.05); lamps[1].material.color.setScalar(aspect === 'F1' ? 3.2 : 0.05); } };
 }
 
-export function buildTrack(map, textures, paths, models) {
+export function buildTrack(map, textures, paths, models, ground) {
   const group = new THREE.Group();
-  const deck = platforms(map, textures);
+  const deck = platforms(map, textures, ground);
   group.add(rails(map), deck.group, catenary(map, paths));
   const stops = buildStops(map, paths, models);
   group.add(stops.group);

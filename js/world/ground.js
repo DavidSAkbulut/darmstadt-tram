@@ -5,16 +5,16 @@ import { textTexture } from './text.js';
 
 const LAYERS = [
   { keys: ['road'], tex: 'asphalt', scale: 9, tint: 0x8b8d90, rough: 0.88 },
-  { keys: ['lawn'], tex: 'grass', scale: 5, tint: 0xa3b088, rough: 0.95, soft: true }, // çimli ray yatağı
+  { keys: ['lawn'], tex: 'grass', scale: 5, tint: 0xa3b088, rough: 0.95 }, // çimli ray yatağı
   { keys: ['apron'], tex: 'asphalt', scale: 7, tint: 0x9a9b98, rough: 0.9 }, // depo
   { keys: ['walk'], tex: 'paving', scale: 5.6, tint: 0xb9b1a6, rough: 0.8 },
   { keys: ['pave'], tex: 'paving', scale: 7.2, tint: 0x9d9a94, rough: 0.84 },
   { keys: ['square'], tex: 'fan', scale: 3.2, tint: 0xa5a09a, rough: 0.82 },
   { keys: ['setts'], tex: 'setts', scale: 2.4, tint: 0xb3b0a6, rough: 0.86 }, // Katharinenstraße durağının arkasındaki küçük parke
-  { keys: ['yard'], tex: 'grass', scale: 8, tint: 0x9c9a80, rough: 0.95, soft: true },
+  { keys: ['yard'], tex: 'grass', scale: 8, tint: 0x9c9a80, rough: 0.95 },
   { keys: ['trackbed'], tex: 'cobble', scale: 3.4, tint: 0x9b9894, rough: 0.82 },
   { keys: ['ballast'], tex: 'cobble', scale: 2, tint: 0x6e655c, rough: 0.95 },
-  { keys: ['green'], tex: 'grass', scale: 6, tint: 0xa9b09a, rough: 0.95, soft: true },
+  { keys: ['green'], tex: 'grass', scale: 6, tint: 0xa9b09a, rough: 0.95 },
 ];
 
 export function groundUniforms(textures) {
@@ -28,15 +28,20 @@ const COMMON = /* glsl */`
 varying vec3 vW;
 uniform sampler2D uPuddle, uGrime, uRefl; uniform mat4 uReflM;
 uniform float uReflOn, uWet, uRain, uSnow, uTime;
-float gPud = 0.0, gSnow = 0.0; vec2 gRip = vec2(0.0);
+float gPud = 0.0, gSnow = 0.0, gSplash = 0.0, gWear = 0.0; vec2 gRip = vec2(0.0);
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 // Yağmur halkaları: her hücrede kendi zamanında açılan bir daire
 vec2 rings(vec2 p){ vec2 acc = vec2(0.0); for(int k=0;k<2;k++){ vec2 q = p*(k==0?2.3:3.7)+float(k)*7.7; vec2 c=floor(q); vec2 f=fract(q)-0.5;
-  float t=fract(uTime*0.9+h21(c)); vec2 o=(vec2(h21(c+3.1),h21(c+9.2))-0.5)*0.4; vec2 d=f-o; float r=length(d); float w=sin((r-t*0.45)*70.0)*smoothstep(0.06,0.0,abs(r-t*0.45))*(1.0-t); acc+=normalize(d+1e-4)*w; } return acc; }
+  float t=fract(uTime*1.35+h21(c)); vec2 o=(vec2(h21(c+3.1),h21(c+9.2))-0.5)*0.24;
+  vec2 d=f-o; float r=length(d); float wave=r-t*0.34;
+  float w=sin(wave*85.0)*(1.0-smoothstep(0.0,0.065,abs(wave)))*(1.0-t);
+  gSplash += (1.0-smoothstep(0.0,0.13,t))*(1.0-smoothstep(0.01,0.045,abs(wave)));
+  acc+=normalize(d+1e-4)*w; } return acc; }
 `;
 
-function patch(material, uniforms, isSoft) {
-  material.customProgramCacheKey = () => `ground-${isSoft}`; // iki biçimin gölgelendiricisi ayrı derlenir
+export function patchGround(material, uniforms, surface) {
+  const isSoft = surface === 'grass';
+  material.customProgramCacheKey = () => `ground-${surface}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
@@ -45,17 +50,29 @@ function patch(material, uniforms, isSoft) {
       .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
         vec3 big = texture2D(uGrime, vW.xz/41.0).rgb; vec4 pud = texture2D(uPuddle, vW.xz/27.0);
         diffuseColor.rgb *= 0.72 + big.g*0.55; diffuseColor.rgb *= 1.0 - big.b*0.35;
+        vec3 grit = texture2D(uGrime, vW.xz/4.7+big.rg*0.024).rgb;
+        gWear = smoothstep(0.46,0.84,grit.g*0.6+big.r*0.4);
+        diffuseColor.rgb *= mix(vec3(1.0),vec3(0.75,0.69,0.61),gWear);
+        ${surface === 'asphalt' ? `
+          // Çatlaklar, aşınmış bölgelerde parçalı ince çizgiler halinde görünür.
+          float seam = abs(pud.g+grit.r*0.08-0.54);
+          float aa = max(fwidth(seam),0.002);
+          float split = (1.0-smoothstep(0.001,0.005+aa,seam))*min(1.0,0.009/aa);
+          diffuseColor.rgb *= 1.0-0.62*split*smoothstep(0.36,0.62,big.g);
+        ` : ''}
         gPud = ${isSoft ? '0.0' : 'smoothstep(1.08-uWet*0.5, 1.5-uWet*0.5, pud.r*0.8+pud.g*0.55)*step(0.01,uWet)'};
         diffuseColor.rgb *= mix(1.0, 0.5, uWet*${isSoft ? '0.5' : '1.0'}); diffuseColor.rgb *= mix(1.0, 0.45, gPud);
         gSnow = uSnow*smoothstep(0.32,0.62,pud.g+big.g*0.35${isSoft ? '+0.25' : ''});
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78,0.82,0.88), gSnow); gPud *= 1.0-gSnow;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, ${isSoft ? '0.7' : '0.34'}, uWet*(1.0-gSnow)); roughnessFactor = mix(roughnessFactor, 0.05, gPud);`)
+        roughnessFactor = mix(roughnessFactor, ${isSoft ? '0.7' : '0.28'}+gWear*0.22, uWet*(1.0-gSnow)); roughnessFactor = mix(roughnessFactor, 0.07, gPud);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec3 flatN = normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz);
-        if(uRain>0.0) gRip = rings(vW.xz)*uRain*smoothstep(45.0,5.0,length(vW-cameraPosition));
+        float rainNear = uRain*(1.0-smoothstep(4.0,23.0,length(vW-cameraPosition)));
+        if(rainNear>0.0 && ${!isSoft}) gRip = rings(vW.xz)*rainNear;
         normal = normalize(mix(normal, flatN, max(gPud, gSnow*0.8)) + (viewMatrix*vec4(gRip.x,0.0,gRip.y,0.0)).xyz*0.22*(0.35+gPud));`)
       .replace('#include <opaque_fragment>', /* glsl */`
+        outgoingLight += vec3(0.20,0.24,0.28)*gSplash*rainNear*(0.35+gPud);
         if(uReflOn>0.5 && uWet>0.0){ vec3 V = normalize(cameraPosition-vW); float f = 0.035+0.965*pow(1.0-max(V.y,0.0),5.0);
           vec4 q = uReflM*vec4(vW,1.0); vec2 uv = q.xy/q.w; vec3 nW = inverseTransformDirection(normal, viewMatrix);
           float sm = 1.0-gPud; vec3 r = vec3(0.0); float j = h21(gl_FragCoord.xy);
@@ -108,7 +125,7 @@ export function buildGround(map, images, uniforms) {
     layer.keys.forEach((k) => map.ground[k].forEach((rings) => flatPolygon(tiles.at(...rings[0][0]), rings, 0, (x, z) => ({ uv: [x / layer.scale, z / layer.scale] }))));
     const material = new THREE.MeshStandardMaterial({ map: textures[layer.tex], color: layer.tint, roughness: layer.rough, normalMap: textures[`${layer.tex}_n`] ?? null });
     if (material.normalMap) material.normalScale.set(0.9, 0.9);
-    patch(material, uniforms, Boolean(layer.soft));
+    patchGround(material, uniforms, layer.tex);
     tiles.meshes(material, `ground_${layer.tex}`).forEach((mesh) => { mesh.receiveShadow = true; group.add(mesh); });
   }
   const water = new Batch({});
@@ -116,7 +133,9 @@ export function buildGround(map, images, uniforms) {
   group.add(new THREE.Mesh(water.build(), new THREE.MeshStandardMaterial({ color: 0x15303a, roughness: 0.06 })));
   const marks = new Tiles({});
   map.marks.forEach((line) => dashes(line).forEach((d) => ribbon(marks.at(...d[0]), d, 0, 0.13, 0.008)));
-  group.add(...marks.meshes(decal({ color: 0xb9bab5, roughness: 0.7 })), ...kerbs(map.kerbs), horizon(map.tunnel.ramps, [map.modau.hole, ...trenches(map.grades)]));
+  const pits = [map.modau.hole, ...trenches(map.grades)];
+  if (map.railway) pits.push(map.railway.hole);
+  group.add(...marks.meshes(decal({ color: 0xb9bab5, roughness: 0.7 })), ...kerbs(map.kerbs), horizon(map.tunnel.ramps, pits));
   return group;
 }
 

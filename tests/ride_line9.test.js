@@ -1,3 +1,3 @@
 import { rideTest } from './support/ride.js';
 
-rideTest('9');
+rideTest('9out');

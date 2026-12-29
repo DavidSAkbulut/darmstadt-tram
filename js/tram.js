@@ -33,7 +33,11 @@ function paint(source, uniforms) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; varying vec2 vG; uniform sampler2D uGrime; uniform float uWet, uSnow; float gDirt = 0.0;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 gr = texture2D(uGrime, vG*vec2(1.0,0.8)).rgb; vec3 g2 = texture2D(uGrime, vG*0.23+0.37).rgb;
-        gDirt = smoothstep(1.15,0.25,vL.y)*(0.3+gr.g*0.55) + gr.r*0.16*smoothstep(3.2,1.0,vL.y) + (1.0-g2.g)*0.12 + smoothstep(3.0,3.35,vL.y)*0.3*gr.g;
+        vec3 streak = texture2D(uGrime,vec2((vL.x+vL.z)*0.85,vL.y*0.092)).rgb;
+        float skirt = 1.0-smoothstep(0.18,1.14,vL.y);
+        float run = smoothstep(0.54,0.78,streak.g)*smoothstep(0.35,0.93,gr.r);
+        gDirt = skirt*(0.15+gr.g*0.48) + run*0.22 + (1.0-g2.g)*0.07 + smoothstep(3.0,3.35,vL.y)*0.3*gr.g;
+        diffuseColor.rgb *= 0.62+0.38*smoothstep(0.13,0.52,vL.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085,0.075,0.062), clamp(gDirt,0.0,0.72)*(1.0-uWet*0.35));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8,0.84,0.9), uSnow*smoothstep(3.15,3.4,vL.y)*0.9);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor,0.85,clamp(gDirt,0.0,1.0)), 0.16, uWet*0.7);');
@@ -42,16 +46,38 @@ function paint(source, uniforms) {
   return m;
 }
 
+function glazing(name, uniforms) {
+  const m = new THREE.MeshPhysicalMaterial({
+    name, color: 0x11232a, roughness: 0.065, transparent: true,
+    opacity: name === 'glass' ? 0.48 : 0.36, clearcoat: 0.65,
+    side: THREE.DoubleSide, depthWrite: false,
+  });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uGrime = uniforms.uGrime;
+    s.uniforms.uWet = uniforms.uWet;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPane;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane=vec2(position.x+position.z,position.y);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPane; uniform sampler2D uGrime; uniform float uWet;')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float trail = smoothstep(0.53,0.78,texture2D(uGrime,vPane*vec2(1.5,0.135)).g);
+        roughnessFactor += trail*(0.045+0.21*uWet);`)
+      .replace('#include <opaque_fragment>', `
+        float edge = pow(1.0-clamp(abs(dot(normal,normalize(vViewPosition))),0.0,1.0),3.0);
+        diffuseColor.a = mix(diffuseColor.a,0.88,step(0.1,opacity)*(edge+0.08*trail*uWet));
+        #include <opaque_fragment>`);
+  };
+  return m;
+}
+
 function convert(source, uniforms, textures, id) {
   const { name } = source;
   if (WOODEN.has(name)) return upholstery(source, id === 'ST15' || id === 'W57');
   if (PAINT.has(name)) return paint(source, uniforms);
-  if (name === 'glass') return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.04, transparent: true, opacity: 0.56, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
-  if (FRONT_GLASS.includes(name)) return new THREE.MeshPhysicalMaterial({ name, color: 0x0d1416, roughness: 0.03, transparent: true, opacity: 0.36, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
+  if (name === 'glass' || FRONT_GLASS.includes(name)) return glazing(name, uniforms);
   if (name.startsWith('cab_') && name !== 'cab_blind') return worn(source, uniforms);
   const m = source.clone();
   m.side = DOUBLE.has(name) ? THREE.DoubleSide : m.side;
-  if (name === 'metal') { m.map = textures.asphalt; m.color.multiplyScalar(1.6); }
+  if (name === 'metal') { m.roughnessMap = textures.grime; m.roughness = 0.82; m.metalness = 0.78; }
   return m;
 }
 
@@ -74,6 +100,24 @@ export class TramView {
     });
     const find = (n) => this.group.getObjectByName(n);
     this.modules = layout.modules.map((m, i) => ({ ...m, mid: (m.front + m.rear) / 2, node: find(`mod${i}`) }));
+    // Mafsallarda gölge de araçla birlikte dönsün.
+    this.shade = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      vertexShader: `varying vec2 vAt;
+        void main(){ vAt=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+      fragmentShader: `varying vec2 vAt;
+        void main(){
+          float falloff = (1.0-smoothstep(0.5,1.0,abs(vAt.x)))*(1.0-smoothstep(0.78,1.0,abs(vAt.y)));
+          gl_FragColor=vec4(0.0,0.0,0.0,falloff*0.66);
+        }`,
+    });
+    this.shadePlane = new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+    this.modules.forEach(({ node, front, rear }) => {
+      const shade = new THREE.Mesh(this.shadePlane, this.shade);
+      shade.position.y = 0.024;
+      shade.scale.set(3.2,1,rear-front+0.65);
+      node.add(shade);
+    });
     this.bellows = layout.modules.slice(1).map((m, i) => ({ node: find(`bellow${i}`), at: (layout.modules[i].rear + m.front) / 2 }));
     this.bogies = layout.bogies.map((at, i) => ({ at, node: find(`bogie${i}`) }));
     this.doors = layout.doors.flatMap((d, i) => ['f', 'r'].map((k) => ({ node: find(`door${i}_${k}`), k, d, mid: this.modules[d.module].mid })).filter((x) => x.node)).map((x) => this.hinge(x));
@@ -263,6 +307,8 @@ export class TramView {
     this.lights?.release(this);
     this.group.removeFromParent();
     this.windscreen.dispose();
+    this.shade.dispose();
+    this.shadePlane.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     Object.values(this.materials).forEach((m) => { if (['dest', 'dest_side', 'screen0', 'screen1', 'screen2'].includes(m.name)) m.map?.dispose(); m.dispose(); });

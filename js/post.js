@@ -26,7 +26,14 @@ export class Post {
     [new RenderPass(scene, camera), this.bloom, new OutputPass(), this.grade].forEach((p) => this.composer.addPass(p));
   }
 
-  apply(time) { this.bloom.strength = time.bloom; this.grade.uniforms.uCool.value = time.lamps > 0 ? 1 : 0; this.renderer.toneMappingExposure = time.exposure; }
+  apply(time) {
+    this.bloom.strength = time.bloom * 0.68;
+    this.bloom.radius = 0.36;
+    this.grade.uniforms.uCool.value = time.lamps > 0 ? 0.58 : 0;
+    this.grade.uniforms.uGrain.value = 0.009 + time.lamps * 0.008;
+    this.grade.uniforms.uContrast.value = 1.045;
+    this.renderer.toneMappingExposure = time.exposure;
+  }
 
   resize(w, h, ratio) { this.composer.setPixelRatio(ratio); this.composer.setSize(w, h); }
 

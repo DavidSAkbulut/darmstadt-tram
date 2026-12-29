@@ -67,8 +67,10 @@ export class StreetLamps {
     this.level = level;
     this.bulb.emissiveIntensity = level * 9;
     this.poolMat.opacity = level * 0.3;
-    this.haloMat.opacity = level * Math.min(0.85, 0.2 + fogDensity * 60);
-    this.coneMat.uniforms.uPower.value = level * Math.min(0.34, 0.015 + fogDensity * 26);
+    const mist = THREE.MathUtils.smoothstep(fogDensity, 0.003, 0.0135);
+    this.haloMat.opacity = level * (0.22 + 0.52 * mist);
+    this.haloMat.size = 2.4 + mist * 2.2;
+    this.coneMat.uniforms.uPower.value = level * (0.045 + 0.29 * mist);
     this.overlays.forEach((o) => { o.visible = level > 0; });
   }
 

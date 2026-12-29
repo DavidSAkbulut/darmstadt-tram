@@ -1,6 +1,6 @@
 // tools/stamp.mjs üretir; elle değiştirilmez.
 const VERSIONS = Object.freeze({
-  'data/map.json': '086a9278',
+  'data/map.json': 'd0e370df',
   'models/ST12.glb': '28710b84',
   'models/ST13.glb': 'ba743300',
   'models/ST14.glb': '32e7988c',
@@ -108,6 +108,8 @@ const VERSIONS = Object.freeze({
   'sounds/voice/welcome3_lichtenbergschule.mp3': '64dd0638',
   'sounds/voice/welcome7_eberstadt.mp3': '0fb6596a',
   'sounds/voice/welcome7_lichtenbergschule.mp3': '685bc939',
+  'sounds/voice/welcome9_griesheim.mp3': '6b05d7d2',
+  'sounds/voice/welcome9_schloss.mp3': 'f083af55',
   'sounds/voice/welcome_hauptbahnhof.mp3': 'f8df69a3',
   'sounds/voice/welcome_schloss.mp3': 'cfd42911',
 });

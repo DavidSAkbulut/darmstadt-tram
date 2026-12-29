@@ -1,4 +1,4 @@
-"""Tek kayıttaki anonsları sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3> [2|3|17|37|10|bar]
+"""Tek kayıttaki anonsları sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3> [2|3|17|37|9|10|bar]
 Kayıt: elevenlabs.io, ses "Emily E.- Announcements & IVR", Multilingual v2."""
 import re, subprocess, sys
 from pathlib import Path
@@ -10,6 +10,7 @@ LINES = {
            "next_ulrich", "next_ketteler", "next_katharinen", "next_wartehalle", "next_modau", "next_kirche", "next_friedhof", "next_frankenstein", "last_frankenstein"],
     "37": ["welcome3_lichtenbergschule", "welcome7_lichtenbergschule", "next_kongress", "next_schul", "next_heinrich", "next_goethe", "next_freiberger", "next_orangerie", "next_knaben", "next_ludwigs", "next_lichtenbergschule", "last_lichtenbergschule"],
     "10": ["welcome10_griesheim", "welcome10_hauptbahnhof", "next_tz", "next_maria", "next_waldfriedhof", "next_otto", "next_flughafen", "next_stephan", "next_kant", "next_wagenhalle", None],
+    "9": ["welcome9_griesheim", "welcome9_schloss"],
     "bar": ["next_markt", "next_bar", "last_bar"],
 }
 NAMES = LINES[sys.argv[2] if len(sys.argv) > 2 else "2"]

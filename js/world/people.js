@@ -19,13 +19,42 @@ const DRIVER_SEAT = [0.75, 0.21]; // koltuk, göz noktasının bu kadar altında
 const SAME = 14; // metre; perona bu kadar yakın peron aynıdır
 const DRIVERS = 12; // oyuncu ve on hattın tramvayı
 const LIMIT = Object.freeze({ walk: 60, sit: 44, stand: 30 });
-const TINTS = [0xffffff, 0xd9dde6, 0xe6d8cc, 0xc9d2c6, 0xf1e4e4, 0xb9bfcc];
+const TINTS = [0xffffff, 0x94b4df, 0xe5b69a, 0x90b39c, 0xd98e93, 0x9097ac, 0xe1ce92];
+
+// Renk çeşitlemesini giysilere uygula, yüz ve saç rengini koru.
+function clothing(material) {
+  material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `
+      #include <color_vertex>
+      #ifdef USE_INSTANCING_COLOR
+        vColor.rgb = mix(vColor.rgb,vec3(1.0),smoothstep(1.25,1.46,position.y));
+        vColor.rgb *= 0.6+0.4*smoothstep(0.0,0.42,position.y);
+      #endif`);
+  };
+  return material;
+}
+
+function footShadows(group) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const fade = ctx.createRadialGradient(32,32,0,32,32,32);
+  fade.addColorStop(0, 'rgba(0,0,0,0.68)');
+  fade.addColorStop(0.42, 'rgba(0,0,0,0.27)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0,0,64,64);
+  const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  return instanced(new THREE.PlaneGeometry(0.86,1.12).rotateX(-Math.PI/2).translate(0,0.018,0),
+    mat, LIMIT.walk*LOOKS + LIMIT.stand*STANDING, group, false);
+}
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 // Aynı kişinin bütün kopyalarını tek çizimde tutan havuz
 class Pool {
   constructor(source, material, limit, group, shadow, cycle = 1) {
     this.mesh = instanced(source.geometry, material, limit, group, shadow);
+    this.mesh.receiveShadow = shadow;
     this.limit = limit;
     this.cycle = cycle;
     this.used = 0;
@@ -72,7 +101,7 @@ function placesIn(layout) {
 // Yayalar, duraktakiler, inip binenler ve araç içindeki yolcular
 // Ortak peronda iki kez beklenmesin diye her peron bir kez sayılır
 function platformsOnce(map, paths) {
-  const all = ['round', '3round', '1round', '10round', '9'].flatMap((key) => map.routes[key].stops.filter((x) => x.a !== undefined).map((stop) => ({ stop, path: paths[key], at: paths[key].at((stop.a + stop.b) / 2) })));
+  const all = ['round', '3round', '1round', '10round', '9round'].flatMap((key) => map.routes[key].stops.filter((x) => x.a !== undefined).map((stop) => ({ stop, path: paths[key], at: paths[key].at((stop.a + stop.b) / 2) })));
   return all.filter(({ at }, i) => !all.slice(0, i).some((o) => Math.hypot(o.at.x - at.x, o.at.z - at.z) < SAME && o.at.dx * at.dx + o.at.dz * at.dz > 0));
 }
 
@@ -85,9 +114,10 @@ export class People {
     this.walkers = map.walkers.map((w, i) => ({ w, speed: 1.15 + hash(i) * 0.4, phase: hash(i * 7) * 200 }));
     const people = models.people.meshes;
     const skin = models.people.maps.people;
-    const cloth = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.8, alphaTest: HAIR, side: THREE.DoubleSide });
+    const cloth = clothing(new THREE.MeshStandardMaterial({ map: skin, roughness: 0.86, alphaTest: HAIR, side: THREE.DoubleSide }));
     this.inside = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.8, alphaTest: HAIR, side: THREE.DoubleSide, emissiveMap: skin, emissive: 0xfff1d8, emissiveIntensity: 0 });
-    const scan = new THREE.MeshStandardMaterial({ map: models.waiting.maps.waiting, roughness: 0.85 });
+    const scan = clothing(new THREE.MeshStandardMaterial({ map: models.waiting.maps.waiting, roughness: 0.85 }));
+    this.shadows = footShadows(this.group);
     const range = (n) => Array.from({ length: n }, (_, i) => i);
     range(STANDING).forEach((i) => models.waiting.meshes[`waiting${i}`].geometry.rotateY(Math.PI));
     this.pools = {
@@ -124,19 +154,27 @@ export class People {
     const far = p.length();
     if (far > this.reach || far < 0.85 || p.dot(eye) < -14) return;
     m.compose(p.set(x, y, z), q.setFromAxisAngle(UP, yaw), k.setScalar(size));
-    this.pools[kind][look].put(m, gait, this.tints[seed % this.tints.length], stride);
+    if (kind !== 'sit' && y <= PLATFORM_Y && far < 44 && this.shadows.count < this.shadows.instanceMatrix.count) {
+      this.shadows.setMatrixAt(this.shadows.count++, m);
+    }
+    this.pools[kind][look].put(m, gait, this.tints[kind === 'sit' ? 0 : seed % this.tints.length], stride);
   }
 
   // runners: çizilen tramvaylar, ilki oyuncununki
   update(dt, camera, runners) {
     this.walked += dt;
     this.camera = camera;
+    this.shadows.count = 0;
     camera.getWorldDirection(this.temp.look);
     this.stroll(this.walked);
-    this.bystanders.forEach((b) => this.put('stand', b.look, b.x, b.y, b.z, b.yaw, b.size, null, 0));
+    this.bystanders.forEach((b, i) => {
+      const shift = Math.sin(this.walked * (0.65 + hash(i)) + i * 7);
+      this.put('stand', b.look, b.x, b.y, b.z, b.yaw + shift * 0.055, b.size, null, i);
+    });
     this.platform(runners[0], dt);
     runners.filter((r) => r.view.isSeen).forEach((r) => this.passengers(r));
     this.drivers(runners);
+    this.shadows.instanceMatrix.needsUpdate = true;
     Object.values(this.pools).flat().forEach((pool) => pool.flush());
     this.driver.flush();
   }

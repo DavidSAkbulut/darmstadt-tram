@@ -230,6 +230,11 @@ function frame(dt) {
   const c = path.at(trip.motion.s - 8);
   const trams = state.session ? running.map((r) => r.claim()) : [];
   const hits = world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, runners: running, isLive: state.mode === 'drive' });
+  const inside = inCab || rig.mode === 'seat';
+  audio.birds(state.mode === 'drive' ? world.wildlife.distance : Infinity, inside, world.weather.rain);
+  if (world.wildlife.meow) audio.meow(inside);
+  const { takeoff } = world.wildlife.pigeons;
+  if (takeoff) audio.wings(takeoff, inside);
   if (state.mode === 'drive') state.session.strikeAll(hits);
   world.reflect(camera, inCab ? runner.view.frontMeshes : []);
   post.render(state.clock);
@@ -312,6 +317,12 @@ async function boot() {
     loadTextures(renderer),
     loadModels(renderer),
   ]);
+  // Önceki haritada 9 yalnızca geçiş hattıydı. Yeni harita yüklenene dek eski güzergâhı kullan.
+  if (map.routes['9'] && !map.routes['9round']) {
+    map.routes['9round'] = map.routes['9'];
+    document.querySelector('input[name="line"][value="9"]').parentElement.hidden = true;
+    if (options.line === '9') options.line = '2';
+  }
   world = new World(map, textures, models, renderer);
   post = new Post(renderer, world.scene, camera);
   rig = new CameraRig(camera, $('view'));

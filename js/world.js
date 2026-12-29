@@ -7,6 +7,7 @@ import { buildCity } from './world/city.js';
 import { buildTrack } from './world/track.js';
 import { buildProps } from './world/props.js';
 import { People } from './world/people.js';
+import { Wildlife } from './world/wildlife.js';
 import { Traffic } from './world/traffic.js';
 import { TramLights } from './world/tramlights.js';
 import { asset } from './assets.js';
@@ -23,6 +24,7 @@ import { buildModau } from './world/modau.js';
 import { buildStations } from './world/stations.js';
 import { buildShrubs } from './world/shrubs.js';
 import { buildGrades } from './world/grades.js';
+import { buildRailway } from './world/railway.js';
 import { buildVillage } from './world/village.js';
 import { buildWagenhalle } from './world/wagenhalle.js';
 import { buildWreck } from './world/wreck.js';
@@ -56,16 +58,18 @@ export class World {
     this.groundGroup = buildGround(map, textures, this.ground);
     this.city = buildCity(map, textures);
     this.landmarks = buildLandmarks(map);
-    this.track = buildTrack(map, textures, this.paths, models);
+    this.track = buildTrack(map, textures, this.paths, models, this.ground);
     const isClear = clearOf(WHOLE_ROUTES.map((k) => this.paths[k]), 2.6);
     this.depot = buildDepot(map);
     this.props = buildProps(map, isClear, models);
     this.modau = buildModau(map.modau, this.props.snow);
     this.south = [this.depot, this.modau, buildKatharinen(map, this.paths), buildChurch(map.church), buildStations(map.stations), buildVillage(map.buildings),
       buildGrades(map.grades, textures, this.props.snow), buildWagenhalle(map.wagenhalle)]; // iki koldaki özel yapılar
+    if (map.railway) this.south.push(buildRailway(map.railway, textures, this.props.snow));
     this.forest = new Forest(map.forest, map.hill, this.props.snow);
     this.traffic = new Traffic(map, 0.42, models);
     this.people = new People(map, this.paths, models);
+    this.wildlife = new Wildlife(this.scene, map, this.paths);
     this.scene.add(this.groundGroup, this.forest.group, this.city.group, this.landmarks.group, buildTunnel(map.tunnel, textures), this.track.group, ...this.south.map((x) => x.group), buildBarriers(map.barriers), buildPines(map.pines), buildShrubs(map.shrubs, this.props.snow), buildGraves(map.graves), this.props.group, this.traffic.group, this.people.group, buildWreck(models, this.paths.round));
     this.sky = new Atmosphere(this.scene, renderer);
     this.drops = new Precipitation(this.scene);
@@ -76,6 +80,7 @@ export class World {
   setConditions(timeId, weatherId) {
     const { time, weather } = this.sky.apply(timeId, weatherId);
     this.time = time;
+    this.night = timeId === 'night';
     this.weather = weather;
     Object.assign(this.ground.uWet, { value: weather.wet });
     this.ground.uRain.value = weather.rain;
@@ -103,6 +108,7 @@ export class World {
     this.drops.update(clock, camera.position);
     const hits = this.traffic.update(dt, trams, camera.position, isLive ? runners.map((r) => r.body()) : []);
     this.people.update(dt, camera, runners);
+    this.wildlife.update(clock, dt, camera.position, runners[0], isLive, this.night);
     this.props.trees.update(camera.position);
     this.forest.update(camera.position);
     return hits;
