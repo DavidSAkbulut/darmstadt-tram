@@ -91,7 +91,17 @@ def shelter(p, track):
     return [round(v, 3) for v in (m.x, m.y, nx, nz, l, w)]
 
 
-def build_lanes(arcs, zone, trackbed, under, smooth):
+def _rejoined(g):
+    """Kendini kestiği yerde bölünmüş çizginin ardışık parçalarını yeniden birleştirir"""
+    out = []
+    for part in getattr(g, "geoms", [g]):
+        c = list(part.coords) if part.geom_type == "LineString" else []
+        if out and c and math.dist(out[-1][-1], c[0]) < .01: out[-1] += c[1:]
+        elif len(c) > 1: out.append(c)
+    return [LineString(c) for c in out]
+
+
+def build_lanes(arcs, zone, trackbed, under, smooth, is_whole=False):
     """Bölgeye giren her yoldan başlayıp en düz devamı izleyen şeritler; böylece araç yolun ortasında bitmez."""
     key = lambda p: (round(p[0], 1), round(p[1], 1))
     ang = lambda a, b: math.atan2(b[1] - a[1], b[0] - a[0])
@@ -132,7 +142,7 @@ def build_lanes(arcs, zone, trackbed, under, smooth):
                 s = min(ls.length - .01, i * 6); p, q = ls.interpolate(s), ls.interpolate(min(ls.length, s + .5)); L = math.dist((p.x, p.y), (q.x, q.y)) or 1
                 pts.append((p.x - (q.y - p.y) / L * o, p.y + (q.x - p.x) / L * o))
         if len(pts) < 4: continue
-        parts = lines(LineString(pts).intersection(zone))
+        parts = (_rejoined if is_whole else lines)(LineString(pts).intersection(zone))
         if not parts: continue
         line = max(parts, key=lambda l: l.length)
         if line.length < 160: continue

@@ -11,7 +11,7 @@ import { bodyPoints, roomAhead } from '../../js/sim/ahead.js';
 import { isFree, roomOf } from '../../js/sim/fleet.js';
 import { ENTRY_GAP, botKeys, enter, firstStop, isThrough, returnKey, routeKey, throughRoute } from '../../js/sim/lines.js';
 
-export const map = JSON.parse(readFileSync(new URL('../../data/map.json', import.meta.url)));
+export const map = JSON.parse(readFileSync(new URL(process.env.TRAM_MAP ?? '../../data/map.json', import.meta.url)));
 export const paths = Object.fromEntries(Object.entries(map.routes).map(([k, r]) => [k, new Path(r.pts)]));
 const half = () => 0.5;
 

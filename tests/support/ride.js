@@ -12,7 +12,7 @@ import { bodyPoints, roomAhead } from '../../js/sim/ahead.js';
 import { CAR_WIDTH, blockers, claimOf, streetPoints } from '../../js/sim/yielding.js';
 import { buildNodes, isDemanded, placeCars, stepCars, stepNode } from '../../js/sim/traffic.js';
 
-export const map = JSON.parse(readFileSync(new URL('../../data/map.json', import.meta.url)));
+export const map = JSON.parse(readFileSync(new URL(process.env.TRAM_MAP ?? '../../data/map.json', import.meta.url)));
 export const paths = Object.fromEntries(Object.entries(map.routes).map(([k, r]) => [k, new Path(r.pts)]));
 export const lanes = linkLanes(map.lanes.map((l) => ({ path: new Path(l.p), x: l.x, y: l.y ?? null, isFast: Boolean(l.fast) })));
 export const half = () => 0.5;

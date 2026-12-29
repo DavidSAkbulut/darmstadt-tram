@@ -78,6 +78,8 @@ The same eight steps in Blender and in the game: model, base colour, texture, sh
 | `tools/blender/build_st7.py` | Build the articulated ST7 |
 | `tools/site_map.mjs` | Draw the route map on the website |
 | `tools/stamp.mjs` | Add content versions to file addresses, run before every release |
+| `experimental/11/`, `play-11.html` | Fictional trial Linie 11 to Pfungstadt with its own map; the normal game never loads these files |
+| `tools/build_map.py --line11`, `tools/stamp11.mjs` | Build the Linie 11 map and page; run `stamp11.mjs` after `stamp.mjs` |
 | `tools/free_net.py` | Track network and switches for the free drive |
 | `tools/blender/build_*.py` | Reduce the people, tree, car, bus and shelter models |
 | `tools/stop_sheet.py` | Draws the timetables on the stop sign texture (needs Pillow); the network map is drawn in `js/world/network.js` |
