@@ -3,7 +3,7 @@ import { DOOR_WARNING } from './sim/trip.js';
 
 // Motor, yağmur ve sinyal sesleri WebAudio ile üretilir; zil, kapı, fren, viraj ve araç içi sesi ile anonslar kayıttır.
 // Bir kayıt yüklenemezse üretilen ses ya da tarayıcının Almanca sesi devreye girer.
-const SAMPLES = ['bell', 'door_open', 'door_close', 'brake', 'pass', 'arrive', 'ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
+const SAMPLES = ['bell', 'door_open', 'door_close', 'brake', 'pass', 'arrive', 'ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy', 'meow'];
 const LOOPS = ['ride', 'ride_fast', 'idle', 'squeal', 'city', 'city_busy'];
 const VOICES = ['welcome_schloss', 'welcome_hauptbahnhof', 'next_berliner', 'next_rhein', 'next_luisen', 'next_schloss', 'last_schloss', 'last_hauptbahnhof',
   'welcome3_lichtenbergschule', 'welcome3_hauptbahnhof', 'next_kirschen', 'next_kasino', 'next_klinikum', 'next_brandt', 'next_hauptbahnhof',
@@ -122,8 +122,14 @@ export class Audio {
     }
   }
 
-  // Miyavlama: yükselip alçalan temel ses ve ağız açılıp kapanırken kayan iki rezonans.
+  // Kedi miyavlar; kayıt yüklenemediyse sentezlenen ses çalar
   meow(inside) {
+    if (this.muted || this.play('meow', inside ? 0.5 : 0.75)) return;
+    this.synthMeow(inside);
+  }
+
+  // Miyavlama: yükselip alçalan temel ses ve ağız açılıp kapanırken kayan iki rezonans.
+  synthMeow(inside) {
     if (!this.master || this.muted) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;

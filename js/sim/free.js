@@ -98,7 +98,7 @@ export function choose(net, plan, s, side) {
 export const extend = (net, plan, s) => (isLongEnough(plan, s) ? plan : grow(net, plan.list, s));
 
 const freshStop = (x, random) => ({
-  name: x.name, target: x.b - BEFORE_STOP, gap: x.gap ?? 0, due: 0, served: false, missed: false, error: null, departed: null, arrived: null,
+  name: x.name, target: x.b - BEFORE_STOP, gap: x.gap ?? 0, start: x.a, due: 0, served: false, missed: false, error: null, departed: null, arrived: null,
   waiting: Math.round(4 + random() * 10), leaving: 0, share: x.name === 'Hauptbahnhof' ? 1 : 0.2 + random() * 0.4,
 });
 

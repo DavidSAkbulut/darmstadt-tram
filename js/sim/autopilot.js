@@ -3,6 +3,7 @@ import { nextSignal } from './signals.js';
 import { STOP_TOLERANCE } from './trip.js';
 import { GRIP } from './physics.js';
 import { SPACE } from './ahead.js';
+import { YIELD_AT, YIELD_SPEED, isInWay } from './cat.js';
 
 const SETTLE = 1.5; // saniye; son binen içeri girsin diye kapı bekler
 const EASE = 0.3; // m/s; hedef hız bu kadar aşılınca ek fren tam olur
@@ -21,6 +22,7 @@ export function autopilot(trip, room = Infinity) {
   const signal = nextSignal(trip.signals, s);
   if (signal && signal.aspect === 'F0') caps.push(allowed(signal.s - s - 3, 0, decel));
   if (room < Infinity) caps.push(allowed(room - SPACE, 0, decel));
+  if (isInWay(trip.cat)) caps.push(allowed(trip.cat.s - s - YIELD_AT, YIELD_SPEED - 0.8, decel));
   const goal = Math.min(...caps);
   // Kaygan rayda kol, tekerlek kaymayacak kadar açılır
   const [most, least] = [Math.min(1, (grip.drive * 0.95) / vehicle.accel), Math.max(-1, (-grip.brake * 0.97) / vehicle.brake)];

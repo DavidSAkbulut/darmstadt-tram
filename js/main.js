@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { catCost } from './sim/cat.js';
 import { HISTORIC_IDS, VEHICLES, VEHICLE_IDS } from './sim/vehicles.js';
 import { loadTextures, World } from './world.js';
 import { loadModels } from './world/models.js';
@@ -92,12 +93,16 @@ async function showPreview() {
   applyConditions();
 }
 
+const isInside = () => Boolean(state.session) && (rig.mode === 'cab' || rig.mode === 'seat');
+
 function onEvent(e) {
   const messages = {
     moving: () => hud.toast(t('moving'), 'warn'), offPlatform: () => hud.toast(t('offPlatform'), 'warn'), busy: () => hud.toast(t('busy'), 'warn'),
     arrived: () => hud.toast(t('arrived', { e: Math.abs(e.error).toFixed(1) }), 'good'), missed: () => { hud.toast(t('missed', { s: e.stop }), 'bad'); audio.alert(); },
     signal: () => { hud.toast(t('signal'), 'bad'); audio.alert(); }, harsh: () => hud.toast(t('harsh'), 'bad'), slip: () => hud.toast(t('slip'), 'warn'),
-    crash: () => { hud.toast(t('crash'), 'bad'); audio.crash(e.speed); rig.jolt(e.speed); }, finished: finish,
+    crash: () => { hud.toast(t('crash'), 'bad'); audio.crash(e.speed); rig.jolt(e.speed); },
+    catAhead: () => { hud.toast(t('catAhead'), 'warn'); audio.meow(isInside()); }, catSafe: () => hud.toast(t('catSafe'), 'good'),
+    catScared: () => { hud.toast(t(options.line === FREE ? 'catScaredFree' : 'catScared', { n: catCost(1) }), 'bad'); audio.alert(); }, finished: finish,
   };
   messages[e.type]?.();
 }
@@ -230,9 +235,8 @@ function frame(dt) {
   const c = path.at(trip.motion.s - 8);
   const trams = state.session ? running.map((r) => r.claim()) : [];
   const hits = world.update(state.clock, state.mode === 'pause' ? 0 : dt, { focus: c, camera, trams, runners: running, isLive: state.mode === 'drive' });
-  const inside = inCab || rig.mode === 'seat';
+  const inside = isInside();
   audio.birds(state.mode === 'drive' ? world.wildlife.distance : Infinity, inside, world.weather.rain);
-  if (world.wildlife.meow) audio.meow(inside);
   const { takeoff } = world.wildlife.pigeons;
   if (takeoff) audio.wings(takeoff, inside);
   if (state.mode === 'drive') state.session.strikeAll(hits);

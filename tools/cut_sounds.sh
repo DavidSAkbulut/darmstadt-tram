@@ -12,6 +12,7 @@ loop() {
   ffmpeg -v error -y -ss "$2" -t "$(awk "BEGIN{print $len+1}")" -i "$src/$1.mp3" -filter_complex \
     "[0:a]aformat=channel_layouts=mono,$4,asplit=3[a][b][c];[a]atrim=0:1,afade=t=in:d=1:curve=qsin[head];[b]atrim=$len:$(awk "BEGIN{print $len+1}"),asetpts=PTS-STARTPTS,afade=t=out:d=1:curve=qsin[tail];[head][tail]amix=2:normalize=0[mix];[c]atrim=1:$len,asetpts=PTS-STARTPTS[body];[mix][body]concat=n=2:v=0:a=1,asplit[x][y];[y]atrim=0:0.4[again];[x][again]concat=n=2:v=0:a=1,$6" "${enc[@]}" "$out/$5.mp3"
 }
+one virtual_vibes-cat-meow-sound-383823 0.14 1.25 "aformat=channel_layouts=mono,highpass=f=120,afade=t=in:d=0.03,afade=t=out:st=1.0:d=0.25,loudnorm=I=-18:TP=-2" meow
 one freesound_community-tram-bell-29757 1.49 0.95 "highpass=f=250,afade=t=out:st=0.6:d=0.35,volume=12dB,alimiter=limit=0.8" bell
 loop freesound_community-tram-cornering-23879 22.8 4.4 "highpass=f=900" squeal "volume=16dB,alimiter=limit=0.7"
 one freesound_community-tram-sound_brakes-49352 65 3.6 "highpass=f=500,afade=t=in:d=0.5,afade=t=out:st=2.6:d=1,volume=16dB,alimiter=limit=0.7" brake

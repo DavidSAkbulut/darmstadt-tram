@@ -1,7 +1,7 @@
 // tools/stamp11.mjs üretir; elle değiştirilmez.
 import { asset as base } from 'base/js/assets.js';
 
-const MAP = 'experimental/11/map.json?v=fad23166';
+const MAP = 'experimental/11/map.json?v=0c12de44';
 const VOICES = Object.freeze({
   'experimental/11/voice/last_pfungstadt.mp3': 'c4ba8a9f',
   'experimental/11/voice/next_bahnuebergang.mp3': '1c0f0152',

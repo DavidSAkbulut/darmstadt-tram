@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { asset } from '../assets.js';
 
 // Hazır modellerin dokuları ayrı webp dosyalarında durur.
-const FILES = { people: ['people'], waiting: ['waiting'], trees: ['leaves', 'bark'], cars: ['cars'], wreck: ['wreck'], street: ['street'], stop: ['stop'], bus18: [] };
+const FILES = { people: ['people'], waiting: ['waiting'], trees: ['leaves', 'bark'], cars: ['cars'], wreck: ['wreck'], street: ['street'], stop: ['stop'], bus18: [], cat: [] };
 
 async function texture(loader, name, anisotropy) {
   const t = await loader.loadAsync(asset(`textures/${name}.webp`));
@@ -23,7 +23,7 @@ export async function loadModels(renderer) {
     const meshes = {};
     file.scene.updateMatrixWorld(true);
     file.scene.traverse((o) => { if (o.isMesh) meshes[o.name] = o; });
-    return [name, { meshes, maps: Object.fromEntries(maps.map((m, i) => [m, textures[i]])) }];
+    return [name, { scene: file.scene, meshes, maps: Object.fromEntries(maps.map((m, i) => [m, textures[i]])) }];
   }));
   return Object.fromEntries(entries);
 }

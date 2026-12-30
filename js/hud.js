@@ -73,6 +73,8 @@ export class Hud {
     const tram = $('tram-ahead');
     tram.hidden = !s.tram;
     if (s.tram) { tram.dataset.close = String(s.tram.isClose); text($('tram-distance'), `${Math.max(0, Math.round(s.tram.distance / 5) * 5)} m`); }
+    $('cat-ahead').hidden = !s.cat;
+    if (s.cat) text($('cat-distance'), `${Math.max(0, Math.round(s.cat.distance / 5) * 5)} m`);
     $('btn-doors').setAttribute('aria-pressed', String(s.doorsOpen));
     $('btn-lights').setAttribute('aria-pressed', String(s.headlights));
     $('btn-wiper').setAttribute('aria-pressed', String(s.wiper));
@@ -88,9 +90,9 @@ export class Hud {
     setTimeout(() => el.remove(), kind === 'hint' ? 9000 : 4500);
   }
 
-  penaltyRow(points) {
+  penaltyRow(name, points) {
     const row = document.createElement('li');
-    const label = document.createElement('span'); label.textContent = t('crashes');
+    const label = document.createElement('span'); label.textContent = t(name);
     const num = document.createElement('b'); num.textContent = `−${points}`;
     row.append(label, document.createElement('span'), num);
     return row;
@@ -109,7 +111,7 @@ export class Hud {
       const num = document.createElement('b'); num.textContent = `${Math.round(v)} / ${max[k]}`;
       row.append(label, meter, num);
       return row;
-    }), ...(r.penalty ? [this.penaltyRow(r.penalty)] : []));
+    }), ...Object.entries(r.penalties).filter(([, points]) => points > 0).map(([k, points]) => this.penaltyRow(k, points)));
     return r;
   }
 }

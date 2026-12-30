@@ -1,6 +1,7 @@
 // Bir seferin kuralları: duraklar, kapılar, yolcular, tarife ve puan. Bütün durum değişmezdir.
 import { initialMotion, stepMotion } from './physics.js';
 import { limitFor } from './limits.js';
+import { catCost, stepCat, isInWay } from './cat.js';
 import { isTerminal } from './lines.js';
 import { buildSignals, passSignals, stepSignals } from './signals.js';
 
@@ -19,10 +20,11 @@ const DWELL = 22;
 
 // from: seferin başladığı durak
 // isFree: Sonderfahrt; tarife yoktur, durak atlamak serbesttir
-export function buildTrip({ route, vehicle, limits, random = Math.random, surface = 'dry', from = 0, isFree = false }) {
+// hasCat: raydan kedi geçer; yalnız oyuncunun tramvayında açıktır (sim/cat.js)
+export function buildTrip({ route, vehicle, limits, random = Math.random, surface = 'dry', from = 0, isFree = false, hasCat = false }) {
   const used = route.stops.slice(from);
   if (used.length < 2) throw new Error('Seferde en az iki durak olmalı');
-  const targets = used.map((x) => ({ name: x.name, target: (x.b ?? x.s + 14) - 1.5, gap: x.gap ?? 0 }));
+  const targets = used.map((x) => ({ name: x.name, target: (x.b ?? x.s + 14) - 1.5, gap: x.gap ?? 0, start: x.a }));
   let clock = 25;
   const stops = targets.map((x, i) => {
     if (i > 0) clock += (x.target - targets[i - 1].target) / CRUISE + (i > 1 ? DWELL : 0);
@@ -37,11 +39,11 @@ export function buildTrip({ route, vehicle, limits, random = Math.random, surfac
     };
   });
   return {
-    vehicle, limits, surface, stops, isFree, elevation: elevationProfile(route.stops),
+    vehicle, limits, surface, stops, isFree, hasCat, cat: null, catsMet: [], elevation: elevationProfile(route.stops),
     motion: initialMotion(targets[0].target),
     signals: buildSignals(route.crossings.filter(([a]) => a > targets[0].target + 5), targets.map((x) => x.target)),
     time: 0, next: 0, passengers: 0, doors: 0, doorsWanted: false, warning: 0, boardTimer: 0,
-    over: false, events: [], stats: { overspeed: 0, harsh: 0, signals: 0, missed: 0, emergency: 0, crashes: 0, maxKmh: 0 }, harshCool: 0, slipCool: 0, crashHold: 0,
+    over: false, events: [], stats: { overspeed: 0, harsh: 0, signals: 0, missed: 0, emergency: 0, crashes: 0, cats: 0, maxKmh: 0 }, harshCool: 0, slipCool: 0, crashHold: 0,
   };
 }
 
@@ -75,7 +77,7 @@ const withEvent = (trip, type, data = {}) => ({ ...trip, events: [...trip.events
 export function stepTrip(trip, { lever, emergency, isHeld = false }, path, dt, random = Math.random) {
   if (trip.over) return trip.events.length ? { ...trip, events: [] } : trip;
   const base = { ...trip, events: [], time: trip.time + dt };
-  return [stepDoors, stepBoarding, wait, move, checkSignals, checkStops, score]
+  return [stepDoors, stepBoarding, wait, move, meetCat, checkSignals, checkStops, score]
     .reduce((t, f) => f(t, { lever, emergency: emergency || t.crashHold > 0, isHeld, path, dt, random }), base);
 }
 
@@ -100,9 +102,9 @@ function stepBoarding(t, { dt }) {
   return { ...t, boardTimer: 0, passengers, stops: t.stops.map((x, i) => (i === t.next ? { ...x, ...patch } : x)) };
 }
 
-// Öndeki tramvay yüzünden beklenen süre tarifeye eklenir
+// Öndeki tramvay ya da raydaki kedi yüzünden geçen süre tarifeye eklenir
 function wait(t, { isHeld, dt }) {
-  return isHeld ? { ...t, stops: t.stops.map((x) => (x.served ? x : { ...x, due: x.due + dt })) } : t;
+  return isHeld || isInWay(t.cat) ? { ...t, stops: t.stops.map((x) => (x.served ? x : { ...x, due: x.due + dt })) } : t;
 }
 
 // Çarpma: hız bir anda değişir, sertse zorunlu fren devreye girer. Çarpılan değil, çarpan puan kaybeder.
@@ -123,6 +125,14 @@ function move(t, { lever, emergency, path, dt }) {
   const crashHold = motion.v < 0.02 ? Math.max(0, t.crashHold - dt) : t.crashHold;
   const next = { ...t, motion, crashHold, slipCool: isNew ? SLIP_NOTICE : Math.max(0, t.slipCool - dt) };
   return isNew ? withEvent(next, 'slip') : next;
+}
+
+function meetCat(t, { dt }) {
+  if (!t.hasCat) return t;
+  const { type, ...met } = stepCat(t, dt);
+  const next = { ...t, ...met };
+  if (!type) return next;
+  return withEvent(type === 'catScared' ? { ...next, stats: { ...t.stats, cats: t.stats.cats + 1 } } : next, type);
 }
 
 function checkSignals(t, { dt, random }) {
@@ -166,7 +176,7 @@ function score(t, { emergency, dt }) {
   return harshNow ? withEvent(next, 'harsh') : next;
 }
 
-// 100 üzerinden puan: durak isabeti, dakiklik, hız, konfor, sinyal.
+// 100 üzerinden puan: durak isabeti, dakiklik, hız, konfor, sinyal. Çarpışma ve ürkütülen kedi puan düşürür.
 export function rateTrip(trip) {
   const served = trip.stops.slice(1).filter((x) => x.served);
   const total = trip.stops.length - 1;
@@ -179,7 +189,8 @@ export function rateTrip(trip) {
     comfort: 15 * clamp(1 - (trip.stats.harsh + trip.stats.emergency) / 5),
     signals: 15 * clamp(1 - trip.stats.signals / 2),
   };
-  const penalty = CRASH_COST * trip.stats.crashes;
+  const penalties = { crashes: CRASH_COST * trip.stats.crashes, cats: catCost(trip.stats.cats) };
+  const penalty = penalties.crashes + penalties.cats;
   const sum = Math.max(0, Object.values(parts).reduce((a, b) => a + b, 0) - penalty);
-  return { total: Math.round(sum), stars: sum >= 90 ? 5 : sum >= 75 ? 4 : sum >= 58 ? 3 : sum >= 38 ? 2 : 1, parts, penalty };
+  return { total: Math.round(sum), stars: sum >= 90 ? 5 : sum >= 75 ? 4 : sum >= 58 ? 3 : sum >= 38 ? 2 : 1, parts, penalty, penalties };
 }

@@ -1,5 +1,6 @@
 import { nextLimit } from './sim/limits.js';
 import { strikeTrip, toggleDoors } from './sim/trip.js';
+import { isInWay } from './sim/cat.js';
 import { autopilot } from './sim/autopilot.js';
 import { CAR_WIDTH } from './sim/yielding.js';
 import { bodyPoints, roomAhead } from './sim/ahead.js';
@@ -51,6 +52,7 @@ export class Session {
     const ways = all.flatMap((r) => [r, ...(isThrough(r.key) && returnKey(r.key) !== r.key ? [{ key: returnKey(r.key), path: world.paths[returnKey(r.key)] }] : [])]);
     ways.forEach((a) => ways.forEach((b) => { if (a !== b) sectionsOf(a, b); }));
     player.view.carry(world.tramLights);
+    player.trip = { ...player.trip, hasCat: true };
     this.deploy();
     this.look();
     this.accumulator = 0;
@@ -215,6 +217,7 @@ export class Session {
       change: change && change.from < end && change.from - s < 220 ? { limit: change.limit, distance: change.from - s } : null,
       signal: signal && signal.s - s < 190 ? { aspect: signal.aspect, distance: signal.s - s } : null,
       tram: this.tramRoom < SHOW_TRAM ? { distance: this.tramRoom, isClose: v > 1 && this.tramRoom < (v * v) / 1.6 + 12 } : null,
+      cat: isInWay(trip.cat) ? { distance: trip.cat.s - s } : null,
       progress: trip.stops.map((x) => ({ name: x.name, at: (x.target - trip.stops[0].target) / (trip.stops.at(-1).target - trip.stops[0].target), served: x.served, missed: x.missed })),
       at: Math.max(0, Math.min(1, (s - trip.stops[0].target) / (trip.stops.at(-1).target - trip.stops[0].target))),
       switch: this.player.switch ?? null,

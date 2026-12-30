@@ -7,6 +7,7 @@ import { buildCity } from './world/city.js';
 import { buildTrack } from './world/track.js';
 import { buildProps } from './world/props.js';
 import { People } from './world/people.js';
+import { CatView } from './world/cat.js';
 import { Wildlife } from './world/wildlife.js';
 import { Traffic } from './world/traffic.js';
 import { TramLights } from './world/tramlights.js';
@@ -70,6 +71,7 @@ export class World {
     this.traffic = new Traffic(map, 0.42, models);
     this.people = new People(map, this.paths, models);
     this.wildlife = new Wildlife(this.scene, map, this.paths);
+    this.cat = new CatView(this.scene, models.cat.scene);
     this.scene.add(this.groundGroup, this.forest.group, this.city.group, this.landmarks.group, buildTunnel(map.tunnel, textures), this.track.group, ...this.south.map((x) => x.group), buildBarriers(map.barriers), buildPines(map.pines), buildShrubs(map.shrubs, this.props.snow), buildGraves(map.graves), this.props.group, this.traffic.group, this.people.group, buildWreck(models, this.paths.round));
     this.sky = new Atmosphere(this.scene, renderer);
     this.drops = new Precipitation(this.scene);
@@ -109,6 +111,7 @@ export class World {
     const hits = this.traffic.update(dt, trams, camera.position, isLive ? runners.map((r) => r.body()) : []);
     this.people.update(dt, camera, runners);
     this.wildlife.update(clock, dt, camera.position, runners[0], isLive, this.night);
+    this.cat.update(clock, dt, runners[0]);
     this.props.trees.update(camera.position);
     this.forest.update(camera.position);
     return hits;

@@ -5,7 +5,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import substring, unary_union
 
 NORTH_END, SOUTH_ROAD = 75250068, 359444107    # Heidelberger Landstraße'nin kavşağa kuzeyden ve güneyden gelen parçaları
-EAST_STREET = 1136752575                       # raya koşut giden sokak
+KATHARINA_WEST, PARK_PATH = 1136752572, 1136752569  # Katharinenstraße'nin batı ucu ve parktan ona çıkan yol
 GONE = {337256408, 359444111, 359444114, 1136738649, 363630697, 359444116, 359444115, 28267916, 1136738647, 377754726,          # dönel kavşak ve kolları
         1136752568,                                                                                                          # rayın eski araba geçidi
         1136738641, 1136738642, 1136738644, 1136738646, 1136752565, 1136752566, 1136752586,                                   # yeşil adalar
@@ -16,7 +16,11 @@ OLD = box(136, 5230, 201.5, 5326)              # kavşağın eski ışıkları, 
 KEPT_NODES = ("tree", "street_lamp")
 AXIS = [(174.9, 5262), (173.2, 5302)]          # Heidelberger Landstraße'nin yeni ekseni; uçları eski yollara bağlanır
 REUTER = [(172.9, 5305.5), (166, 5305.8), (158, 5305.9), (146, 5306.3), (136, 5307.1), (127, 5308.5), (118, 5310.9), (109.5, 5314.6), (101.7, 5318.4)]
-LINK = [(187.8, 5229.2), (177.7, 5228.2)]      # Katharinenstraße'nin raydan geçen yeni yolu
+EXIT = [(195, 5229.9), (187.8, 5229.2), (177.7, 5228.2)]  # Katharinenstraße'nin raydan geçip ana caddeye çıktığı yer
+S_BEND = [(222.5, 5249.1), (206.5, 5248.6), (208.5, 5231.2), EXIT[0]]  # sokağın S dönüşü: Bézier'nin uçları ve tutamakları
+PATH_START = (204.8, 5237.6)                   # parktaki yolun S dönüşüne bağlandığı yer
+OLD_CORNER = [(200.2, 5238.5), (201.6, 5243), (206.5, 5247.6), (214, 5250.5), (199.4, 5250.5)]  # sokağın eski ucu: yeşil köşe
+MOVED = {10596620838: (201.2, 5246.2), 10596620839: (205.5, 5247.4)}  # S dönüşünün yerindeki iki ağaç
 CENTRES = {"down": 5257.0, "up": 5258.0}       # peron ortalarının z'si
 LONG, FRONT = 46, 3.5                          # peronun boyu ve trenin burnunun peron ucuna uzaklığı, metre
 PLATFORMS = {76499896: "down", 76499891: "up"}
@@ -48,10 +52,19 @@ def halts(flat, down, up):
     return (a.x, a.y), (b.x, b.y)
 
 
+def bend(k=16):
+    """S dönüşünün noktaları, doğudan batıya"""
+    a, b, c, d = S_BEND; at = lambda t, i: (1 - t) ** 3 * a[i] + 3 * (1 - t) ** 2 * t * b[i] + 3 * (1 - t) * t * t * c[i] + t ** 3 * d[i]
+    return [(at(j / k, 0), at(j / k, 1)) for j in range(k + 1)]
+
+
 def adapted(e, flat, geo, platform, tracks):
     """Meydanda değişen öğe; None ise kalkar, değişmeyen olduğu gibi döner"""
     i = e["id"]
     if i in GONE: return None
+    if i in MOVED: return e | geo([MOVED[i]])[0]
+    if i == KATHARINA_WEST: return e | dict(geometry=geo([flat[i][0], *bend(), *EXIT[1:]]))
+    if i == PARK_PATH: return e | dict(geometry=geo([PATH_START, *(p for p in flat[i] if p[0] > 207 or p[1] < 5230)]))
     if i in PLATFORMS: track = tracks[PLATFORMS[i]]; c = _at_z(LineString(track), CENTRES[PLATFORMS[i]]); return e | dict(geometry=geo(platform(track, (c.x, c.y), LONG)))
     if i in SHELTERS: dx, dz = SHELTERS[i]; return e | dict(geometry=geo([(x + dx, z + dz) for x, z in flat[i]]))
     if i == EAST_FENCE: track = tracks["up"]; c = _at_z(LineString(track), CENTRES["up"]); edge = platform(track, (c.x, c.y), LONG)[:-1]; return e | dict(geometry=geo(edge[len(edge) // 2:]))
@@ -71,9 +84,9 @@ def additions(flat, geo, down, up):
     way = lambda i, pts, **tags: dict(type="way", id=i, geometry=geo(pts), nodes=[], tags=tags)
     node = lambda i, p, **tags: dict(type="node", id=i, **geo([p])[0], tags=tags)
     north = min((flat[NORTH_END][0], flat[NORTH_END][-1]), key=lambda p: math.dist(p, AXIS[0])); south = min((flat[SOUTH_ROAD][0], flat[SOUTH_ROAD][-1]), key=lambda p: math.dist(p, AXIS[-1]))
-    corner = max(flat[EAST_STREET], key=lambda p: -p[1]); link = LineString([corner, *LINK])
+    link = LineString(EXIT)
     roads = [way(9911501, [north, *AXIS, south], highway="tertiary", lanes="2", name="Heidelberger Landstraße"), way(9911502, REUTER, highway="tertiary", lanes="2", name="Reuterallee"),
-             way(9911503, list(link.coords), highway="unclassified", name="Katharinenstraße"), way(9911504, CORNER, highway="unclassified")]
+             way(9911504, CORNER, highway="unclassified"), way(9911505, [*OLD_CORNER, OLD_CORNER[0]], landuse="grass")]
     squares = [way(9911510 + k, [*p, p[0]], highway="pedestrian", area="yes") for k, p in enumerate(PAVED)]
     gates = [link.intersection(LineString(flat[i])).centroid for i in (down, up)]
     return roads + squares + [node(9911520 + k, (q.x, q.y), railway="tram_level_crossing") for k, q in enumerate(gates)] \

@@ -70,3 +70,20 @@ test('Hedef tabelasında yalnız Pfungstadt yazar', () => {
   assert.equal(signOf(7000, turnsOf(path(key), route), key, 11), 'Pfungstadt');
   assert.equal(signOf(3000, turnsOf(path('11back'), map.routes['11back']), '11back', 11), 'Hauptbahnhof');
 });
+
+const inRing = (ring, x, z) => ring.reduce((inside, [ax, az], i) => { const [bx, bz] = ring[(i + 1) % ring.length]; return (az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !inside : inside; }, false);
+const isRoad = (x, z) => map.ground.road.some((p) => { const rings = Array.isArray(p[0][0]) ? p : [p]; return inRing(rings[0], x, z) && !rings.slice(1).some((hole) => inRing(hole, x, z)); });
+
+test('Katharinenstraße, yukarı kayan durağın önünden S dönüşüyle ana caddeye çıkar', () => {
+  const [a, b, c, d] = [[222.5, 5249.1], [206.5, 5248.6], [208.5, 5231.2], [195, 5229.9]]; // tools/line11_square.py, S_BEND
+  const at = (t, i) => (1 - t) ** 3 * a[i] + 3 * (1 - t) ** 2 * t * b[i] + 3 * (1 - t) * t * t * c[i] + t ** 3 * d[i];
+  for (let t = 0; t <= 1; t += 0.05) assert.ok(isRoad(at(t, 0), at(t, 1)), `${at(t, 0)} ${at(t, 1)}`);
+  assert.ok(!isRoad(203, 5248.5), 'eski uç kalkmamış');
+  assert.ok(isRoad(181, 5228.4), 'ana caddeye bağlanmıyor');
+});
+
+test('S dönüşünün üstünde ağaç yoktur', () => {
+  const near = map.trees.filter(([x, z]) => x > 175 && x < 230 && z > 5222 && z < 5256);
+  assert.ok(near.length > 5);
+  near.forEach(([x, z]) => assert.ok(!isRoad(x, z), `${x} ${z}`));
+});
