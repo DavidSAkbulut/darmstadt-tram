@@ -2,7 +2,7 @@
 
 Drive a Darmstadt tram in the browser: lines 1 and 7 all the way to Eberstadt, lines 9 and 10 to Griesheim, lines 3 and 7 to Lichtenbergschule, line 2 to the Schloss. No install, no build step.
 
-**[Website](https://davidsakbulut.github.io/darmstadt-tram/)** · **[Play](https://davidsakbulut.github.io/darmstadt-tram/play.html)** · Trailer: [Deutsch](https://www.youtube.com/shorts/-jPi071NyvM), [English](https://www.youtube.com/shorts/ekHUkeEnc8A), [Türkçe](https://www.youtube.com/shorts/WCuOeRHHn1U)
+**[Website](https://darmstadt.pages.dev/)** · **[Play](https://darmstadt.pages.dev/play)** · Trailer: [Deutsch](https://www.youtube.com/shorts/-jPi071NyvM), [English](https://www.youtube.com/shorts/ekHUkeEnc8A), [Türkçe](https://www.youtube.com/shorts/WCuOeRHHn1U)
 
 The game speaks German, English and Turkish.
 

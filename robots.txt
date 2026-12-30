@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /tools/
+Disallow: /tests/
+
+Sitemap: https://darmstadt.pages.dev/sitemap.xml
