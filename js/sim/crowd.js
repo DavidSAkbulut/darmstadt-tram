@@ -1,15 +1,15 @@
 // Duraktaki insanlar: bekler, kapıya yanaşır, biner; inenler kapıdan çıkıp uzaklaşır.
 // Konumlar hat üzerindedir: along = hat boyunca metre, off = raydan sağa uzaklık. Durum değişmezdir.
+import { lookOf } from './outfit.js';
+
 const WALK = 1.35;
 const EDGE = 1.75; // peronda kapıya en yakın sıra
 const INSIDE = 0.55;
-const LOOKS = 8;
 const HURRY = 1.9; // kapı kapanırken binenin hız çarpanı
 const FORGET = 150; // metre; tramvay bu kadar uzaklaşınca kalanlar sahneden çıkar
 
 export const emptyCrowd = () => ({ stop: -1, waiting: 0, leaving: 0, next: 0, people: [] });
 
-const lookOf = (id) => (id * 3) % LOOKS; // art arda gelenler birbirine benzemesin
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // Binemeyen, tramvay gidince de peronda kalır.

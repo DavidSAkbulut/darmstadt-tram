@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { emptyCrowd, stepCrowd } from '../sim/crowd.js';
+import { lookOf, outfitOf } from '../sim/outfit.js';
 import { strollAt } from '../sim/stroll.js';
+import { FABRIC, Wardrobe, wearing } from './clothes.js';
 import { deckTest } from './deck.js';
 import { hash } from './geo.js';
 import { instanced } from './models.js';
@@ -19,20 +21,6 @@ const DRIVER_SEAT = [0.75, 0.21]; // koltuk, göz noktasının bu kadar altında
 const SAME = 14; // metre; perona bu kadar yakın peron aynıdır
 const DRIVERS = 12; // oyuncu ve on hattın tramvayı
 const LIMIT = Object.freeze({ walk: 60, sit: 44, stand: 30 });
-const TINTS = [0xffffff, 0x94b4df, 0xe5b69a, 0x90b39c, 0xd98e93, 0x9097ac, 0xe1ce92];
-
-// Renk çeşitlemesini giysilere uygula, yüz ve saç rengini koru.
-function clothing(material) {
-  material.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `
-      #include <color_vertex>
-      #ifdef USE_INSTANCING_COLOR
-        vColor.rgb = mix(vColor.rgb,vec3(1.0),smoothstep(1.25,1.46,position.y));
-        vColor.rgb *= 0.6+0.4*smoothstep(0.0,0.42,position.y);
-      #endif`);
-  };
-  return material;
-}
 
 function footShadows(group) {
   const c = document.createElement('canvas');
@@ -52,7 +40,7 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 // Aynı kişinin bütün kopyalarını tek çizimde tutan havuz
 class Pool {
-  constructor(source, material, limit, group, shadow, cycle = 1) {
+  constructor(source, material, limit, group, shadow, { cycle = 1, fabric } = {}) {
     this.mesh = instanced(source.geometry, material, limit, group, shadow);
     this.mesh.receiveShadow = shadow;
     this.limit = limit;
@@ -60,14 +48,14 @@ class Pool {
     this.used = 0;
     this.hasMorph = Boolean(source.geometry.morphAttributes.position);
     if (this.hasMorph) { this.pose = { morphTargetInfluences: new Array(FRAMES).fill(0) }; this.mesh.setMorphAt(0, this.pose); }
-    this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    this.wardrobe = new Wardrobe(source.geometry, limit, fabric);
   }
 
   // stride: 0 ayakta duruş, 1 tam yürüyüş
-  put(matrix, gait, tint, stride = 1) {
+  put(matrix, gait, outfit, stride = 1) {
     if (this.used >= this.limit) return;
     this.mesh.setMatrixAt(this.used, matrix);
-    this.mesh.setColorAt(this.used, tint);
+    this.wardrobe.dress(this.used, outfit);
     if (this.hasMorph) {
       const w = this.pose.morphTargetInfluences.fill(0);
       if (gait !== null) { const f = ((gait / this.cycle) % 1) * FRAMES; const k = Math.floor(f); w[k % FRAMES] = (1 - (f - k)) * stride; w[(k + 1) % FRAMES] = (f - k) * stride; }
@@ -81,7 +69,7 @@ class Pool {
     this.mesh.visible = this.used > 0;
     this.used = 0;
     this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceColor.needsUpdate = true;
+    this.wardrobe.flush();
     if (this.hasMorph) this.mesh.morphTexture.needsUpdate = true;
   }
 }
@@ -114,19 +102,18 @@ export class People {
     this.walkers = map.walkers.map((w, i) => ({ w, speed: 1.15 + hash(i) * 0.4, phase: hash(i * 7) * 200 }));
     const people = models.people.meshes;
     const skin = models.people.maps.people;
-    const cloth = clothing(new THREE.MeshStandardMaterial({ map: skin, roughness: 0.86, alphaTest: HAIR, side: THREE.DoubleSide }));
-    this.inside = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.8, alphaTest: HAIR, side: THREE.DoubleSide, emissiveMap: skin, emissive: 0xfff1d8, emissiveIntensity: 0 });
-    const scan = clothing(new THREE.MeshStandardMaterial({ map: models.waiting.maps.waiting, roughness: 0.85 }));
+    const cloth = wearing(new THREE.MeshStandardMaterial({ map: skin, roughness: 0.86, alphaTest: HAIR, side: THREE.DoubleSide }), 'people', 'up');
+    this.inside = wearing(new THREE.MeshStandardMaterial({ map: skin, roughness: 0.8, alphaTest: HAIR, side: THREE.DoubleSide, emissiveMap: skin, emissive: 0xfff1d8, emissiveIntensity: 0 }), 'people', 'sit');
+    const scan = wearing(new THREE.MeshStandardMaterial({ map: models.waiting.maps.waiting, roughness: 0.85 }), 'scan', 'up');
     this.shadows = footShadows(this.group);
     const range = (n) => Array.from({ length: n }, (_, i) => i);
     range(STANDING).forEach((i) => models.waiting.meshes[`waiting${i}`].geometry.rotateY(Math.PI));
     this.pools = {
-      walk: range(LOOKS).map((i) => new Pool(people[`person${i}`], cloth, LIMIT.walk, this.group, true, CYCLES[i % 2])),
-      sit: SITTERS.map((i) => new Pool(people[`sit${i}`], this.inside, LIMIT.sit, this.group, false)),
-      stand: range(STANDING).map((i) => new Pool(models.waiting.meshes[`waiting${i}`], scan, LIMIT.stand, this.group, true)),
+      walk: range(LOOKS).map((i) => new Pool(people[`person${i}`], cloth, LIMIT.walk, this.group, true, { cycle: CYCLES[i % 2], fabric: FABRIC.walk[i] })),
+      sit: SITTERS.map((i, k) => new Pool(people[`sit${i}`], this.inside, LIMIT.sit, this.group, false, { fabric: FABRIC.sit[k] })),
+      stand: range(STANDING).map((i) => new Pool(models.waiting.meshes[`waiting${i}`], scan, LIMIT.stand, this.group, true, { fabric: FABRIC.stand[i] })),
     };
     this.driver = new Pool(people.driver, this.inside, DRIVERS, this.group, false);
-    this.tints = TINTS.map((c) => new THREE.Color(c));
     this.bystanders = platformsOnce(map, paths).flatMap(({ stop, path }, k) => this.waitersFor(stop, k, path));
     this.places = new Map();
     this.crowd = emptyCrowd();
@@ -157,7 +144,7 @@ export class People {
     if (kind !== 'sit' && y <= PLATFORM_Y && far < 44 && this.shadows.count < this.shadows.instanceMatrix.count) {
       this.shadows.setMatrixAt(this.shadows.count++, m);
     }
-    this.pools[kind][look].put(m, gait, this.tints[kind === 'sit' ? 0 : seed % this.tints.length], stride);
+    this.pools[kind][look].put(m, gait, outfitOf(seed), stride);
   }
 
   // runners: çizilen tramvaylar, ilki oyuncununki
@@ -183,7 +170,7 @@ export class People {
     this.walkers.forEach(({ w, speed, phase }, i) => {
       const way = time * speed + phase;
       const at = strollAt(w, way);
-      this.put('walk', i % LOOKS, at.x, 0, at.z, Math.atan2(-at.dx, -at.dz), 0.95 + hash(i * 3) * 0.1, way, i);
+      this.put('walk', lookOf(i), at.x, 0, at.z, Math.atan2(-at.dx, -at.dz), 0.95 + hash(i * 3) * 0.1, way, i);
     });
   }
 
@@ -229,7 +216,7 @@ export class People {
     runners.filter((r) => r.view.isSeen && !r.view.inCab).forEach(({ view }) => {
       const at = view.eye.localToWorld(this.temp.p.set(0, -down, back));
       const { m, q, k } = this.temp;
-      this.driver.put(m.compose(at, q.setFromAxisAngle(UP, view.modules[0].node.rotation.y), k.setScalar(1)), null, this.tints[0]);
+      this.driver.put(m.compose(at, q.setFromAxisAngle(UP, view.modules[0].node.rotation.y), k.setScalar(1)), null, null);
     });
   }
 
@@ -238,13 +225,14 @@ export class People {
     if (!this.places.has(id)) this.places.set(id, placesIn(layout));
     const { seats, standing } = this.places.get(id);
     const count = riders ?? trip.passengers;
+    const crew = [...String(id)].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7); // her araçta başka yolcular
     const upright = Math.min(standing.length, Math.round(count * 0.12) + Math.max(0, count - seats.length));
     const place = ([module, x, y], height, kind, look, turn, i) => {
       const { node, mid } = view.modules[module];
       const [c, s, z] = [Math.cos(node.rotation.y), Math.sin(node.rotation.y), y - mid];
       this.put(kind, look, node.position.x + c * x + s * z, layout.floor + height, node.position.z - s * x + c * z, node.rotation.y + turn, 0.95, null, i);
     };
-    seats.slice(0, Math.max(0, count - upright)).forEach((seat, i) => place(seat, SEAT_TOP, 'sit', (i * 5 + 3) % SITTERS.length, (hash(i * 9) - 0.5) * 0.25, i));
-    standing.slice(0, upright).forEach((spot, i) => place(spot, 0, 'stand', (i * 5 + 1) % STANDING, hash(i * 4) * 6.28, 0));
+    seats.slice(0, Math.max(0, count - upright)).forEach((seat, i) => place(seat, SEAT_TOP, 'sit', SITTERS.indexOf(lookOf(crew + i, SITTERS)), (hash(i * 9) - 0.5) * 0.25, crew + i));
+    standing.slice(0, upright).forEach((spot, i) => place(spot, 0, 'stand', (crew + i * 5) % STANDING, hash(i * 4) * 6.28, crew + 60 + i));
   }
 }
