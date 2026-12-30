@@ -86,6 +86,7 @@ The same eight steps in Blender and in the game: model, base colour, texture, sh
 | `tools/cut_sounds.sh`, `tools/cut_sounds.py`, `tools/cut_music.sh`, `tools/cut_voice.py` | Cut the sounds, music and announcements |
 | `tools/blender/scene_steps.py` | Renders the eight-step scene |
 | `tools/blender/side_views.py` | Side elevations at one scale |
+| `tools/net_map.mjs` | Network map of all playable lines on the website |
 
 ## What is real and what is assumed
 

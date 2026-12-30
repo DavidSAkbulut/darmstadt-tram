@@ -68,6 +68,11 @@ body { line-height: 1.5; }
 .stop { fill: var(--color-band); stroke: var(--color-ink); stroke-width: 7; }
 .map text { fill: var(--color-ink); font: 500 34px var(--font-body); paint-order: stroke; stroke: var(--color-band); stroke-width: 10px; }
 .map-long { margin-top: var(--space-lg); } .map-long text { font-size: 28px; } .map-west { margin-top: var(--space-lg); } .map-west text { font-size: 32px; }
+.map-net { margin-top: var(--space-lg); } .map-net text { font-size: 28px; } .map-net .line { stroke-width: 9; stroke-linecap: round; } .map-net .line-11 { stroke: var(--color-line-11); stroke-dasharray: 26 7; stroke-linecap: butt; }
+.bar-out, .bar-in { fill: none; stroke: var(--color-ink); stroke-width: 24; stroke-linecap: round; } .bar-in { stroke: var(--color-band); stroke-width: 12; }
+.badge { fill: var(--color-accent); } .badge-1 { fill: var(--color-line-1); } .badge-3 { fill: var(--color-line-3); } .badge-7 { fill: var(--color-line-7); } .badge-9 { fill: var(--color-line-9); } .badge-10 { fill: var(--color-line-10); } .badge-11 { fill: var(--color-line-11); }
+.map-net .key text { font-size: 40px; } .map-net .key .number { fill: var(--color-accent-ink); stroke: none; font-size: 46px; font-weight: 700; } .map-net .key .note { fill: var(--color-ink-2); font-size: 34px; }
+.route-name.route-first { margin-top: 0; }
 .route-name { margin: var(--space-2xl) 0 var(--space-sm); font-weight: 500; font-size: var(--text-xl); }
 .stops.stops-3 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stops li { --stroke: var(--color-accent); } .stops-3 li { --stroke: var(--color-line-3); }
@@ -109,7 +114,7 @@ kbd { display: inline-block; min-width: 2.6em; padding: var(--space-2xs) var(--s
   .view { order: -1; } .view img { height: 38svh; }
   .fleet li { grid-template-columns: minmax(0, 1fr); } .fleet dl { grid-column: 1; justify-content: flex-start; gap: var(--space-2xs) var(--space-lg); }
 .stops, .stops.stops-3 { grid-template-columns: minmax(0, 1fr); gap: 0; } .stops li { grid-template-columns: minmax(0, 1fr) auto; padding-block: var(--space-sm); }
-  .map text { font-size: 62px; } .map-long text { font-size: 48px; } .map-west text { font-size: 54px; } .line-7, .line-9 { stroke-width: 28; } .map .minor { display: none; } .line { stroke-width: 14; }
+  .map text { font-size: 62px; } .map-long text { font-size: 48px; } .map-west text { font-size: 54px; } .map-net text { font-size: 50px; } .map-net .key text { font-size: 56px; } .map-net .key .note { font-size: 48px; } .line-7, .line-9 { stroke-width: 28; } .map .minor { display: none; } .line { stroke-width: 14; }
 }
 @media (max-width: 40rem) { .langs { margin-left: calc(-1 * var(--space-xs)); } .mark { width: 100%; } .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .seg label { padding: 0 var(--space-sm); } .btn--primary { width: 100%; } }
 
