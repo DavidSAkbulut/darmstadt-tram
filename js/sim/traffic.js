@@ -10,6 +10,7 @@ const PHASE = GREEN + AMBER + CLEAR;
 const RELEASE = 1.4; // tramvay geçtikten sonra kırmızı-sarı
 export const HALF = Object.freeze({ car: 2.4, bus: 6.1, long: 9.1 }); // aracın yarı boyu, metre
 const LONG_EVERY = 3; // otobüs hatlarının üçte birinde körüklü otobüs gider
+const BETTY = Object.freeze({ every: 6, at: 3 }); // bu sıradaki şeritlerin otobüsü "B Betty"dir
 const BUS_LANE = 300; // otobüs yalnız bu kadar uzun şeritlerde gider, metre
 const MOTORWAY = 24; // m/s
 const BRAKE = 2.6;
@@ -162,7 +163,7 @@ export function placeCars(lanes, density, random) {
     const n = Math.max(1, Math.round((lane.path.length / 75) * density));
     const hasBus = lane.path.length > BUS_LANE && !lane.isFast;
     const isLong = li % LONG_EVERY === 2; // körüklü otobüs
-    return Array.from({ length: n }, (_, i) => locate({ li, isBus: hasBus && i === 0, isLong: hasBus && i === 0 && isLong, half: hasBus && i === 0 ? (isLong ? HALF.long : HALF.bus) : HALF.car, s: ((i + random(li * 9 + i) * 0.6) / n) * lane.path.length, v: 8, top: (lane.isFast ? MOTORWAY : 10.5) + random(li + i * 5) * 3, isGone: false }, lane));
+    return Array.from({ length: n }, (_, i) => locate({ li, isBus: hasBus && i === 0, isLong: hasBus && i === 0 && isLong, isBetty: hasBus && i === 0 && li % BETTY.every === BETTY.at, half: hasBus && i === 0 ? (isLong ? HALF.long : HALF.bus) : HALF.car, s: ((i + random(li * 9 + i) * 0.6) / n) * lane.path.length, v: 8, top: (lane.isFast ? MOTORWAY : 10.5) + random(li + i * 5) * 3, isGone: false }, lane));
   });
   // Ortak başlayan şeritlerde üst üste düşen araç elenir
   return all.filter((c) => c.s >= roomAtStart(lanes[c.li])).reduce((kept, car) => (kept.some((o) => isOverlapping(o, car, 2)) ? kept : [...kept, car]), []);

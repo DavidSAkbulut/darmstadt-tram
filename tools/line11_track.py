@@ -1,22 +1,26 @@
 """Linie 11'in kurgusal kolu: Katharinenstraße'den Pfungstadt Bahnhof'a çift ray, duraklar ve dönüş halkası. Ölçüler oyun metresidir: x doğu, z güney.
-Reuterallee ile Walther-Rathenau-Straße'de ray cadde ortasında, Pfungstädter ve Eberstädter Straße'de caddenin güney kenarındadır.
+Reuterallee'den Pfungstädter Straße'nin sonuna kadar iki ray iki kaldırımın yanındadır, arabalar ortadan gider; Eberstädter Straße'de ikisi de caddenin güney kenarındadır.
 Pfungstadt'ta kaldırılan demiryolunun yatağından istasyona girer ve otobüs garının çevresinden döner."""
 import math
 from shapely.geometry import LineString, Point
 from shapely.ops import substring
 
-GAP = 3.0                                      # iki ray ekseninin arası, metre
 SOFT = 9                                       # yumuşatma penceresinin yarısı, metre
-JUNCTION = [(166, 5321), (100.5, 5321, 40), (55.7, 5395.9)]  # Heidelberger Landstraße ile Reuterallee arasındaki kısa bağ
+JUNCTION = [(166, 5305.8), (158, 5305.9), (146, 5306.3), (136, 5307.1), (127, 5308.5), (118, 5310.9), (109.5, 5314.6), (101.7, 5319.3), (94, 5326.4), (88.6, 5333), (85, 5339.5), (75, 5358), (55.7, 5395.9)]  # kaldırılan dönel kavşaktan Reuterallee'nin ortasına
 REUTER = [377754726, 1077577409, 337256407, 138130739, 42591724, 42591626]
 RATHENAU = [9267622]
 PFUNGST = [78058108, 4540860, 986561928, 401478326, 4540862, 1308430654, 853981334, 853981333, 55678534, 1417960566, 34898562, 1135973875, 385667215, 1315185799, 1315185801, 1126392258,
            385667217, 385667218, 385959275, 1315185803, 1315185804, 30167911, 1137716986, 385676641, 138130470]
 EBERST = [34898561, 1126390247, 1137716983, 1126390246, 1126390245, 1126390249, 1126390243, 1126390244, 30636828, 1126390235, 1126390238, 1126390234, 24334966]
 CITY = [377942231, 377942233, 1126390231, 150959714, 1124894269, 1124894268, 1124894267, 140649292, 140649293]
-# Yol ekseninden rayların ortasına uzaklık: (yol boyu x, uzaklık). Geniş kavşakta ray da uzaklaşır, evlerin önünde yaklaşır.
-ASIDE = [(-505, 9.4), (-700, 9.4), (-800, 11), (-860, 13), (-940, 13), (-990, 11), (-1060, 8), (-1166, 8), (-1196, 10.7), (-1246, 10.7), (-1280, 9), (-1500, 9.2)]
+# Yol ekseninden rayların ortasına uzaklık: (yol boyu x, uzaklık). Şehirde ray çifti caddeyi ortalar, sonra güney kenarına geçer.
+ASIDE = [(-505, 0), (-1440, 0), (-1496, 9.2), (-1500, 9.2)]
+# İki rayın ortaya uzaklığı: şehirde her ray kendi kaldırımının yanındadır, arabalar aradadır. Demiryolu köprüsünün altı dardır: iki ray iki şerittedir.
+SPREAD = [(-1060, 4.5), (-1095, 1.5), (-1158, 1.5), (-1192, 4.5), (-1440, 4.5), (-1496, 1.5)]
 FIELD = [(-1561, 8.6), (-1672, 8.6), (-1694, 10.7), (-1742, 10.7), (-1764, 8.6), (-2050, 8.6), (-2072, 9.4), (-2126, 9.4)]  # Eberstädter Straße'nin tarla kenarı; duraklarda peron cadde ile ray arasına sığar
+# Walther-Rathenau-Straße'nin güney ucunda iki ray da araba şeritlerinin dışından döner: gidiş batıdaki, dönüş doğudaki kaldırımın yanından
+INNER, INNER_ROAD = [(-480, 6130), (-480, 6150)], [(-531.2, 6206.8), (-489.1, 6197.1)]
+OUTER, CORNER_R = [(-469.6, 6140), (-465, 6168)], 26
 BEND = (-1538, 6453)                          # arıtma tesisinin kulübesinden uzak durur
 RAILWAY = 25891022                             # Pfungstadtbahn'ın hattı: tramvay bunun yatağını kullanır
 FIELD_END, CROSS_R = 7140, 60                  # tarla kenarının bittiği z ve eski demiryolu yatağına giriş virajının yarıçapı
@@ -44,6 +48,12 @@ def _lerp(table, x):
 
 
 def ease(t): t = max(0, min(1, t)); return t * t * (3 - 2 * t)
+
+
+def spread(x):
+    """Rayın çiftin ortasına uzaklığı; geçişler yumuşaktır"""
+    if x >= SPREAD[0][0]: return SPREAD[0][1]
+    return next((p + (q - p) * ease((a - x) / (a - b)) for (a, p), (b, q) in zip(SPREAD, SPREAD[1:]) if b <= x), SPREAD[-1][1])
 
 
 def even(pts, step=1.0):
@@ -88,7 +98,7 @@ def middle(ways):
     """Çift hattın orta çizgisi: kavşaktan Pfungstadt'taki cadde ortasına; ways: {kimlik: noktalar}"""
     r = _chain(REUTER, ways, (117.6, 5308.8)); r = [p for p in r if p[0] < 55]
     w = _chain(RATHENAU, ways, r[-1])
-    a = soften(fillet(JUNCTION) + r + w[1:])
+    a = soften(JUNCTION + r + w[1:])
     south = beside(_chain(PFUNGST, ways, (-500, 6206)), lambda x: -_lerp(ASIDE, x))
     south = [p for p in south if -1470 < p[0] < -506]
     field = [p for p in beside(_chain(EBERST, ways, (-1561, 6450)), lambda x: -_lerp(FIELD, x)) if p[1] > 6515 and p[1] < FIELD_END]
@@ -106,7 +116,14 @@ def _meet(a, b, c, d):
 
 def halves(mid):
     """(gidiş rayı, dönüş rayının gidiş yönünde yazılmış hâli): gidiş caddenin yanındadır"""
-    return [beside(mid, GAP / 2), beside(mid, -GAP / 2)]
+    return [_corner(beside(mid, spread), INNER, INNER_ROAD, -536), _corner(beside(mid, lambda x: -spread(x)), OUTER, None, -512)]
+
+
+def _corner(track, along, to, x_end):
+    """Pfungstädter Straße köşesi: ray önce `along`, sonra `to` doğrusunu izler ve x_end'de eski yerine kavuşur"""
+    k = next(i for i, p in enumerate(track) if p[1] > 6105 and p[0] < -440); j = next(i for i, p in enumerate(track) if p[0] < x_end)
+    to = to or (track[j], track[j + 6]); corner = _meet(*along, *to)
+    return soften(track[:k] + fillet([track[k], *along, (*corner, CORNER_R), to[0] if to[0][0] < corner[0] - 15 else to[1], track[j]]), 4, 2) + track[j + 1:]
 
 
 def _upto(pts, x): return [p for p in pts if p[0] > x]
@@ -123,13 +140,28 @@ def _turn(entry, home):
 def tracks(ways, down, up):
     """{ad: noktalar}: gidiş rayı ile halka sefer yönünde, dönüş rayı gidiş yönünde yazılır. down, up: Linie 1 raylarındaki makas noktaları"""
     out, back = halves(middle(ways)); (dx, dz), (ux, uz) = down, up
-    head = fillet([(dx, dz), (dx - .6, out[0][1], 19.5), out[2]]); tail = fillet([(ux, uz), (ux - .8, back[0][1], 19.5), back[2]])
+    head = fillet([(dx, dz), (dx - .9, out[0][1], 20.4), out[2]]); tail = fillet([(ux, uz), (ux - .9, back[0][1], 20.4), back[2]])
     join = next(p for p in back if p[0] < MEET); out, back = _upto(out, TURN), _upto(back, PART)
     side = [p for p in beside(_chain(CITY, ways, (-2153, 7126)), ROADSIDE) if p[0] < MEADOW][::-1]  # cadde kenarı, dönüş yönünde
     turn, r = _turn(out, side); turn = turn[:-9]; print("halka yarıçapı", round(r, 1))
     home = fillet([turn[-1], (*side[-1], MEADOW_R), (*join, MEADOW_R), back[-14]])
     ring = soften([out[-1], *turn, *home[1:]], 3, 2)
     return dict(out=[*head, *out[3:-1], ring[0]], ring=ring, back=[*tail, *back[3:-13]][::-1])
+
+
+def southward(back, down, radius=19.5):
+    """Pfungstadt'tan gelen raydan güneye, Linie 1'in güneye giden rayına bağlantı: kavşağın içinden döner"""
+    near = sorted((p for p in back if 140 < p[0] < 166 and p[1] < 5312), key=lambda p: p[0]); a, b = near[-2], near[-1]
+    line = LineString(down); at = lambda z: line.intersection(LineString([(150, z), (220, z)])).centroid; c, d = at(5312), at(5334)
+    corner = _meet(a, b, (c.x, c.y), (d.x, d.y)); start = next(p for p in near if math.dist(p, corner) < radius + 4); end = at(corner[1] + radius + 4)
+    return fillet([start, (*corner, radius), (end.x, end.y)])
+
+
+def northward(out, up, radius=22):
+    """Eberstadt'tan kuzeye gelen raydan Pfungstadt'a, gidiş rayına bağlantı"""
+    near = sorted((p for p in out if 130 < p[0] < 166 and p[1] < 5312), key=lambda p: p[0]); line = LineString(up); at = lambda z: line.intersection(LineString([(150, z), (220, z)])).centroid; c, d = at(5303), at(5325)
+    corner = _meet(near[-2], near[-1], (c.x, c.y), (d.x, d.y)); end = max((p for p in near if math.dist(p, corner) > radius + 1), key=lambda p: p[0]); start = at(corner[1] + radius + 4)
+    return fillet([(start.x, start.y), (*corner, radius), end])
 
 
 def tightest(pts, span=4):

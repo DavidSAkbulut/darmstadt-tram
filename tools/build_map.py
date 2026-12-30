@@ -174,6 +174,7 @@ extra["3lap"] = ln.on_schedule(ln.closed(ln.through(net, spot(lap3)), 120, 100),
 across = lambda start, stops, end: (smooth(ln.inside(ln.through(net, [ENTER[start], *spot(stops), LEAVE[end]]), BOUNDS)), stops)
 extra |= {k: across(*way) for k, way in ln.PASSING.items()}
 extra |= {f"{n}{k}": v for n, out, back, around in ((1, ln.LINE1_OUT, ln.LINE1_BACK, ln.DEPOT), (7, ln.LINE7_OUT, ln.LINE7_BACK, ln.DEPOT), (9, ln.LINE9_OUT, ln.LINE9_BACK, ()), (10, ln.LINE10_OUT, ln.LINE10_BACK, ()), *([L11.schedule(ln, P)] if L11 else [])) for k, v in ln.there_and_back(net, out, back, P, smooth, around).items()}
+if L11: extra[L11.KEY] = L11.twin(ln, net, P, smooth)
 STOPS = {"round": OUT + TURN + BACK, "out": OUT + TURN, "back": TURN[1:] + BACK}
 def spread(k, ls):
     """Linie 2'nin durak yerleri"""
@@ -336,6 +337,7 @@ def bed_of(*kinds):
     """Koridorda yüzeyi haritada yazan ray yatağı: çim ya da çakıl"""
     return tb.intersection(south).intersection(unary_union([LineString(line(w)).buffer(2.7) for w in trams if tag(w, "surface") in kinds and w not in yard_ways]))
 stop_beds = unary_union([p.buffer(6, cap_style=2) for p in (poly(e) for e in area if e["type"] == "way" and tag(e, "railway") == "platform") if p is not None and CORRIDORS.contains(p.centroid)])  # durakta ray taş döşelidir
+if L11: stop_beds = unary_union([stop_beds, L11.sq.paved()])
 layers["lawn"] = bed_of("grass").buffer(2.4, join_style=2).buffer(-.1).intersection(tb).intersection(box(wt.EDGE, SOUTH, 3000, eb.GRASS_TRACK)).difference(stop_beds); layers["ballast"] = unary_union([layers["ballast"], bed_of("none", "gravel", "ballast").difference(layers["lawn"]), tb.intersection(wt.BALLAST).difference(unary_union([stop_beds, R]))])
 # Karlstraße ile Bessunger Straße'de ray caddenin asfaltındadır (OSM: embedded_rails)
 embedded = unary_union([sh.ASPHALT, unary_union([R, *[LineString(line(w)).buffer(5) for w in ways.values() if tag(w, "embedded_rails") == "tram"]]).intersection(sh.BRANCH), R.intersection(wt.BALLAST)]).difference(layers["lawn"])
@@ -379,6 +381,7 @@ PASSAGE, GLASS_BRIDGES = 286738138, (286738135, 286738139)  # mahkemeler arasın
 SKIP = SKIP | sn.SKIP | {wt.WAGENHALLE, PASSAGE, *GLASS_BRIDGES, dp.HALL}
 RED_PAVING = [590, -480, 62]  # x, z, yarıçap: peronlar kırmızı döşemelidir
 LOOKS = PLAZA | BRANDT | eb.CHURCH | sn.LOOKS | {ARCADE: dict(c="#eceae4", s=0, h=14.2, m=3.6), HOMES: dict(c="#d9d3c6", s=0), 33138153: dict(c="#454c54", s=6), 33138166: dict(c="#41474e", s=1), 287199482: dict(c="#c9bfa9", s=1), 1123934465: dict(c="#a3836c", s=0)}
+if L11: LOOKS |= L11.gar.LOOKS
 biggest = lambda g: max(polys(g), key=lambda q: q.area)
 HEIGHTS = {FUEL["wash"]: 4.3}  # haritada yüksekliği yazmayan alçak yapı
 buildings, houses = [], []
@@ -557,8 +560,10 @@ for w in rw:
     if not one: arcs.append(dict(id=-w["id"], g=g[::-1], n=per, one=False, deep=False))
 under_line = unary_union([LineString(line(w)) for w in ways.values() if is_city_tunnel(w)])
 route_bed = corr.buffer(1.55)  # başka hatların rayları trafiği etkilemez
-lanes = sh.join(st_.build_lanes(arcs, zone, route_bed, under_line, smooth, bool(L11)), paths["1round"], smooth)
+lanes = sh.join(st_.build_lanes(arcs, zone, route_bed.difference(L11.OPEN_TO_CARS) if L11 else route_bed, under_line, smooth, bool(L11)), paths["1round"], smooth)
+if L11: lanes = L11.cars(lanes, smooth)
 nodes_ = st_.traffic_net(lanes, route_bed, unary_union([B_solid, tb]), corr)
+if L11: lanes = L11.posts(L11.one_junction(L11.sq.set_phases(lanes), nodes_))
 for l in lanes:
     q, d = l["p"][-1], LineString(l["p"]).length
     print("şerit", round(d), [round(v) for v in l["p"][0]], [round(v) for v in q], "uç hatta", round(track_line.distance(Point(q))), "kot", round(l["y"][-1], 1), len(l["x"]), "ışık")

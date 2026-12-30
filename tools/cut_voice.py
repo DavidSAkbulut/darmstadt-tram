@@ -1,4 +1,4 @@
-"""Tek kayıttaki anonsları sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3> [2|3|17|37|9|10|bar]
+"""Tek kayıttaki anonsları sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3> [2|3|17|37|9|10|bar|11]
 Kayıt: elevenlabs.io, ses "Emily E.- Announcements & IVR", Multilingual v2."""
 import re, subprocess, sys
 from pathlib import Path
@@ -12,9 +12,11 @@ LINES = {
     "10": ["welcome10_griesheim", "welcome10_hauptbahnhof", "next_tz", "next_maria", "next_waldfriedhof", "next_otto", "next_flughafen", "next_stephan", "next_kant", "next_wagenhalle", None],
     "9": ["welcome9_griesheim", "welcome9_schloss"],
     "bar": ["next_markt", "next_bar", "last_bar"],
+    "11": ["welcome11_pfungstadt", "welcome11_hauptbahnhof", "next_thueringer", "next_walther", "next_eberstadt", "next_ostend", "next_bahnuebergang", "last_pfungstadt"],
 }
-NAMES = LINES[sys.argv[2] if len(sys.argv) > 2 else "2"]
-OUT = Path(__file__).resolve().parents[1] / "sounds/voice"
+LINE = sys.argv[2] if len(sys.argv) > 2 else "2"
+NAMES = LINES[LINE]
+OUT = Path(__file__).resolve().parents[1] / ("experimental/11/voice" if LINE == "11" else "sounds/voice")  # normal oyun Linie 11 kayıtlarını yüklemez
 source = sys.argv[1]
 
 

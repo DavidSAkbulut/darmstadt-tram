@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { flockPlan } from '../sim/flocks.js';
 import { deckTest } from './deck.js';
 import { hash } from './geo.js';
 import { PLATFORM_Y } from './track.js';
@@ -85,13 +86,14 @@ export class Pigeons {
     if (runner!==this.runner || s<this.lastS-10) {
       this.runner = runner;
       this.departed = new Set();
+      this.hasFlock = flockPlan();
       this.stop = null;
     }
     this.lastS = s;
     this.time += dt;
     for (const mesh of Object.values(this.meshes)) mesh.count = 0;
     if (!this.stop) {
-      const next = runner.route.stops.find(p=>!this.departed.has(p) && (p.b??p.s)>=s-2 && (p.a??p.s-28)<s+85);
+      const next = runner.route.stops.find(p=>!this.departed.has(p) && this.hasFlock(p.name) && (p.b??p.s)>=s-2 && (p.a??p.s-28)<s+85);
       if (!next) return;
       this.stop = next;
       this.place(runner.path,next,s);

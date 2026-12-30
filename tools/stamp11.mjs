@@ -1,7 +1,7 @@
 // Deneysel Linie 11 sayfasını normal sayfadan üretir: node tools/stamp11.mjs   Yalnız denetim: --check
 // Normal sayfa Linie 11'in hiçbir dosyasını yüklemez; burada bazı modüllerin yerine experimental/11'dekiler geçer.
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build as buildNormal, isCurrent } from './stamp.mjs';
 
@@ -10,14 +10,22 @@ const at = (path) => new URL(`../${path}`, import.meta.url);
 const digest = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8);
 const read = (path) => readFileSync(at(path), 'utf8').replaceAll('\r', '');
 // Yerine geçilen modül → Linie 11'deki dosyası; asıl modül "base/…" adıyla yüklenir
-export const REPLACED = Object.freeze({ 'js/sim/lines.js': 'lines.js', 'js/sim/route.js': 'route.js', 'js/i18n.js': 'i18n.js', 'js/world/network.js': 'network.js', 'js/world.js': 'world.js', 'js/assets.js': 'assets.js' });
-const EXTRA = ['railbridge.js', 'parkedbus.js'];
+export const REPLACED = Object.freeze({ 'js/sim/lines.js': 'lines.js', 'js/sim/route.js': 'route.js', 'js/i18n.js': 'i18n.js', 'js/world/network.js': 'network.js', 'js/world/katharinen.js': 'katharinen.js', 'js/world.js': 'world.js', 'js/assets.js': 'assets.js', 'js/audio.js': 'audio.js' });
+const EXTRA = ['railbridge.js', 'parkedbus.js', 'pfungstadt.js', 'tankstelle.js', 'grossmarkt.js', 'unterfuehrung.js', 'footprints.js'];
+
+const fileDigest = (path) => createHash('sha256').update(readFileSync(at(path))).digest('hex').slice(0, 8);
+const voices = () => readdirSync(at(`${HOME}/voice`)).sort().map((f) => `  '${HOME}/voice/${f}': '${fileDigest(`${HOME}/voice/${f}`)}',\n`).join('');
 
 const assetModule = () => `// tools/stamp11.mjs üretir; elle değiştirilmez.
 import { asset as base } from 'base/js/assets.js';
 
 const MAP = '${HOME}/map.json?v=${digest(read(`${HOME}/map.json`))}';
-export const asset = (path) => (path === 'data/map.json' ? MAP : base(path));
+const VOICES = Object.freeze({
+${voices()}});
+export const asset = (path) => {
+  if (path === 'data/map.json') return MAP;
+  return VOICES[path] ? \`\${path}?v=\${VOICES[path]}\` : base(path);
+};
 `;
 
 function swap(text, from, to) {

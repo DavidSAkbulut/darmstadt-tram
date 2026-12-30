@@ -4,7 +4,7 @@ import { heightAt, linkLanes } from '../sim/lanes.js';
 import { strikeCars, wreckPoints } from '../sim/collision.js';
 import { buildNodes, isDemanded, placeCars, stepCars, stepNode } from '../sim/traffic.js';
 import { blockers, streetPoints } from '../sim/yielding.js';
-import { busSign } from './bussigns.js';
+import { BETTY, busSign } from './bussigns.js';
 import { hash } from './geo.js';
 import { lampPatches } from './lamps.js';
 import { instanced } from './models.js';
@@ -15,8 +15,9 @@ const BUS_COLORS = [0xf5a000]; // Darmstadt'ın sarı otobüsleri
 const KINDS = 5; // araba modelleri; otobüsler bunlardan sonra gelir
 const BUSES = 2;
 const LONG = KINDS + BUSES; // körüklü otobüs
+const B_LINE = LONG + 1; // ilk normal otobüsün gövdesi, "B Betty" tabelası
 const JOINT = -0.765; // körüğün otobüsün ortasına göre yeri, metre
-const kindOf = (car, i) => (car.isLong ? LONG : car.isBus ? KINDS + (car.li % BUSES) : i % KINDS);
+const kindOf = (car, i) => (car.isLong ? LONG : car.isBetty ? B_LINE : car.isBus ? KINDS + (car.li % BUSES) : i % KINDS);
 const REACH = 260; // metre; daha uzaktaki araç çizilmez
 const FADE = 25; // görüş sınırında araç bu mesafede küçülerek kaybolur
 
@@ -49,22 +50,23 @@ export class Traffic {
     const skins = [skin(models.cars.maps.cars), skin(models.street.maps.street)];
     this.headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2dc, emissiveIntensity: 1 });
     this.tailMat = new THREE.MeshStandardMaterial({ color: 0x550808, emissive: 0xff1a10, emissiveIntensity: 0.6 });
-    // Beş araba ve iki otobüs modeli; boya her araca özeldir.
-    this.kinds = Array.from({ length: KINDS + BUSES }, (_, k) => {
-      const { meshes } = k < KINDS ? models.cars : models.street;
-      const { paint, rest } = skins[k < KINDS ? 0 : 1];
+    // Beş araba ve iki otobüs modeli, bir de Betty; boya her araca özeldir.
+    const rigid = (k, shape = k, signed = k - KINDS) => {
+      const { meshes } = shape < KINDS ? models.cars : models.street;
+      const { paint, rest } = skins[shape < KINDS ? 0 : 1];
       const count = this.cars.filter((c, i) => kindOf(c, i) === k).length;
-      const body = meshes[`paint${k}`];
-      const shell = [body.geometry, meshes[`rest${k}`].geometry];
+      const body = meshes[`paint${shape}`];
+      const shell = [body.geometry, meshes[`rest${shape}`].geometry];
       const { front, back } = body.userData;
-      const sign = k < KINDS ? null : busSign(k - KINDS);
+      const sign = shape < KINDS ? null : busSign(signed);
       return [
-        instanced(body.geometry, paint, count, this.group), instanced(meshes[`rest${k}`].geometry, rest, count, this.group),
+        instanced(body.geometry, paint, count, this.group), instanced(meshes[`rest${shape}`].geometry, rest, count, this.group),
         instanced(lampPatches(shell, front, 0.26, 0.1), this.headMat, count, this.group, false), instanced(lampPatches(shell, back, 0.24, 0.09), this.tailMat, count, this.group, false),
         ...(sign ? [instanced(sign.geometry, sign.material, count, this.group, false)] : []),
       ];
-    });
-    this.kinds = [...this.kinds, this.bendy(models.bus18.meshes, this.cars.filter((c) => c.isLong).length)];
+    };
+    const simple = Array.from({ length: KINDS + BUSES }, (_, k) => rigid(k));
+    this.kinds = [...simple, this.bendy(models.bus18.meshes, this.cars.filter((c) => c.isLong).length), rigid(B_LINE, KINDS, BETTY)];
     this.colors = this.cars.map((c, i) => { const list = c.isBus ? BUS_COLORS : CAR_COLORS; return new THREE.Color(list[Math.floor(hash(i * 3 + 1) * list.length)]); });
   }
 

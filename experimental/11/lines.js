@@ -5,9 +5,10 @@ export * from 'base/js/sim/lines.js';
 
 const LINE = '11';
 const ENDS = Object.freeze(['Hauptbahnhof', 'Pfungstadt Bahnhof']);
+const SIGN = 'Pfungstadt'; // tramvayın hedef tabelasında "Bahnhof" yazmaz
 const ROUND = `${LINE}round`;
 export const LINES = Object.freeze({ ...base.LINES, [LINE]: { ends: ENDS } });
-export const DRIVABLE = Object.freeze([LINE]); // öteki hatlar normal sayfada sürülür
+export const DRIVABLE = Object.freeze([LINE, base.FREE]); // öteki hatlar normal sayfada sürülür
 export const WHOLE_ROUTES = Object.freeze([...base.WHOLE_ROUTES, ROUND]);
 
 const isEleven = (line) => String(line) === LINE;
@@ -25,5 +26,6 @@ export function firstStop(key, route, { line, direction }) {
 }
 export function signOf(s, turns, key, line) {
   if (!isEleven(line)) return base.signOf(s, turns, key, line);
-  return turns.filter((t) => s >= t).length % 2 ? ENDS[0] : terminalOf(key, line);
+  const end = turns.filter((t) => s >= t).length % 2 ? ENDS[0] : terminalOf(key, line);
+  return end === ENDS[1] ? SIGN : end;
 }

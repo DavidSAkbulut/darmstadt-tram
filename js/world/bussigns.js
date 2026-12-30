@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FONT, textTexture } from './text.js';
 
-// Otobüslerin hattı ve hedefi: iki normal, bir körüklü. Yerler gövde parçasının ortasına göre metre: [x, y, z, genişlik, yükseklik]
-const SIGNS = Object.freeze([
+// Otobüslerin hattı ve hedefi: iki normal, bir körüklü, sonra ilk normal otobüsün gövdesiyle giden Betty. Yerler gövde parçasının ortasına göre metre: [x, y, z, genişlik, yükseklik]
+const BODIES = Object.freeze([
   { line: 'D', end: 'Akbulut', front: [0, 2.68, -6.03, 2.1, 0.44], side: [1.285, 2.68, -3, 1.3, 0.28], rear: [0.35, 2.68, 6.15, 1.15, 0.27] },
   { line: 'S', end: 'Akbulut', front: [0, 2.66, -4.98, 2.1, 0.42], side: [1.275, 2.64, -1.6, 1.13, 0.27], rear: [0, 2.6, 5.12, 1.17, 0.29] },
   { line: 'A', end: 'DavidSAkbulut', front: [0, 2.54, -4.83, 2, 0.4], side: [1.285, 2.6, -2.3, 1.24, 0.26], rear: [0, 2.59, 4.15, 1.24, 0.29] },
 ]);
+export const BETTY = BODIES.length;
+const SIGNS = Object.freeze([...BODIES, { ...BODIES[0], line: 'B', end: 'Betty', short: 'Betty' }]);
 const TURN = Object.freeze({ front: Math.PI, side: Math.PI / 2, rear: 0 });
 const LED = '#ffa62b';
 const SHORT = 'DSA'; // arka tabelada hedefin kısası
@@ -32,7 +34,7 @@ function board([x, y, z, width, height], side) {
 // Otobüs modelinin istenen yüzlerdeki tabelaları: { geometry, material }
 export function busSign(model, sides = Object.keys(TURN)) {
   const sign = SIGNS[model];
-  const map = textTexture(640, ROW * 2, (c, w) => { draw(c, w, ROW, sign, 0); draw(c, w, ROW, { ...sign, end: SHORT }, ROW); });
+  const map = textTexture(640, ROW * 2, (c, w) => { draw(c, w, ROW, sign, 0); draw(c, w, ROW, { ...sign, end: sign.short ?? SHORT }, ROW); });
   return {
     geometry: mergeGeometries(sides.map((side) => board(sign[side], side))),
     material: new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1.3, roughness: 0.4 }),

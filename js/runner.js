@@ -4,7 +4,7 @@ import { buildTrip, stepTrip, toggleDoors } from './sim/trip.js';
 import { claimOf } from './sim/yielding.js';
 import { bodyPoints } from './sim/ahead.js';
 import { choose, extend, replan, startPlan, switchAhead } from './sim/free.js';
-import { FREE, enter, isThrough, placeOf, returnKey, signOf, terminalOf, throughRoute, turnsOf } from './sim/lines.js';
+import { FREE, enter, isThrough, placeOf, returnKey, signOf, throughRoute, turnsOf } from './sim/lines.js';
 import { massOf } from './sim/physics.js';
 import { VEHICLES } from './sim/vehicles.js';
 import { loadTram, TramView } from './tram.js';
@@ -15,7 +15,7 @@ export const STEP = 1 / 60;
 export class Runner {
   static async create(world, id, key, surface) {
     const { line } = world.map.routes[key];
-    const view = new TramView(await loadTram(id), id, world.textures, { line, name: placeOf(terminalOf(key, line)) });
+    const view = new TramView(await loadTram(id), id, world.textures, { line, name: placeOf(signOf(0, [], key, line)) });
     return new Runner(world, id, key, surface, view);
   }
 
@@ -33,7 +33,7 @@ export class Runner {
     this.path = this.world.paths[this.key];
     this.route = this.isThrough ? throughRoute(route, this.path.length, VEHICLES[this.id].length) : route;
     this.limits = buildLimits(this.path, zonesFor(this.route));
-    this.sign = terminalOf(this.key, route.line);
+    this.sign = signOf(0, [], this.key, route.line);
     this.turns = turnsOf(this.path, route);
   }
 

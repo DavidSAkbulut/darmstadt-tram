@@ -245,6 +245,7 @@ function fitVehicle() {
   const fleet = fleetOf(options.line);
   document.querySelectorAll('input[name="vehicle"]').forEach((x) => { x.closest('label').hidden = !fleet.includes(x.value); });
   $('directions').hidden = options.line === FREE;
+  $('branch').hidden = options.line !== FREE;
   if (fleet.includes(options.vehicle)) return;
   options.vehicle = state.chosen?.[options.line === FREE ? FREE : 'line'] ?? usual(options.line);
   document.querySelector(`input[name="vehicle"][value="${options.vehicle}"]`).checked = true;

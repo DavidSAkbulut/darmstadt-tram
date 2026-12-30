@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FLYING } from '../sim/flocks.js';
 import { hash } from './geo.js';
 import { Pigeons } from './pigeons.js';
 
@@ -94,14 +95,11 @@ export class Wildlife {
     this.kitty = catModel();
     scene.add(this.kitty.cat);
     this.distance = Infinity;
-    // İlk durakta hem dış kameradan hem de kabinden görülen iki sürü.
-    this.sites = [paths.round.at(map.routes.round.stops[0].s-31)];
-    for (const key of ['round','3round','1round','7round','10round','9round']) {
-      for (const stop of map.routes[key]?.stops ?? []) {
-        const at = paths[key].at(stop.s+32);
-        if (!this.sites.some(p => Math.hypot(p.x-at.x,p.z-at.z)<55)) this.sites.push(at);
-      }
-    }
+    // Uçan sürüler: her yerin ilk bulunduğu turdaki durağın az ilerisi
+    this.sites = FLYING.flatMap((name) => {
+      const key = ['round','3round','1round','9round'].find(k => map.routes[k]?.stops.some(x => x.name===name));
+      return key ? [paths[key].at(map.routes[key].stops.find(x => x.name===name).s+32)] : [];
+    });
   }
 
   update(clock,dt,camera,runner,live,night) {
@@ -113,9 +111,9 @@ export class Wildlife {
       if (Math.hypot(x-camera.x,z-camera.z)>155) return;
       for (let j=0;j<5 && count<24;j++) {
         const seed = hash(k*17+j);
-        const a = clock*0.49+(k === 0 ? Math.PI : k*2.7)-j*0.19;
+        const a = clock*0.49+k*2.7-j*0.19;
         const along = 15*Math.sin(a)+seed*3;
-        const across = (5+j*0.52)*Math.cos(a)+seed*2+(k === 1 ? 8 : 0);
+        const across = (5+j*0.52)*Math.cos(a)+seed*2;
         const y = 9+j*0.56+1.25*Math.sin(a*2+seed);
         bird.scale.setScalar(1.17+seed*0.28);
         bird.position.set(x+dx*along-dz*across,y,z+dz*along+dx*across);

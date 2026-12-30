@@ -45,16 +45,16 @@ test('Tur kapalıdır, virajlar 17 metreden dar değildir', () => {
   }
 });
 
-test('Pfungstadt halkası gerçek raydır: tramvay uçta yön değiştirmeden döner', () => {
+test('Pfungstadt halkası gerçek raydır: tramvay tek durakta yön değiştirmeden döner', () => {
   const path = paths['11round'];
-  const [arrive, leave] = map.routes['11round'].stops.filter((s) => s.name === 'Pfungstadt Bahnhof');
-  const [p, q] = [path.at(arrive.b), path.at(leave.b)];
-  assert.ok(p.dx * q.dx + p.dz * q.dz < -0.8, 'kalkış ters yöne bakar');
-  assert.ok(leave.s - arrive.s > 60 && leave.s - arrive.s < 200, String(leave.s - arrive.s));
+  const all = map.routes['11round'].stops.filter((s) => s.name === 'Pfungstadt Bahnhof');
+  assert.equal(all.length, 1);
+  const [p, q] = [path.at(all[0].a), path.at(all[0].b + 260)];
+  assert.ok(p.dx * q.dx + p.dz * q.dz < -0.8, 'dönüşte ters yöne bakar');
 });
 
 test('Pfungstadt’ta demiryolu geçidi ve tren peronu yoktur; hat tablosu 11’i tanır', () => {
-  assert.deepEqual([...lines.DRIVABLE], ['11']);
+  assert.deepEqual([...lines.DRIVABLE], ['11', 'free']);
   assert.ok(lines.isTerminal('Pfungstadt Bahnhof') && lines.isTerminal('Hauptbahnhof'));
   assert.equal(lines.terminalOf('11back', 11), 'Hauptbahnhof');
   assert.equal(lines.botKeys('11')[0], '11round');
