@@ -258,7 +258,7 @@ function fitVehicle() {
 function remember() { state.chosen = { ...state.chosen, [options.line === FREE ? FREE : 'line']: options.vehicle }; }
 
 function bindMenu() {
-  const groups = { vehicle: [...VEHICLE_IDS, ...HISTORIC_IDS], line: DRIVABLE, direction: DIRECTIONS, time: ['day', 'blue', 'night'], weather: ['clear', 'fog', 'rain', 'snow'], quality: Object.keys(QUALITY) };
+  const groups = { vehicle: [...VEHICLE_IDS, ...HISTORIC_IDS], direction: DIRECTIONS, time: ['day', 'blue', 'night'], weather: ['clear', 'fog', 'rain', 'snow'], quality: Object.keys(QUALITY) };
   for (const [name, values] of Object.entries(groups)) {
     values.forEach((v) => {
       const radio = document.querySelector(`input[name="${name}"][value="${v}"]`);
@@ -275,6 +275,27 @@ function bindMenu() {
   document.querySelectorAll('[data-lang]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.lang === language()));
     b.addEventListener('click', () => { setLanguage(b.dataset.lang); document.querySelectorAll('[data-lang]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); describe(); });
+  });
+  // Hat seçimi açılır menü. İki sayfada da tam liste gösterilir; '11' deneysel sayfanın kapısıdır,
+  // normal sayfada sürülemeyen bir hat seçilince sayfa betiği doğru sayfaya yönlendirir.
+  const lineMenu = $('line');
+  const lineValues = ['1', '2', '3', '6', '7', '8', '9', '10', '11', FREE];
+  lineMenu.replaceChildren(...lineValues.map((v) => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = v === FREE ? 'Sonderfahrt' : `Linie ${v}`;
+    return o;
+  }));
+  lineMenu.value = lineValues.includes(options.line) ? options.line : '2';
+  lineMenu.addEventListener('change', () => {
+    const v = lineMenu.value;
+    // '11' ve bu haritada güzergâhı olmayan hatlarda sayfa betiği yönlendirir; önizleme açma
+    if (v !== FREE && !world.map.routes[routeKey({ line: v, direction: options.direction })]) return;
+    remember();
+    options.line = v;
+    fitVehicle();
+    showPreview().catch(fail);
+    describe();
   });
   fitVehicle();
   document.querySelectorAll('#switch button').forEach((b) => b.addEventListener('click', () => { steer(b.dataset.side); b.blur(); }));
@@ -325,7 +346,6 @@ async function boot() {
   // Önceki haritada 9 yalnızca geçiş hattıydı. Yeni harita yüklenene dek eski güzergâhı kullan.
   if (map.routes['9'] && !map.routes['9round']) {
     map.routes['9round'] = map.routes['9'];
-    document.querySelector('input[name="line"][value="9"]').parentElement.hidden = true;
     if (options.line === '9') options.line = '2';
   }
   world = new World(map, textures, models, renderer);
