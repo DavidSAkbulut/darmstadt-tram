@@ -1,4 +1,4 @@
-"""Tek kayıttaki anonsları sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3> [2|3|17|37|9|10|bar|11]
+"""Tek kayıttaki anonsları sessizliklerden böler: python tools/cut_voice.py <kayıt.mp3> [2|3|17|37|9|10|bar|8|6|11]
 Kayıt: elevenlabs.io, ses "Emily E.- Announcements & IVR", Multilingual v2."""
 import re, subprocess, sys
 from pathlib import Path
@@ -12,6 +12,10 @@ LINES = {
     "10": ["welcome10_griesheim", "welcome10_hauptbahnhof", "next_tz", "next_maria", "next_waldfriedhof", "next_otto", "next_flughafen", "next_stephan", "next_kant", "next_wagenhalle", None],
     "9": ["welcome9_griesheim", "welcome9_schloss"],
     "bar": ["next_markt", "next_bar", "last_bar"],
+    # Linie 8 (her durak) ve 6 (ekspres), Eberstadt–Arheilgen. Güney koridoru ve şehir durakları "17"/"2"/"bar" ile ortak; yalnız kuzey ucu ve karşılamalar yeni. Linie 6'nın bütün durakları ortak.
+    "8": ["welcome8_eberstadt", "welcome8_arheilgen", "next_pallas", "next_rhoenring", "next_nordbahnhof", "next_merck", "next_maulbeer", "next_fiedlersee", "next_fuchs", "next_loewen", "next_messeler", "next_kolping", "last_dreieichweg"],
+    "6": ["welcome6_eberstadt", "welcome6_arheilgen"],
+    "dw": ["next_dreieichweg"],  # Dreieichweg Sonderfahrt'ta ara durak olabildiğinden ayrıca "next" anonsu gerekir
     "11": ["welcome11_pfungstadt", "welcome11_hauptbahnhof", "next_thueringer", "next_walther", "next_eberstadt", "next_ostend", "next_bahnuebergang", "last_pfungstadt"],
 }
 LINE = sys.argv[2] if len(sys.argv) > 2 else "2"

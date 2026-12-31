@@ -37,23 +37,37 @@ HALL_LOOP = [WEST_OUT[5], ("Wagenhalle", 49.8614440, 8.5658352), *WEST_IN[1:3]] 
 DEPOT = [(266.7, 7266.9), (338.9, 7229.4)]  # dönüş: Frankenstein deposunun salonunu batıdan ve doğudan dolaşan dış raylar, metre
 LINE1_OUT, LINE1_BACK = [HBF, BA_IN, RN_IN, RN_SOUTH, *SOUTH_DOWN], [*SOUTH_UP, RN_NORTH, RN_OUT, BA_OUT, HBF_IN, HBF]
 LINE7_OUT, LINE7_BACK = [*EAST_UP, LP_6, RN_SOUTH, *SOUTH_DOWN], [*SOUTH_UP, RN_NORTH, LP_2, *EAST_DOWN, EAST_UP[0]]
-# Linie 8 yalnız geçer: güneyden Alsbach, kuzeyden Arheilgen
+# Linie 8 kuzey ucundaki Luisenplatz peronları (gerçek seferin durak noktaları); sürülebilir hat aşağıda.
+# Frankenstein uçları Linie 1/7 ile aynı peronlar: depo halkası (DEPOT) yalnız bu düğümlerden bağlanır
 LP_8N, LP_8S = ("Luisenplatz", 49.8730416, 8.6512278), ("Luisenplatz", 49.8728645, 8.6507601)
-FRANKENSTEIN_N, FRANKENSTEIN_S = ("Frankenstein", 49.8079083, 8.6456099), ("Frankenstein", 49.8076803, 8.6455128)
-LINE8_NORTH = [FRANKENSTEIN_N, *SOUTH_UP[1:], RN_NORTH, LP_8N, ("Willy-Brandt-Platz", 49.8766358, 8.6503215)]
-LINE8_SOUTH = [("Willy-Brandt-Platz", 49.8761018, 8.6504553), LP_8S, RN_SOUTH, *SOUTH_DOWN[:-1], FRANKENSTEIN_S]
-# Ötekiler de yalnız geçer: Linie 4 Griesheim–Kranichstein, 5 Böllenfalltor'a, 6 Linie 8'in ekspresi
+LINE8_NORTH = [*SOUTH_UP, RN_NORTH, LP_8N, ("Willy-Brandt-Platz", 49.8766358, 8.6503215)]
+LINE8_SOUTH = [("Willy-Brandt-Platz", 49.8761018, 8.6504553), LP_8S, RN_SOUTH, *SOUTH_DOWN]
+# Sürülebilir Linie 8 (her durak) ve Linie 6 (ekspres): Eberstadt (Frankenstein) ↔ Arheilgen (Dreieichweg); güney koridoru Linie 1/7 ile ortak, kuzey ucu yeni (duraklar OSM seferlerinden)
+NORTH_UP = [("Pallaswiesenstraße", 49.8808533, 8.6508075), ("Rhönring", 49.8847018, 8.6516944), ("Nordbahnhof", 49.8912342, 8.6531895),
+            ("Merck", 49.8960567, 8.6543736), ("Maulbeerallee", 49.8984194, 8.6549061), ("Im Fiedlersee", 49.901911, 8.6555413),
+            ("Fuchsstraße", 49.9060232, 8.6564434), ("Löwenplatz", 49.9108224, 8.6574878), ("Messeler Straße", 49.9135507, 8.6551399),
+            ("Kolpingweg", 49.9178062, 8.6546325)]
+DREIEICHWEG = ("Dreieichweg", 49.9206417, 8.6544023)
+NORTH_DOWN = [("Kolpingweg", 49.917484, 8.6545884), ("Messeler Straße", 49.9131906, 8.6552905), ("Löwenplatz", 49.910538, 8.6573799),
+              ("Fuchsstraße", 49.906387, 8.6564665), ("Im Fiedlersee", 49.9015788, 8.6554266), ("Maulbeerallee", 49.8980896, 8.6547882),
+              ("Merck", 49.8956723, 8.6542407), ("Nordbahnhof", 49.8908999, 8.6530861), ("Rhönring", 49.8842647, 8.6515304),
+              ("Pallaswiesenstraße", 49.8811731, 8.650834)]
+LINE8_OUT = [*LINE8_NORTH, *NORTH_UP, DREIEICHWEG]       # Frankenstein → Dreieichweg, her durak
+LINE8_BACK = [DREIEICHWEG, *NORTH_DOWN, *LINE8_SOUTH]    # Dreieichweg → Frankenstein, her durak
+DREIECK = [(894.3, -5413.2)]  # Dreieichweg balon halkasının kuzey ucu (metre); tramvay burada döner
+# Linie 4 ve 5 yalnız geçer: 4 Griesheim–Kranichstein, 5 Böllenfalltor'a
 TZ_IN, TZ_OUT = ("TZ Rhein Main", 49.8698236, 8.6280484), ("TZ Rhein Main", 49.8697637, 8.6274144)
 WB_N, WB_S = LINE8_NORTH[-1], LINE8_SOUTH[0]
-EXPRESS = ("Frankenstein", "Friedhof", "Modaubrücke", "Wartehalle", "Marienhöhe", "Landskronstraße", "Bessunger Straße", "Rhein-/Neckarstraße", "Luisenplatz", "Willy-Brandt-Platz")
+# Linie 6 Schnelllinie = Linie 8'in ekspresi (orijinal OSM seferleri 68637/11186217): güney koridorunda seyrek durur, Arheilgen'de her durakta
+EXPRESS = ("Frankenstein", "Friedhof", "Modaubrücke", "Wartehalle", "Marienhöhe", "Landskronstraße", "Bessunger Straße", "Rhein-/Neckarstraße", "Luisenplatz", "Willy-Brandt-Platz", *(n for n, _, _ in NORTH_UP), "Dreieichweg")
 express = lambda stops: [x for x in stops if x[0] in EXPRESS]
+LINE6_OUT, LINE6_BACK = express(LINE8_OUT), express(LINE8_BACK)
 LINE10_OUT, LINE10_BACK = [HBF, TZ_OUT, *WEST_OUT[3:], BAR_OUTER], [BAR_OUTER, *WEST_IN[:5], TZ_IN, HBF_IN, HBF]
 TO_BAR = [RN_OUT, BA_OUT, TZ_OUT, *WEST_OUT, BAR_INNER, *WEST_IN, TZ_IN, BA_IN, RN_IN]  # Linie 4 Griesheim'daki halkada döner
 # Linie 9 oyunda Schloss'un çevresindeki halkada döner; gerçekte Böllenfalltor'a sürer
 LINE9_OUT, LINE9_BACK = [SCHLOSS_W, LP_6, *TO_BAR[:TO_BAR.index(BAR_INNER) + 1]], [*TO_BAR[TO_BAR.index(BAR_INNER):], LP_2, KONGRESS, SCHLOSS_W]
 PASSING = {"4": ("north", [WB_S, LP_8S, *TO_BAR, LP_8N, WB_N], "north"),
-           "5": ("north", [WB_S, LINE3_OUT[5], *EAST_DOWN[:2]], "east"), "5back": ("east", [*EAST_UP[-2:], LINE3_BACK[len(EAST_UP)], WB_N], "north"),
-           "6": ("south", express(LINE8_NORTH), "north"), "6back": ("north", express(LINE8_SOUTH), "south"), "8": ("south", LINE8_NORTH, "north"), "8back": ("north", LINE8_SOUTH, "south")}
+           "5": ("north", [WB_S, LINE3_OUT[5], *EAST_DOWN[:2]], "east"), "5back": ("east", [*EAST_UP[-2:], LINE3_BACK[len(EAST_UP)], WB_N], "north")}
 
 
 def network(ways):
@@ -124,11 +138,13 @@ def on_schedule(whole, stops, project, smooth, pays=(90, 60, 60, 60)):
     return {"3out": (cut(at[0] - a, at[k] + c), stops[:k + 1]), "3back": (cut(at[k] - d, at[-1] + b), stops[k:]), "3round": (cut(at[0] - a, at[-1] + b), stops)}
 
 
-def there_and_back(net, out, back, project, smooth, around=(), before=60, after=60):
-    """Uçta depoyu dolaşıp dönen hattın gidiş, dönüş ve tur seferleri; gidiş kalkış peronunda biter. around: halkanın geçtiği noktalar"""
+def there_and_back(net, out, back, project, smooth, around=(), near=(), before=60, after=60):
+    """Uçta depoyu dolaşıp dönen hattın gidiş, dönüş ve tur seferleri; gidiş kalkış peronunda biter.
+    around: uzak uçtaki (varış→kalkış) halkanın geçtiği noktalar. near: iki ucu da halkalı hatlarda
+    yakın uçtaki (dönüşün sonu→gidişin başı) halkayı yönlendiren noktalar; verilmezse closed() diker."""
     spot = lambda stops: [project({"lat": a, "lon": o}) for _, a, o in stops]; turn = len(out)
     if out[-1] == back[0]: turn, back = turn - 1, back[1:]  # varış ve kalkış aynı perondan
-    ring = through(net, [*spot(out), *around, *spot(back)], .9)
+    ring = through(net, [*spot(out), *around, *spot(back), *near, *(spot(out)[:1] if near else [])], .9)
     whole = closed(ring, before, after); ls = LineString(whole); stops = out + back; at = [s for _, s in place(whole, stops, project)]
     cut = lambda lo, hi: smooth(list(substring(ls, max(0, lo), min(ls.length, hi)).coords))
     return {"round": (smooth(whole), stops), "out": (cut(0, at[turn] + after), stops[:turn + 1]), "back": (cut(at[turn] - before, ls.length), stops[turn:])}

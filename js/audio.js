@@ -9,17 +9,19 @@ const VOICES = ['welcome_schloss', 'welcome_hauptbahnhof', 'next_berliner', 'nex
   'welcome3_lichtenbergschule', 'welcome3_hauptbahnhof', 'next_kirschen', 'next_kasino', 'next_klinikum', 'next_brandt', 'next_hauptbahnhof',
   'welcome1_eberstadt', 'welcome1_hauptbahnhof', 'welcome7_eberstadt', 'welcome7_lichtenbergschule', 'next_escholl', 'next_emil', 'next_bessung', 'next_landskron', 'next_lincoln', 'next_marien', 'next_ebert', 'next_ulrich', 'next_ketteler', 'next_katharinen', 'next_wartehalle', 'next_modau', 'next_kirche', 'next_friedhof', 'next_frankenstein', 'last_frankenstein',
   'next_kongress', 'next_schul', 'next_heinrich', 'next_goethe', 'next_freiberger', 'next_orangerie', 'next_knaben', 'next_ludwigs', 'next_lichtenbergschule', 'last_lichtenbergschule',
-  'welcome9_griesheim', 'welcome9_schloss', 'welcome10_griesheim', 'welcome10_hauptbahnhof', 'next_tz', 'next_maria', 'next_waldfriedhof', 'next_otto', 'next_flughafen', 'next_stephan', 'next_kant', 'next_wagenhalle', 'next_markt', 'next_bar', 'last_bar'];
+  'welcome9_griesheim', 'welcome9_schloss', 'welcome10_griesheim', 'welcome10_hauptbahnhof', 'next_tz', 'next_maria', 'next_waldfriedhof', 'next_otto', 'next_flughafen', 'next_stephan', 'next_kant', 'next_wagenhalle', 'next_markt', 'next_bar', 'last_bar',
+  'welcome6_eberstadt', 'welcome6_arheilgen', 'welcome8_eberstadt', 'welcome8_arheilgen', 'next_pallas', 'next_rhoenring', 'next_nordbahnhof', 'next_merck', 'next_maulbeer', 'next_fiedlersee', 'next_fuchs', 'next_loewen', 'next_messeler', 'next_kolping', 'next_dreieichweg', 'last_dreieichweg'];
 const VOICE_OF = { 'Berliner Allee': 'next_berliner', 'Rhein-/Neckarstraße': 'next_rhein', Luisenplatz: 'next_luisen', Schloss: 'next_schloss',
   Kirschenallee: 'next_kirschen', 'Kasinostraße': 'next_kasino', Klinikum: 'next_klinikum', 'Willy-Brandt-Platz': 'next_brandt', Hauptbahnhof: 'next_hauptbahnhof',
   'Eschollbrücker Straße': 'next_escholl', 'Prinz-Emil-Garten': 'next_emil', 'Bessunger Straße': 'next_bessung', 'Landskronstraße': 'next_landskron', 'Lincoln-Siedlung': 'next_lincoln', 'Marienhöhe': 'next_marien', 'Friedrich-Ebert-Straße': 'next_ebert', 'Carl-Ulrich-Straße': 'next_ulrich', 'Von-Ketteler-Straße': 'next_ketteler', 'Katharinenstraße': 'next_katharinen', Wartehalle: 'next_wartehalle', 'Modaubrücke': 'next_modau', Kirche: 'next_kirche', Friedhof: 'next_friedhof', Frankenstein: 'next_frankenstein',
   Kongresszentrum: 'next_kongress', 'Schulstraße': 'next_schul', 'Heinrichstraße': 'next_heinrich', 'Goethestraße': 'next_goethe', 'Freiberger Platz': 'next_freiberger', Orangerie: 'next_orangerie', Knabenschule: 'next_knaben', 'Ludwigshöhstraße': 'next_ludwigs', Lichtenbergschule: 'next_lichtenbergschule',
-  'TZ Rhein Main': 'next_tz', 'Maria-Goeppert-Straße': 'next_maria', Waldfriedhof: 'next_waldfriedhof', 'Otto-Hesse-Straße': 'next_otto', 'Flughafenstraße': 'next_flughafen', 'Sankt Stephan': 'next_stephan', 'Kantstraße': 'next_kant', Wagenhalle: 'next_wagenhalle', 'Hans-Karl-Platz/Am Markt': 'next_markt', 'Platz Bar-le-Duc': 'next_bar' };
+  'TZ Rhein Main': 'next_tz', 'Maria-Goeppert-Straße': 'next_maria', Waldfriedhof: 'next_waldfriedhof', 'Otto-Hesse-Straße': 'next_otto', 'Flughafenstraße': 'next_flughafen', 'Sankt Stephan': 'next_stephan', 'Kantstraße': 'next_kant', Wagenhalle: 'next_wagenhalle', 'Hans-Karl-Platz/Am Markt': 'next_markt', 'Platz Bar-le-Duc': 'next_bar',
+  'Pallaswiesenstraße': 'next_pallas', 'Rhönring': 'next_rhoenring', Nordbahnhof: 'next_nordbahnhof', Merck: 'next_merck', Maulbeerallee: 'next_maulbeer', 'Im Fiedlersee': 'next_fiedlersee', 'Fuchsstraße': 'next_fuchs', 'Löwenplatz': 'next_loewen', 'Messeler Straße': 'next_messeler', Kolpingweg: 'next_kolping', Dreieichweg: 'next_dreieichweg' };
 const WARNING = { tone: 2140, gap: 0.27, count: 8 }; // kayıt yüklenemezse çalan uyarı
 const LOOP = [0.1, 0.4]; // döngü kaydının başındaki ve sonundaki pay, saniye
 
 // Anonsun kaydı ve yazısı
-const WELCOME = { 1: 'welcome1', 2: 'welcome', 3: 'welcome3', 7: 'welcome7', 9: 'welcome9', 10: 'welcome10' };
+const WELCOME = { 1: 'welcome1', 2: 'welcome', 3: 'welcome3', 6: 'welcome6', 7: 'welcome7', 8: 'welcome8', 9: 'welcome9', 10: 'welcome10' };
 const LAST = { 'Platz Bar-le-Duc': 'last_bar' }; // öteki uçların kaydı durağın adını taşır
 export const welcome = (terminal, line = '2') => ({ clip: `${WELCOME[line]}_${terminal.toLowerCase()}`, text: `Willkommen in der Linie ${line}, Richtung ${terminal}.` });
 export const nextStop = (name, isLast) => (isLast

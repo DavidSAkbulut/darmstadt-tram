@@ -5,17 +5,17 @@ export const LINES = Object.freeze({
   3: { ends: ['Hauptbahnhof', 'Lichtenbergschule'] },
   4: { ends: ['Kranichstein', 'Platz Bar-le-Duc'] },
   5: { ends: ['Kranichstein', 'Böllenfalltor'] },
-  6: { ends: ['Alsbach', 'Arheilgen'] },
+  6: { ends: ['Frankenstein', 'Dreieichweg'] },
   7: { ends: ['Lichtenbergschule', 'Frankenstein'] },
-  8: { ends: ['Alsbach', 'Arheilgen'] },
+  8: { ends: ['Frankenstein', 'Dreieichweg'] },
   9: { ends: ['Schloss', 'Platz Bar-le-Duc'] },
   10: { ends: ['Hauptbahnhof', 'Platz Bar-le-Duc'] },
 });
 export const FREE = 'free'; // Sonderfahrt: hat ve yön yok, makaslarda sürücü seçer
-export const DRIVABLE = Object.freeze(['1', '2', '3', '7', '9', '10', FREE]);
+export const DRIVABLE = Object.freeze(['1', '2', '3', '6', '7', '8', '9', '10', FREE]);
 export const DIRECTIONS = Object.freeze(['out', 'back', 'round']);
-const THROUGH = Object.freeze(['4', '5', '5back', '6', '6back', '8', '8back']); // haritanın kenarından girip çıkan hatlar
-export const WHOLE_ROUTES = Object.freeze(['round', '3lap', '3round', '1round', '7round', '9round', '10round', ...THROUGH]); // öteki güzergâhlar bunların parçasıdır
+const THROUGH = Object.freeze(['4', '5', '5back']); // haritanın kenarından girip çıkan hatlar
+export const WHOLE_ROUTES = Object.freeze(['round', '3lap', '3round', '1round', '6round', '7round', '8round', '9round', '10round', ...THROUGH]); // öteki güzergâhlar bunların parçasıdır
 
 export const routeKey = ({ line, direction }) => (line === '2' ? direction : `${line}${direction}`);
 // Aynı hattın öteki tramvayı kapalı turda döner
@@ -26,15 +26,15 @@ export const returnKey = (key) => { const other = key.endsWith('back') ? key.sli
 // Bilgisayarın tramvayları: her hattan bir tane. Oyuncunun hattındaki başta gelir.
 export const botKeys = (line) => { const own = line === FREE ? '3' : line; return [own, ...Object.keys(LINES).filter((n) => n !== own)].map((n) => (isThrough(n) ? n : lapKey(n))); };
 // Tabelada ve anonsta uçtaki durağın yerine semtin adı okunur
-const PLACES = Object.freeze({ Frankenstein: 'Eberstadt', 'Platz Bar-le-Duc': 'Griesheim' });
+const PLACES = Object.freeze({ Frankenstein: 'Eberstadt', 'Platz Bar-le-Duc': 'Griesheim', Dreieichweg: 'Arheilgen' });
 export const placeOf = (name) => PLACES[name] ?? name;
-export const isTerminal = (name) => ['Hauptbahnhof', 'Frankenstein', 'Lichtenbergschule', 'Platz Bar-le-Duc'].includes(name); // yolcusuz dönüş halkası olan uçlar
+export const isTerminal = (name) => ['Hauptbahnhof', 'Frankenstein', 'Lichtenbergschule', 'Platz Bar-le-Duc', 'Dreieichweg'].includes(name); // yolcusuz dönüş halkası olan uçlar
 // Seferin öteki ucundaki durağın sırası: oradan kalkılır
 export const farStop = ({ line, stops }) => stops.findLastIndex((x) => x.name === LINES[line].ends[1]);
 export const terminalOf = (key, line) => LINES[line].ends[key.endsWith('back') ? 0 : 1];
 
 // Oyuncunun hattında olmayan turların başladığı yer, durak sayısının oranı: şehre ve uçlara dağılırlar
-const START_AT = Object.freeze({ round: 0.3, '1round': 0.75, '3lap': 0.55, '7round': 0.3, '9round': 0.45, '10round': 0.6 });
+const START_AT = Object.freeze({ round: 0.3, '1round': 0.75, '3lap': 0.55, '6round': 0.4, '7round': 0.3, '8round': 0.5, '9round': 0.45, '10round': 0.6 });
 export const ENTRY_GAP = 9; // saniye; kenardan giren tramvaylar bu aralıkla yola çıkar
 // Tur atan botun ilk durağı: oyuncunun hattındaki, oyuncunun başlamadığı uçtan kalkar
 export function firstStop(key, route, { line, direction }) {

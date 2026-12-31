@@ -8,7 +8,7 @@ import { DRIVABLE, LINES, WHOLE_ROUTES, botKeys } from '../js/sim/lines.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r', '');
 const normal = JSON.parse(read('data/map.json'));
-const NORMAL_MAP = '8263291b6e6e39cfaf0d88111ce443f12543a2123bed11e5ed125e8a885c2fc2';
+const NORMAL_MAP = '913cd4a090db4e6ba692dc5ab59bcca9bf307311483b7e4b0fb22f1ea422e941';
 
 test('Linie 11 sayfası güncel (node tools/stamp11.mjs)', () => {
   for (const [path, text] of Object.entries(build())) assert.ok(isCurrent(path, text), path);

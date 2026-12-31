@@ -6,7 +6,7 @@ import { FREE, LINES, botKeys, farStop, returnKey, routeKey, signOf, terminalOf,
 import { drive, map, paths, runner } from './support/fleet.js';
 
 test('Karşılıklı tek ray kesimleri iki hatta da aynı yeri gösterir', () => {
-  assert.equal(opposing(paths.round, paths['8']).length, 0);
+  assert.equal(opposing(paths.round, paths['8round']).length, 0);
   const found = opposing(paths.round, paths['3round']);
   assert.ok(found.length >= 2, JSON.stringify(found));
   for (const { a, b } of found) {
@@ -16,9 +16,19 @@ test('Karşılıklı tek ray kesimleri iki hatta da aynı yeri gösterir', () =>
 });
 
 test('Tabela hattın iki ucu arasında değişir', () => {
-  assert.equal(terminalOf('8', 8), 'Arheilgen');
-  assert.equal(signOf(900, turnsOf(paths['8'], map.routes['8']), '8', 8), 'Arheilgen');
-  assert.equal(terminalOf('8back', 8), 'Alsbach');
+  for (const [key, line] of [['8round', 8], ['6round', 6]]) {
+    const route = map.routes[key];
+    const turns = turnsOf(paths[key], route);
+    assert.equal(turns.length, 2, key);
+    assert.equal(terminalOf(key.replace('round', 'out'), line), 'Dreieichweg', key);
+    assert.equal(terminalOf(key.replace('round', 'back'), line), 'Frankenstein', key);
+    const [far] = route.stops.filter((x) => x.name === 'Dreieichweg').map((x) => x.s);
+    const sign = (s) => signOf(s, turns, key, line);
+    assert.equal(sign(1000), 'Dreieichweg', key); // gidişte uzak uç yazar
+    assert.equal(sign(far), 'Frankenstein', key); // uzak uçta dönüş başlar
+    assert.equal(sign(paths[key].length - 1), 'Dreieichweg', key); // depo halkasından sonra yeniden gidiş
+    assert.equal(route.stops[farStop(route)].s, far, key); // uzak durak Dreieichweg
+  }
   for (const [key, home] of [['1round', 'Hauptbahnhof'], ['7round', 'Lichtenbergschule']]) {
     const route = map.routes[key];
     const turns = turnsOf(paths[key], route);
@@ -78,7 +88,7 @@ test('Tabela hattın iki ucu arasında değişir', () => {
 });
 
 test('Her hattan bir bot tramvay vardır; oyuncunun hattındaki başta gelir', () => {
-  for (const line of ['1', '2', '3', '7', '9', '10', FREE]) {
+  for (const line of ['1', '2', '3', '6', '7', '8', '9', '10', FREE]) {
     const keys = botKeys(line);
     assert.deepEqual(keys.map((k) => map.routes[k].line).sort((a, b) => a - b), Object.keys(LINES).map(Number));
     if (line !== FREE) assert.equal(String(map.routes[keys[0]].line), line);

@@ -5,7 +5,7 @@ import { lanes, map, paths } from './support/ride.js';
 
 const CELL = 10;
 const cellOf = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-const rails = WHOLE_ROUTES.flatMap((k) => { const p = paths[k]; return Array.from({ length: Math.floor(p.length / 2) }, (_, i) => p.at(i * 2)); });
+const rails = WHOLE_ROUTES.flatMap((k) => { const p = paths[k]; return p ? Array.from({ length: Math.floor(p.length / 2) }, (_, i) => p.at(i * 2)) : []; }); // 11 haritası gibi kimi haritalarda base'in her güzergâhı bulunmaz
 const grid = Map.groupBy(rails, (p) => cellOf(p.x, p.z));
 const toRail = (x, z) => {
   const near = [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => grid.get(cellOf(x + i * CELL, z + j * CELL)) ?? []));
