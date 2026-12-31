@@ -127,7 +127,9 @@ export class TramView {
     this.modules[0].node.add(this.eye);
     this.seat = new THREE.Object3D();
     const cabin = this.modules[Math.min(2, this.modules.length - 1)];
-    this.seat.position.set(layout.sitX ?? 0.5, layout.floor + 1.3, -(cabin.rear - cabin.front) / 2 + (layout.sit ?? 2.6));
+    const sitAt = cabin.front + (layout.sit ?? 2.6);
+    const sitFloor = layout.floorZones?.find(([a, b]) => sitAt >= a && sitAt <= b)?.[2] ?? layout.floor;
+    this.seat.position.set(layout.sitX ?? 0.5, sitFloor + 1.3, -(cabin.rear - cabin.front) / 2 + (layout.sit ?? 2.6));
     cabin.node.add(this.seat);
     this.beam = this.makeBeam();
     this.windscreen = new Windscreen(this.group, this.modules[0].node);

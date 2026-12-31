@@ -227,10 +227,11 @@ export class People {
     const count = riders ?? trip.passengers;
     const crew = [...String(id)].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7); // her araçta başka yolcular
     const upright = Math.min(standing.length, Math.round(count * 0.12) + Math.max(0, count - seats.length));
-    const place = ([module, x, y], height, kind, look, turn, i) => {
+    const place = ([module, x, y, seatFloor], height, kind, look, turn, i) => {
+      const floor = seatFloor ?? layout.floorZones?.find(([a, b]) => y >= a && y <= b)?.[2] ?? layout.floor;
       const { node, mid } = view.modules[module];
       const [c, s, z] = [Math.cos(node.rotation.y), Math.sin(node.rotation.y), y - mid];
-      this.put(kind, look, node.position.x + c * x + s * z, layout.floor + height, node.position.z - s * x + c * z, node.rotation.y + turn, 0.95, null, i);
+      this.put(kind, look, node.position.x + c * x + s * z, floor + height, node.position.z - s * x + c * z, node.rotation.y + turn, 0.95, null, i);
     };
     seats.slice(0, Math.max(0, count - upright)).forEach((seat, i) => place(seat, SEAT_TOP, 'sit', SITTERS.indexOf(lookOf(crew + i, SITTERS)), (hash(i * 9) - 0.5) * 0.25, crew + i));
     standing.slice(0, upright).forEach((spot, i) => place(spot, 0, 'stand', (crew + i * 5) % STANDING, hash(i * 4) * 6.28, crew + 60 + i));

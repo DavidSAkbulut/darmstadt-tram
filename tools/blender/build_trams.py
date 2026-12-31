@@ -6,7 +6,7 @@ from pathlib import Path
 import bpy, bmesh
 from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).parent))
-from tram_specs import SPECS, COLORS, seat_places, seat_rows
+from tram_specs import SPECS, COLORS, seat_places, floor_at
 import cab12, cab13, cab15, classic, fit, tina
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -159,6 +159,21 @@ def body(sp, front, rear, first, last, inset=0.0):
             else: q = [grids[li][i], grids[li][j], grids[li + 1][j], grids[li + 1][i]]
             if (Vector(q[0]) - Vector(q[1])).length < 1e-4 or (Vector(q[2]) - Vector(q[3])).length < 1e-4 and (Vector(q[0]) - Vector(q[1])).length < 1e-4: continue
             M.quad(q, mt)
+    if not inset:
+        # Thin rubber glazing seals and upper vent bars follow the same side silhouette.
+        for side,panes in ((1,wins),(-1,far)):
+            for p,q in panes:
+                if not ys0<=p<q<=ys1: continue
+                def stripe(y0,y1,z0,z1):
+                    pts=[(side*(width(z)+.006),-y,z) for y,z in ((y0,z0),(y1,z0),(y1,z1),(y0,z1))]
+                    M.quad(pts[::1 if side>0 else -1],"rubber")
+                frame=.022 if is_tina else .032
+                stripe(p,p+frame,g0,g1);stripe(q-frame,q,g0,g1)
+                stripe(p,q,g0,g0+frame);stripe(p,q,g1-frame,g1)
+                if not is_tina: stripe(p+frame,q-frame,g1-.29,g1-.267)
+                # Panoramic TINA bays are separated by a narrow black structural mullion.
+                if is_tina and q-p>2.65:
+                    mid=(p+q)/2;stripe(mid-.018,mid+.018,g0,g1)
     half = lambda z: tina.lerp([(h, width(h) * k) for h, k in levels], z)
     for is_on, end, rear_end in ((first, front, False), (last, rear, True)):
         if is_on: kit(sp).shell(M, tip(sp, half, end, rear_end, inset), levels, inset, *([] if is_tina else [sp]))
@@ -193,7 +208,20 @@ def rear_ceiling(M, sp, rear, top):
 def interior(sp, front, rear, first, last):
     M = Mesh(); f = sp["floor"]; top = sp["glass"][1] + 0.22
     a = front + (wall_at(sp, 1.12) if first else 0); b = rear - (0.6 if last else 0)
-    M.quad([(-1.12, -b, f), (1.12, -b, f), (1.12, -a, f), (-1.12, -a, f)], "floor")
+    # Real variable-height passenger floors: low entrances and raised bogie bays.
+    cuts=sorted({a,b,*[v for pair in sp.get("high_bays", []) for v in pair if a < v < b]})
+    for p,q in zip(cuts,cuts[1:]):
+        z=floor_at(sp,(p+q)/2)
+        M.box((0,-(p+q)/2,z-.025),(2.24,q-p,.05),"floor")
+        # Close vertical risers and mark the actual height transition.
+        if p>a:
+            prev=floor_at(sp,p-.015)
+            if abs(prev-z)>.005:
+                M.box((0,-p,(prev+z)/2),(2.23,.035,abs(prev-z)),"floor")
+                M.box((0,-p,max(prev,z)+.003),(2.23,.035,.012),"metal")
+    for center,ww in sp["doors"]:
+        if front<=center<=rear:
+            M.box((1.145,-center,sp.get("entrance",f)-.02),(.13,ww-.045,.04),"metal")
     c = rear - REAR_CEILING if last else rear
     M.quad([(-1.1, -a, top), (1.1, -a, top), (1.1, -c, top), (-1.1, -c, top)], "inner")
     if last: rear_ceiling(M, sp, rear, top)
@@ -202,22 +230,33 @@ def interior(sp, front, rear, first, last):
     for y, is_open in ((-front - .02, not first), (-rear + .02, not last)):
         if is_open: end_frame(M, sp, y, 1 if y > -(front + rear) / 2 else -1, f, top)
     doors = [d for d in sp["doors"] if front <= d[0] <= rear]
-    for sx, y in seat_rows(sp, front, rear, first, last):
-        for dx in (0.38, 0.86):
-            M.box((sx * dx + sx * 0.02, -y, f + 0.42), (0.43, 0.42, 0.08), "seat")
-            M.box((sx * dx + sx * 0.02, -y - 0.2, f + 0.75), (0.42, 0.07, 0.62), "seat")
-            M.box((sx * dx + sx * 0.02, -y - 0.25, f + 0.73), (0.45, 0.03, 0.7), "seat_shell"); M.box((sx * dx + sx * 0.02, -y - .01, f + 0.365), (0.45, 0.46, 0.03), "seat_shell")
-            M.box((sx * dx + sx * 0.02, -y, f + 0.2), (0.1, 0.25, 0.4), "dark")
+    module = sp["modules"].index((front,rear))
+    for mod,x,y,seatfloor in seat_places(sp):
+        if mod!=module: continue
+        M.box((x,-y,seatfloor+.42),(.43,.42,.08),"seat")
+        M.box((x,-y-.20,seatfloor+.75),(.42,.07,.62),"seat")
+        M.box((x,-y-.25,seatfloor+.73),(.45,.03,.70),"seat_shell")
+        M.box((x,-y-.01,seatfloor+.365),(.45,.46,.03),"seat_shell")
+        M.box((x,-y,seatfloor+.20),(.10,.25,.40),"dark")
     # alçak tabanda tekerlek kutuları, koltukların altında
-    for y in sp["bogies"] if f < .6 else ():
-        p, q = max(a, y - 1.24), min(b, y + 1.24)
-        if front <= y <= rear and q > p:
-            for s in (-1, 1): M.box((s * .71, -(p + q) / 2, (f + .665) / 2), (.8, q - p, .665 - f), "dark")
-    rod = "metal" if sp["lights"] == "slit" else "pole"
+    for bi,y in enumerate(sp["bogies"]):
+        if not front<=y<=rear: continue
+        outer = sp["kind"]=="ST15" or bi in (0,len(sp["bogies"])-1)
+        radius = .325 if sp["kind"]=="ST15" else .295 if outer else .205
+        reach = 1.24 if outer else .92
+        p,q=max(a,y-reach),min(b,y+reach)
+        z=floor_at(sp,y)
+        topbox=2*radius+.055
+        if q>p and topbox>z+.018:
+            for side in (-1,1):
+                M.box((side*.83,-(p+q)/2,(z+topbox)/2),(.56,q-p,topbox-z),"dark")
+    rod=sp.get("handrail","pole")
+    for x in (-.48,.48):
+        M.tube((x,-a-.1,top-.10),(x,-b+.1,top-.10),.017,rod,8)
     for c, w in doors:
         if first and c == sp["doors"][0][0]: continue  # kabin bölmesinin yanındaki kapıda direk yok
         for s in (-1, 1): M.tube((0.95, -(c + s * (w / 2 + 0.1)), f), (0.95, -(c + s * (w / 2 + 0.1)), top), 0.018, rod, 6)
-        M.tube((0, -c, f), (0, -c, top), 0.018, rod, 6)
+        M.tube((0, -c, floor_at(sp,c)), (0, -c, top), 0.018, rod, 6)
     return M
 
 
@@ -268,6 +307,11 @@ def door_leaf(sp, y0, y1, single, is_driver=False):
         if a < glass0: slab(y0 + fr, y1 - fr, a, min(b, glass0), m)
     slab(y0 + fr, y1 - fr, z1 - 0.08, z1, split[2][2])
     M.quad([(x, -(y1 - fr), glass0), (x, -(y0 + fr), glass0), (x, -(y0 + fr), z1 - .08), (x, -(y1 - fr), z1 - .08)], "glass")
+    for a,b in ((y0+fr-.012,y0+fr+.012),(y1-fr-.012,y1-fr+.012)):
+        slab(a,b,glass0,z1-.08,"rubber",.008)
+    for a,b in ((glass0,glass0+.024),(z1-.104,z1-.08)):
+        slab(y0+fr,y1-fr,a,b,"rubber",.008)
+    slab(y0+.035,y1-.035,z0+.025,z0+.05,"metal",.008)
     return M
 
 
@@ -287,18 +331,19 @@ def front_details(sp, root):
     at, tilt, *size = own.destination(nose)
     plane("dest_front", root, at, *(size or (1.35, .26)), Matrix.Rotation(math.pi, 3, "Z") @ tilt, "dest")
     if sp.get("lettering"): lettering(sp, nose, root)
+    if sp.get("number"): lettering({**sp,"lettering":sp["number"]},nose,root,number=True)
     return ob
 
 
-def lettering(sp, nose, root):
+def lettering(sp, nose, root, number=False):
     """Ön camın altındaki araç adı: eğik, kalın, lacivert"""
     text, x, z = sp["lettering"]
-    curve = bpy.data.curves.new("lettering", "FONT"); curve.body, curve.size, curve.align_x = text, .17, "CENTER"
-    curve.shear, curve.offset, curve.space_character = .28, .006, 1.08
+    curve = bpy.data.curves.new("lettering", "FONT"); curve.body, curve.size, curve.align_x = text, .115 if number else .17, "CENTER"
+    curve.shear, curve.offset, curve.space_character = (0 if number else .28), .002 if number else .006, 1.08
     curve.resolution_u = 2
     ob = bpy.data.objects.new("lettering", curve); bpy.context.collection.objects.link(ob)
     mesh = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob)
-    mesh.materials.clear(); mesh.materials.append(material("blue"))
+    mesh.materials.clear(); mesh.materials.append(material("white" if number and sp["kind"]=="ST15" else "blue"))
     lay = mesh.uv_layers.new(name="UVMap") if not mesh.uv_layers else mesh.uv_layers[0]
     for l in lay.data: l.uv = (.1, .1)
     done = bpy.data.objects.new("lettering", mesh); bpy.context.collection.objects.link(done); done.parent = root
@@ -360,33 +405,54 @@ def cab(sp, root):
 def nose_end(nose): return tina.LENGTH if isinstance(nose, tina.Nose) else nose.arc
 
 
-def bogie(name, y, parent, is_low):
-    M = Mesh()
-    for s in (-1, 1):
-        M.box((s * 0.68, 0, 0.36), (0.12, 2.0, 0.2), "dark")
-        for a in (-0.85, 0.85): M.tube((s * 0.45, a, 0.325), (s * 0.57, a, 0.325), 0.325, "metal", 20)
-    if is_low: M.box((0, 0, 0.18), (1.3, 0.5, 0.12), "dark")  # alçak tabanın altında kalır; tekerlekler ayrı ayrı döner
+def bogie(name, y, parent, sp, index):
+    M=Mesh(); tina_car=sp["kind"]=="ST15"; powered=tina_car or index in (0,len(sp["bogies"])-1)
+    radius=.325 if tina_car else .295 if powered else .205
+    half_axle=.90 if powered else .60
+    # Distinct large powered wheels and the 410 mm NGT8D running wheels.
+    for sign in (-1,1):
+        for d in (-half_axle,half_axle):
+            M.tube((sign*.445,d,radius),(sign*.555,d,radius),radius,"metal",24)
+            M.tube((sign*.555,d,radius),(sign*.572,d,radius),radius*.83,"dark",20)
+            M.tube((sign*.572,d,radius),(sign*.59,d,radius),radius*.43,"metal",16)
+        M.box((sign*.66,0,radius),(.14,half_axle*2+.45,.15),"dark")
+        for d in (-half_axle*.7,half_axle*.7):
+            M.tube((sign*.66,d,radius-.07),(sign*.66,d,radius+.12),.085,"metal",12)
+    if powered:
+        for d in (-half_axle,half_axle): M.tube((-.50,d,radius),(.50,d,radius),.045,"metal",12)
+        M.box((0,0,radius-.02),(1.2,.46,.16),"dark")
     else:
-        for a in (-0.85, 0.85): M.tube((-0.5, a, 0.325), (0.5, a, 0.325), 0.06, "metal", 8)
-        M.box((0, 0, 0.36), (1.3, 0.5, 0.16), "dark")
-    ob = M.build(name, parent); ob.location = (0, y, 0)
+        M.box((0,0,.13),(1.18,.44,.10),"dark")
+    ob=M.build(name,parent); ob.location=(0,y,0)
 
 
-def pantograph(sp, y, parent):
-    M = Mesh(); h = sp["height"]; c = 5.52
-    M.box((0, 0, h + 0.05), (1.0, 0.9, 0.08), "metal")
-    knee = (0, -1.15, h + (c - h) * .52)
-    for s in (-1, 1): M.tube((s * .38, .35, h + .08), (s * .1, knee[1], knee[2]), 0.028, "metal", 6); M.tube((s * .1, knee[1], knee[2]), (s * .3, .1, c - .08), 0.02, "metal", 6)
-    for a in (-0.02, 0.24):
-        M.tube((-.62, a, c - .02), (.62, a, c - .02), 0.02, "dark", 6)
-        for s in (-1, 1): M.tube((s * .62, a, c - .02), (s * .82, a, c - .2), 0.018, "dark", 6)
-    ob = M.build("pantograph", parent); ob.location = (0, y, 0)
+def pantograph(sp,y,parent):
+    """Single-arm frames: elbow toward the leading cab, contact at the game wire."""
+    M=Mesh();h=sp["height"];c=5.52;kind=sp["kind"];base=h-.025
+    k=1.10 if kind=="ST15" else 1.02
+    knee=(0,k,h+(c-h)*.51)
+    for x in (-.38,.38):
+        for d in (-.35,.35):
+            M.tube((x,d,base-.035),(x,d,base+.14),.055,"rubber",10)
+            for z in (base,base+.045,base+.09): M.tube((x,d,z),(x,d,z+.017),.075,"metal",12)
+    M.box((0,0,base+.035),(1.02,.92,.07),"metal")
+    lower=.038 if kind=="ST13" else .031
+    for side in (-1,1):
+        M.tube((side*.35,-.28,base+.10),(side*.12,knee[1],knee[2]),lower,"metal",10)
+        M.tube((side*.12,knee[1],knee[2]),(side*.27,-.10,c-.11),.027,"metal",10)
+        if kind=="ST13": M.tube((side*.27,-.18,base+.13),(side*.10,knee[1]-.06,knee[2]-.10),.013,"dark",8)
+    M.tube((-.18,knee[1],knee[2]),(.18,knee[1],knee[2]),.040,"metal",12)
+    M.tube((-.30,-.10,c-.11),(.30,-.10,c-.11),.035,"metal",12)
+    for d in (-.24,.04):
+        M.tube((-.66,d,c-.015),(.66,d,c-.015),.018,"dark",8)
+        for side in (-1,1): M.tube((side*.66,d,c-.015),(side*.84,d,c-.16),.018,"dark",8)
+    ob=M.build("pantograph",parent);ob.location=(0,y,0)
 
 
 def build(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sp = {**SPECS[name], "kind": name}; material("seat", (sp["seat"], 0.9, 0)); material("seat_shell", (sp["seat_shell"], 0.6, 0))
-    layout = dict(modules=[], bogies=sp["bogies"], eye=[sp["eye"][0], sp["eye"][2], sp["eye"][1]], length=sp["length"], floor=sp["floor"], cabEnd=round(wall_at(sp, -1.12), 2), doors=[], seats=seat_places(sp))
+    layout = dict(modules=[], bogies=sp["bogies"], eye=[sp["eye"][0], sp["eye"][2], sp["eye"][1]], length=sp["length"], floor=sp["floor"], cabEnd=round(wall_at(sp, -1.12), 2), doors=[], seats=seat_places(sp), floorZones=[[a,b,sp["high_floor"]] for a,b in sp.get("high_bays",[])])
     for i, (f, r) in enumerate(sp["modules"]):
         first, last = i == 0, i == len(sp["modules"]) - 1
         root = bpy.data.objects.new(f"mod{i}", None); bpy.context.collection.objects.link(root); mid = -(f + r) / 2
@@ -395,8 +461,13 @@ def build(name):
         X = Mesh(); H = sp["height"]
         for y0, y1, w, h in ([(f + 5.6, r - 1.2, 1.5, .22)] if first and r - f > 6 else [(f + 1.0, r - 3.4, 1.5, .22)] if last else [(f + .7, r - .7, 1.3, .16)]):
             if sp["panto"] > y0 - 1.3 and sp["panto"] < y1 + 1.3 and not first: continue
+            h=min(h,.105)
             X.box((0, -(y0 + y1) / 2, H - .12 + h / 2), (w, y1 - y0, h), "dark" if sp["lights"] == "slit" else "roofbox")
-            for q in range(int((y1 - y0) / 1.1)): X.box((0, -(y0 + .5 + q * 1.1), H - .1 + h), (w * .8, .5, .04), "dark")
+            for q in range(int((y1 - y0) / 1.1)): X.box((0, -(y0 + .5 + q * 1.1), H - .12 + h), (w * .8, .5, .025), "dark")
+        if name=="ST14" and (first or last):
+            c=f+2.65 if first else r-2.65
+            X.box((0,-c,H-.065),(1.42,1.30,.11),"roofbox")
+            for k in range(7): X.box((0,-c-.51+k*.17,H-.006),(1.20,.025,.014),"dark")
         if last: kit(sp).rear_lights(X, tip(sp, width, r, True))
         if sp["lights"] == "slit": tina.hatches(X, sp["bogies"], f, r, width)
         if X.f: X.build(f"roof{i}", root)
@@ -407,11 +478,11 @@ def build(name):
                 door_leaf(sp, a, b, w < 1, di == 0 and sp.get("driver_door", False)).build(f"door{di}_{'f' if hi == 0 else 'r'}", root)
             layout["doors"].append(dict(module=i, y=c, w=w, **({"driver": True} if di == 0 and sp.get("driver_door") else {})))
         for bi, y in enumerate(sp["bogies"]):
-            if f - .4 <= y <= r and not (name == "ST12" and f > y): bogie(f"bogie{bi}", -y, root, sp["floor"] < .6)
+            if f - .4 <= y <= r and not (name == "ST12" and f > y): bogie(f"bogie{bi}", -y, root, sp, bi)
         if f <= sp["panto"] <= r: pantograph(sp, -sp["panto"], root)
         if first: front_details(sp, root); cab(sp, root)
         for sx in (-1, 1):
-            z = sp.get("sign_z", sp["glass"][1] - .14)
+            z = sp.get("sign_z", 2.80 if name in ("ST13","ST14") else sp["glass"][1] - .14)
             rot = Matrix.Rotation(-math.pi / 2 * -sx, 3, "Z")
             win = [w for w in sp["windows"] if f <= w[0] and w[1] <= r and w[1] - w[0] > 1.2]
             if win and (first or last or len(sp["modules"]) == 5): plane(f"dest_side{i}{'r' if sx > 0 else 'l'}", root, (sx * 1.2, -sum(win[0]) / 2, z), 1.0, .2, rot, "dest_side")
