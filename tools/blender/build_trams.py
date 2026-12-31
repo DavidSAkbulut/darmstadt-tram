@@ -1,7 +1,7 @@
 """blender -b -P tools/blender/build_trams.py -- [ST12 ...] [--render KLASÖR]
 Tramvayları parametrelerden kurar, models/<ad>.glb ve models/trams.json yazar.
 Blender ekseni: x sağ, y ileri, z yukarı; glTF'te ileri yön -Z olur."""
-import json, math, sys
+import json, math, sys, shutil, subprocess, tempfile
 from pathlib import Path
 import bpy, bmesh
 from mathutils import Matrix, Vector
@@ -460,4 +460,19 @@ def save(made):
     path.write_text(json.dumps({**data, **made}, indent=1), "utf8")
 
 
-if __name__ == "__main__": save({n: build(n) for n in names})
+def build_revised_st12():
+    """ST12 yüksek tabanlı, ayrı kaynak modelinden üretilir."""
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder)
+        cmd = [bpy.app.binary_path, "-b", "--python", str(Path(__file__).with_name("build_st12_revised.py")), "--", "--output", str(output)]
+        if render_dir: cmd.append("--render")
+        subprocess.run(cmd, check=True)
+        layout = json.loads((output / "ST12_layout.json").read_text("utf8"))
+        shutil.copyfile(output / "ST12.glb", ROOT / "models/ST12.glb")
+        if render_dir:
+            Path(render_dir).mkdir(parents=True, exist_ok=True)
+            for image in output.glob("ST12_*.png"): shutil.copyfile(image, Path(render_dir) / image.name)
+        return layout
+
+
+if __name__ == "__main__": save({n: build_revised_st12() if n == "ST12" else build(n) for n in names})

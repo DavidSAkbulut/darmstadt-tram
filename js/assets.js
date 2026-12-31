@@ -1,7 +1,7 @@
 // tools/stamp.mjs üretir; elle değiştirilmez.
 const VERSIONS = Object.freeze({
   'data/map.json': '8263291b',
-  'models/ST12.glb': '28710b84',
+  'models/ST12.glb': '51080268',
   'models/ST13.glb': 'ba743300',
   'models/ST14.glb': '32e7988c',
   'models/ST15.glb': '6df670db',
@@ -13,7 +13,7 @@ const VERSIONS = Object.freeze({
   'models/people.glb': 'b8c32ada',
   'models/stop.glb': 'd8c77496',
   'models/street.glb': 'f401b649',
-  'models/trams.json': '9e64eaa9',
+  'models/trams.json': 'c5569836',
   'models/trees.glb': '76483c6b',
   'models/waiting.glb': 'ad24d546',
   'models/wreck.glb': '4f8115a8',
